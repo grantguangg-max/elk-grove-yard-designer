@@ -1,6 +1,6 @@
 # ADR-0002: Define infrastructure with AWS CDK (Python) instead of SAM
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Decider:** Grant Guan
 

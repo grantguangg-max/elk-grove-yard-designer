@@ -1,6 +1,6 @@
 # ADR-0004: Host the site on private S3 + CloudFront (OAC) instead of Amplify Hosting
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Decider:** Grant Guan
 
