@@ -32,3 +32,6 @@ Thumbs.db
 # Test images and generated output
 sample-uploads/
 output/
+
+# CDK lookups (holds your account ID and hosted zone ID; regenerated on synth)
+cdk.context.json

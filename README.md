@@ -32,7 +32,7 @@ _Architecture diagram coming in Week 5._
 | Guardrails | AWS Budgets (+ budget action), Cost Anomaly Detection, CloudWatch alarms, SSM Parameter Store |
 | IaC | AWS CDK v2 (Python) |
 
-Region: **us-west-2 (Oregon)**.
+Region: the account's home region for the app; Bedrock calls go to **us-west-2 (Oregon)**; the CloudFront certificate is in **us-east-1**.
 
 ## Cost and abuse controls
 
@@ -69,15 +69,31 @@ Measured monthly cost: _TBD after the demo goes live._
 
 ## Getting started (developer)
 
-Prerequisites: Python 3.12, Node.js LTS, AWS CLI v2, AWS CDK v2, Docker Desktop, and AWS credentials for an account with Bedrock access in us-west-2.
+Prerequisites: Python 3.12+, Node.js LTS, AWS CLI v2, AWS CDK v2, Docker, and AWS credentials for an account with Bedrock access.
+
+This account's AWS-managed guardrails allow CloudFormation only in its home region, so everything deploys there, except the CloudFront certificate, which is created once in us-east-1 by a script ([ADR-0003](docs/adr/0003-home-region-and-us-east-1-certificate.md)).
+
+1. Register the domain in Route 53 and wait for the status to show **Successful**.
+2. Create the certificate (us-east-1) and note the ARN it prints:
+
+```bash
+./scripts/request-certificate.sh yourdomain.com
+```
+
+3. In `infra/cdk.json`, set `domainName`, `appRegion` (the account's home region) and `certificateArn`.
+4. Deploy:
 
 ```bash
 cd infra
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cdk bootstrap aws://<ACCOUNT_ID>/us-west-2   # first time only
+
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+REGION=$(python3 -c "import json; print(json.load(open('cdk.json'))['context']['appRegion'])")
+cdk bootstrap aws://$ACCOUNT/$REGION   # first time only
+
 cdk diff
-cdk deploy --all
+cdk deploy
 ```
 
 ## Decision log

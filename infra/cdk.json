@@ -1,0 +1,20 @@
+{
+  "app": "python3 app.py",
+  "watch": {
+    "include": [
+      "**"
+    ],
+    "exclude": [
+      "README.md",
+      "cdk*.json",
+      "requirements*.txt",
+      "**/__pycache__",
+      ".venv"
+    ]
+  },
+  "context": {
+    "domainName": "CHANGE-ME.com",
+    "appRegion": "us-east-2",
+    "certificateArn": "CHANGE-ME-run-scripts/request-certificate.sh"
+  }
+}
