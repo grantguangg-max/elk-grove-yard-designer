@@ -35,6 +35,7 @@ body {
   letter-spacing: -0.02em; margin: 0 0 20px; max-width: 18ch;
 }
 .lead { font-size: 1.15rem; color: var(--muted); max-width: 60ch; margin: 0; }
+.area { margin: 16px 0 0; font-weight: 600; color: var(--sage); }
 
 .steps { padding: 24px 0 56px; }
 .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }

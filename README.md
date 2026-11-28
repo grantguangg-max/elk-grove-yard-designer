@@ -1,9 +1,9 @@
-# [Brand] — AI Yard Design for Elk Grove Homeowners
+# YardViz — AI Yard Design for Greater Sacramento Homeowners
 
 Upload a photo of your yard, pick a style and your must-haves (drought-tolerant, low maintenance, pet-friendly), and get an AI design concept plus a ballpark cost range. If you like it, request quotes from licensed (CSLB C-27) local landscapers you choose.
 
 > **Status:** 🚧 In development — Milestone A (public demo) targeted for January 2027.
-> **Live demo:** _coming soon_
+> **Live site:** [yardviz.com](https://yardviz.com)
 
 This is also a hands-on AWS architecture project. Every design choice is recorded in a decision log (see [`docs/adr/`](docs/adr/)), and the whole stack is defined as infrastructure-as-code with AWS CDK.
 
@@ -102,7 +102,7 @@ See [`docs/adr/`](docs/adr/). New decisions start from [`0000-template.md`](docs
 
 ## Disclaimer
 
-[Brand] is a referral service, not a contractor. Designs are AI-generated concepts and cost ranges are rough planning estimates, not bids. Homeowners contract with and pay licensed contractors directly.
+YardViz is a referral service, not a contractor. Designs are AI-generated concepts and cost ranges are rough planning estimates, not bids. Homeowners contract with and pay licensed contractors directly.
 
 ## Author
 
