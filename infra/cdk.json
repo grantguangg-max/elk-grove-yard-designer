@@ -13,8 +13,8 @@
     ]
   },
   "context": {
-    "domainName": "CHANGE-ME.com",
+    "domainName": "yardviz.com",
     "appRegion": "us-east-2",
-    "certificateArn": "CHANGE-ME-run-scripts/request-certificate.sh"
+    "certificateArn": "arn:aws:acm:us-east-1:928986986019:certificate/14a50404-571c-4ac6-9e90-25e66c62abe5"
   }
 }
