@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Design your yard — YardViz</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="app">
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="/">YardViz</a>
+      <span class="account" hidden>
+        <span class="who"></span>
+        <button type="button" class="link" id="signout">Sign out</button>
+      </span>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <p class="loading" id="loading">Loading…</p>
+
+      <!-- Signed out -->
+      <section id="view-signin" class="view" hidden>
+        <div class="card narrow">
+          <h1>Sign in to design your yard</h1>
+          <p class="muted">We'll email you a sign-in link. No password needed.</p>
+          <form class="signin-form" novalidate>
+            <label><span>Email</span>
+              <input name="email" type="email" required maxlength="254" autocomplete="email">
+            </label>
+            <div class="hp" aria-hidden="true">
+              <label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+            </div>
+            <label class="consent"><input name="agree" type="checkbox" required> <span>I agree to the <a href="/terms.html">Terms of Use</a> and <a href="/privacy.html">Privacy Policy</a>.</span></label>
+            <label class="consent"><input name="updates" type="checkbox"> <span>Send me occasional YardViz updates (optional).</span></label>
+            <button type="submit">Email me a sign-in link</button>
+            <p class="form-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- New design -->
+      <section id="view-new" class="view" hidden>
+        <h1>Design your yard</h1>
+        <p class="muted" id="quota-note"></p>
+        <p class="notice" id="paused-note" hidden>New designs are paused for a little while. Please check back later.</p>
+
+        <!-- Step 1: photo -->
+        <div class="card step" id="step-photo">
+          <h2><span class="num">1</span> Your yard photo</h2>
+          <details class="tips" id="photo-tips" open>
+            <summary>Tips for a great result</summary>
+            <ul class="tip-grid">
+              <li><span class="tip-icon" aria-hidden="true">↔</span><strong>Hold your phone sideways</strong><span>Landscape photos show more of the yard.</span></li>
+              <li><span class="tip-icon" aria-hidden="true">⌖</span><strong>Get the whole area in</strong><span>Stand at a corner, the curb, or the back door.</span></li>
+              <li><span class="tip-icon" aria-hidden="true">☀</span><strong>Shoot in daylight</strong><span>Morning or late afternoon; avoid harsh noon shadows.</span></li>
+              <li><span class="tip-icon" aria-hidden="true">⊘</span><strong>Keep it clear</strong><span>No people, pets or parked cars in front of the yard if you can.</span></li>
+            </ul>
+            <p class="hint">Your photo may be shared with landscapers if you ask for quotes. If it shows a house number, license plate or people, you can cover them before continuing.</p>
+          </details>
+          <label class="file">
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+            <span class="file-button">Choose a photo</span>
+            <span class="file-name">No photo chosen</span>
+          </label>
+          <div class="photo-row" hidden>
+            <img class="preview" alt="Your yard photo">
+            <div class="check-panel" aria-live="polite">
+              <p class="check-status"></p>
+              <p class="check-summary muted"></p>
+              <ul class="check-warnings"></ul>
+              <div class="privacy-box" hidden>
+                <p><strong>Before you share this photo:</strong> <span class="privacy-text"></span> You can cover them so landscapers won't see them.</p>
+                <div class="button-row">
+                  <button type="button" class="secondary" id="open-cover">Cover them up</button>
+                  <button type="button" class="link" id="privacy-ok">It's fine, continue</button>
+                </div>
+              </div>
+              <p class="check-tip hint"></p>
+            </div>
+          </div>
+          <!-- Cover-up tool -->
+          <div class="cover-tool" id="cover-tool" hidden>
+            <p><strong>Drag over anything you want to hide</strong> (house numbers, license plates, people). It will be blurred before upload.</p>
+            <div class="cover-canvas-wrap"><canvas id="cover-canvas"></canvas></div>
+            <div class="button-row">
+              <button type="button" class="secondary" id="cover-undo">Undo</button>
+              <button type="button" class="primary" id="cover-done">Use covered photo</button>
+              <button type="button" class="link" id="cover-cancel">Cancel</button>
+            </div>
+          </div>
+          <p class="form-status" id="photo-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <form id="design-form" novalidate hidden>
+          <!-- Step 2: the yard -->
+          <div class="card step">
+            <h2><span class="num">2</span> About this yard</h2>
+            <fieldset>
+              <legend>Which yard is this?</legend>
+              <div class="choice-row">
+                <label class="chip"><input type="radio" name="area" value="front" checked> <span>Front yard</span></label>
+                <label class="chip"><input type="radio" name="area" value="back"> <span>Back yard</span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Approximate size</legend>
+              <p class="estimate-hint hint" hidden></p>
+              <label class="inline-field"><span class="sr-only">Square feet</span>
+                <span class="with-unit"><input type="number" name="sqft" min="50" max="20000" step="10" value="600" required inputmode="numeric"><span>sq ft</span></span>
+              </label>
+              <p class="hint">Know your measurements? Length × width in feet gives square feet (30 × 20 = 600).</p>
+            </fieldset>
+            <fieldset id="lawn-set">
+              <legend>What about the lawn?</legend>
+              <div class="choice-row wrap-row">
+                <label class="chip"><input type="radio" name="lawn" value="replace_all"> <span>Replace all of it</span></label>
+                <label class="chip"><input type="radio" name="lawn" value="replace_part" checked> <span>Replace part of it</span></label>
+                <label class="chip"><input type="radio" name="lawn" value="keep"> <span>Keep it</span></label>
+              </div>
+            </fieldset>
+            <fieldset id="keep-set" hidden>
+              <legend>Keep these as they are? <span class="optional">(we spotted them in your photo)</span></legend>
+              <div class="choice-row wrap-row" id="keep-options"></div>
+            </fieldset>
+          </div>
+
+          <!-- Step 3: style and budget -->
+          <div class="card step">
+            <h2><span class="num">3</span> Style and budget</h2>
+            <fieldset>
+              <legend>Pick a style</legend>
+              <div class="style-grid">
+                <label class="style-card"><input type="radio" name="style" value="california_native" checked>
+                  <span class="swatch" aria-hidden="true"><i style="background:#7d8f5a"></i><i style="background:#c9a66b"></i><i style="background:#e8a23c"></i><i style="background:#8a9bb0"></i></span>
+                  <strong>California native</strong><span>Manzanita, sage, poppies and natural boulders. Very low water.</span></label>
+                <label class="style-card"><input type="radio" name="style" value="modern_low_maintenance">
+                  <span class="swatch" aria-hidden="true"><i style="background:#555c5a"></i><i style="background:#b9b6ad"></i><i style="background:#93a37c"></i><i style="background:#e4e1d6"></i></span>
+                  <strong>Modern low-maintenance</strong><span>Clean lines, pavers, gravel, grasses and succulents.</span></label>
+                <label class="style-card"><input type="radio" name="style" value="pollinator_cottage">
+                  <span class="swatch" aria-hidden="true"><i style="background:#8b6bb1"></i><i style="background:#d9829f"></i><i style="background:#f0d36a"></i><i style="background:#6f8f4e"></i></span>
+                  <strong>Pollinator cottage</strong><span>Lavender, salvia and blooms for bees and butterflies.</span></label>
+                <label class="style-card"><input type="radio" name="style" value="family_lawn_lite">
+                  <span class="swatch" aria-hidden="true"><i style="background:#5f9a4a"></i><i style="background:#a7c47a"></i><i style="background:#c8b28a"></i><i style="background:#3f6b3a"></i></span>
+                  <strong>Family lawn-lite</strong><span>A small lawn, shade and space to play, with water-wise borders.</span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Budget</legend>
+              <div class="choice-row wrap-row">
+                <label class="chip"><input type="radio" name="budget" value="under_5k"> <span>Under $5k</span></label>
+                <label class="chip"><input type="radio" name="budget" value="5k_15k"> <span>$5k–15k</span></label>
+                <label class="chip"><input type="radio" name="budget" value="15k_30k"> <span>$15k–30k</span></label>
+                <label class="chip"><input type="radio" name="budget" value="over_30k"> <span>$30k+</span></label>
+                <label class="chip"><input type="radio" name="budget" value="not_sure" checked> <span>Not sure yet</span></label>
+              </div>
+            </fieldset>
+          </div>
+
+          <!-- Step 4: quick picks -->
+          <div class="card step">
+            <h2><span class="num">4</span> Quick picks <span class="optional">(optional)</span></h2>
+            <fieldset>
+              <legend>How will you use this space?</legend>
+              <div class="choice-row wrap-row">
+                <label class="chip"><input type="checkbox" name="uses" value="curb_appeal"> <span>Curb appeal</span></label>
+                <label class="chip"><input type="checkbox" name="uses" value="entertaining"> <span>Entertaining</span></label>
+                <label class="chip"><input type="checkbox" name="uses" value="kids_play"> <span>Kids' play</span></label>
+                <label class="chip"><input type="checkbox" name="uses" value="pets"> <span>Pets</span></label>
+                <label class="chip"><input type="checkbox" name="uses" value="grow_food"> <span>Growing food</span></label>
+                <label class="chip"><input type="checkbox" name="uses" value="relax_privacy"> <span>Relaxing and privacy</span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Features you'd like</legend>
+              <div class="choice-row wrap-row">
+                <label class="chip"><input type="checkbox" name="features" value="patio_seating"> <span>Patio or seating</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="path_walkway"> <span>Path or walkway</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="shade_tree"> <span>Shade tree</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="vegetable_beds"> <span>Vegetable beds</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="lighting"> <span>Outdoor lighting</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="fire_pit"> <span>Fire pit</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="synthetic_turf"> <span>Artificial turf</span></label>
+                <label class="chip"><input type="checkbox" name="features" value="drip_irrigation"> <span>Drip irrigation</span></label>
+              </div>
+            </fieldset>
+
+            <details class="fine-tune">
+              <summary>Fine-tune <span class="optional">(optional)</span></summary>
+              <fieldset>
+                <legend>Sun</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="radio" name="sun" value="full_sun"> <span>Full sun</span></label>
+                  <label class="chip"><input type="radio" name="sun" value="part_shade"> <span>Part shade</span></label>
+                  <label class="chip"><input type="radio" name="sun" value="shade"> <span>Mostly shade</span></label>
+                  <label class="chip"><input type="radio" name="sun" value="not_sure" checked> <span>Not sure</span></label>
+                </div>
+                <p class="hint sun-hint" hidden></p>
+              </fieldset>
+              <fieldset>
+                <legend>Upkeep</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="radio" name="upkeep" value="weekly"> <span>Happy to garden weekly</span></label>
+                  <label class="chip"><input type="radio" name="upkeep" value="occasional"> <span>A few times a year</span></label>
+                  <label class="chip"><input type="radio" name="upkeep" value="minimal"> <span>Almost never</span></label>
+                  <label class="chip"><input type="radio" name="upkeep" value="not_sure" checked> <span>Not sure</span></label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Colors</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="radio" name="colors" value="cool"> <span>Purples and blues</span></label>
+                  <label class="chip"><input type="radio" name="colors" value="warm"> <span>Reds, oranges and yellows</span></label>
+                  <label class="chip"><input type="radio" name="colors" value="white_green"> <span>Whites and greens</span></label>
+                  <label class="chip"><input type="radio" name="colors" value="no_pref" checked> <span>No preference</span></label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Avoid</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="checkbox" name="avoid" value="pet_toxic"> <span>Toxic to pets</span></label>
+                  <label class="chip"><input type="checkbox" name="avoid" value="thorny"> <span>Thorny or spiky</span></label>
+                  <label class="chip"><input type="checkbox" name="avoid" value="high_pollen"> <span>High pollen</span></label>
+                  <label class="chip"><input type="checkbox" name="avoid" value="bee_attracting"> <span>Lots of bees</span></label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>How much change?</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="radio" name="change" value="refresh"> <span>Refresh what I have</span></label>
+                  <label class="chip"><input type="radio" name="change" value="balanced" checked> <span>Balanced</span></label>
+                  <label class="chip"><input type="radio" name="change" value="makeover"> <span>Full makeover</span></label>
+                </div>
+              </fieldset>
+              <label><span>Anything else? <span class="optional">(optional)</span></span>
+                <input type="text" name="notes" maxlength="200" placeholder="For example: we love lavender; need a spot for the trash bins">
+              </label>
+            </details>
+          </div>
+
+          <button type="submit" class="primary big">Create my design</button>
+          <p class="form-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <div id="history" hidden>
+          <h2>Your recent designs</h2>
+          <ul class="history-list"></ul>
+        </div>
+      </section>
+
+      <!-- Working on it -->
+      <section id="view-progress" class="view" hidden>
+        <div class="card narrow center">
+          <div class="spinner" aria-hidden="true"></div>
+          <h1>Designing your yard…</h1>
+          <p class="muted" id="progress-text">This usually takes about a minute. You can leave this page open.</p>
+          <ol class="progress-steps">
+            <li data-step="queued">Photo received</li>
+            <li data-step="processing">Looking at your yard and planning the design</li>
+            <li data-step="done">Drawing your new yard</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Problem -->
+      <section id="view-problem" class="view" hidden>
+        <div class="card narrow">
+          <h1>We couldn't finish this design</h1>
+          <p id="problem-text"></p>
+          <p><a class="button" href="/design.html">Try another photo</a></p>
+        </div>
+      </section>
+
+      <!-- Result -->
+      <section id="view-result" class="view" hidden>
+        <p><a href="/design.html">← New design</a></p>
+        <h1 id="result-title">Your design</h1>
+        <p class="muted" id="result-meta"></p>
+
+        <div class="compare" id="compare">
+          <img class="after" alt="AI design concept for your yard">
+          <div class="before-wrap"><img class="before" alt="Your yard today"></div>
+          <input type="range" min="0" max="100" value="50" aria-label="Drag to compare before and after">
+          <span class="tag tag-before">Today</span><span class="tag tag-after">Concept</span>
+        </div>
+        <p class="hint">Drag the slider to compare. This is an AI-generated concept to help you picture options, not a construction plan.</p>
+        <p class="notice" id="quality-note" hidden></p>
+        <div class="button-row result-actions">
+          <button type="button" class="secondary" id="variant-btn">Try another version</button>
+          <button type="button" class="secondary" id="edit-btn">Change my choices</button>
+          <span class="hint" id="variant-hint"></span>
+        </div>
+
+        <div class="result-grid">
+          <div class="card">
+            <h2>The idea</h2>
+            <p id="summary"></p>
+            <h3 id="zones-title">Where things go</h3>
+            <ul id="zones" class="zones"></ul>
+            <h3>Materials</h3>
+            <ul id="materials"></ul>
+            <h3 id="care-title">Care</h3>
+            <p id="care"></p>
+          </div>
+          <div class="card">
+            <h2>Plants that suit this yard</h2>
+            <ul class="plants" id="plants"></ul>
+          </div>
+          <div class="card estimate">
+            <h2>Ballpark cost</h2>
+            <p class="range" id="estimate-range"></p>
+            <p class="hint" id="estimate-basis"></p>
+            <p class="hint" id="estimate-note"></p>
+            <p class="budget-line" id="budget-line"></p>
+            <p id="phasing" class="phasing" hidden></p>
+          </div>
+        </div>
+
+        <div class="card" id="quote-card">
+          <h2>Get quotes from licensed local landscapers</h2>
+          <div id="quote-done" hidden>
+            <p class="ok-text">Your quote request was sent. Check your email for a confirmation.</p>
+          </div>
+          <form id="quote-form" novalidate>
+            <div class="row">
+              <label><span>Your name</span><input name="name" type="text" maxlength="80" required autocomplete="name"></label>
+              <label><span>Phone <span class="optional">(optional)</span></span><input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+              <label><span>Project ZIP code</span><input name="zip" type="text" inputmode="numeric" maxlength="5" required autocomplete="postal-code"></label>
+            </div>
+            <div class="row">
+              <label><span>When would you like to start?</span>
+                <select name="timeline">
+                  <option value="Within 1 month">Within 1 month</option>
+                  <option value="1-3 months" selected>1-3 months</option>
+                  <option value="3-6 months">3-6 months</option>
+                  <option value="Just exploring">Just exploring</option>
+                </select>
+              </label>
+            </div>
+            <label><span>Anything landscapers should know? <span class="optional">(optional)</span></span>
+              <textarea name="notes" rows="3" maxlength="1000"></textarea>
+            </label>
+            <div id="partner-list"></div>
+            <label class="consent" id="match-label"><input type="checkbox" name="matchMe"> <span>Match me with up to three licensed (CSLB C-27) landscapers in my area.</span></label>
+            <label class="consent"><input type="checkbox" name="consent" required> <span>Share my photo, this design and my contact details with the landscapers I picked or YardViz matches me with, so they can contact me about a quote. YardViz is a referral service, not a contractor.</span></label>
+            <button type="submit" class="primary">Request quotes</button>
+            <p class="form-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p class="small"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a> · YardViz is a referral service, not a contractor. Check any contractor's license at <a href="https://www.cslb.ca.gov/" rel="noopener">cslb.ca.gov</a>.</p>
+    </div>
+  </footer>
+  <script src="/app.js" defer></script>
+  <script src="/design.js" defer></script>
+</body>
+</html>

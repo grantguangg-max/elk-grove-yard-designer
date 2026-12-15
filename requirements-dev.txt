@@ -1,0 +1,5 @@
+# Local testing only (not deployed). Install: pip install -r requirements-dev.txt
+pytest>=8
+moto[dynamodb,s3,sqs,ses,ssm]>=5
+boto3>=1.35
+pillow>=10

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Sign-in link — YardViz</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="/">YardViz</a>
+    </div>
+  </header>
+  <main class="page">
+    <div class="wrap">
+      <section data-status="ok">
+        <h1>You're signed in.</h1>
+        <p><a class="button" href="/design.html">Start your design</a></p>
+      </section>
+      <section data-status="expired" hidden>
+        <h1>That link has expired.</h1>
+        <p>Sign-in links work for 48 hours, once. Please <a href="/design.html">ask for a new link</a>.</p>
+      </section>
+      <section data-status="invalid" hidden>
+        <h1>That link didn't work.</h1>
+        <p>It may have been used already or copied incompletely. Please <a href="/design.html">ask for a new link</a>.</p>
+      </section>
+    </div>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>

@@ -15,6 +15,16 @@
   "context": {
     "domainName": "yardviz.com",
     "appRegion": "us-east-2",
-    "certificateArn": "arn:aws:acm:us-east-1:928986986019:certificate/14a50404-571c-4ac6-9e90-25e66c62abe5"
+    "certificateArn": "arn:aws:acm:us-east-1:928986986019:certificate/14a50404-571c-4ac6-9e90-25e66c62abe5",
+    "senderEmail": "grant@yardviz.com",
+    "notifyEmail": "grant@yardviz.com",
+    "textModelId": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "textModelRegion": "us-east-2",
+    "dailyDesignsPerUser": 3,
+    "dailyDesignsTotal": 20,
+    "dailyPhotoChecksPerUser": 15,
+    "dailyPhotoChecksTotal": 300,
+    "geminiModel": "gemini-3.1-flash-image",
+    "geminiKeyParameter": "/yardviz/gemini-api-key"
   }
 }

@@ -2,7 +2,7 @@
 
 Upload a photo of your yard, pick a style and your must-haves (drought-tolerant, low maintenance, pet-friendly), and get an AI design concept plus a ballpark cost range. If you like it, request quotes from licensed (CSLB C-27) local landscapers you choose.
 
-> **Status:** 🚧 In development — Milestone A (public demo) targeted for January 2027.
+> **Status:** 🚧 Early access — sign-in, photo upload, AI design, estimate and quote requests are built; Milestone A (public demo) January 2027.
 > **Live site:** [yardviz.com](https://yardviz.com)
 
 This is also a hands-on AWS architecture project. Every design choice is recorded in a decision log (see [`docs/adr/`](docs/adr/)), and the whole stack is defined as infrastructure-as-code with AWS CDK.
@@ -11,11 +11,13 @@ This is also a hands-on AWS architecture project. Every design choice is recorde
 
 ## What it does
 
-1. **Upload:** the homeowner verifies their email and uploads one yard photo (JPEG/PNG, ≤ 10 MB) directly to S3.
-2. **Analyze:** Claude Haiku 4.5 on Amazon Bedrock confirms it's a yard and lists what's in it.
-3. **Redesign:** Stability AI *Control Structure* on Bedrock restyles the photo while keeping the yard's layout.
-4. **Estimate:** deterministic code (not the LLM) turns the homeowner's square footage and a local rate table into a low–high cost range.
-5. **Request quotes:** the homeowner picks up to 3 licensed landscapers and consents; each gets the lead by email.
+1. **Upload:** the homeowner signs in with an emailed link; the browser resizes the photo, drops its metadata, and uploads it straight to S3.
+2. **Check (seconds):** Rekognition screens the photo; Claude Haiku 4.5 on Amazon Bedrock confirms it's a yard, estimates its size, flags people, house numbers and plates, and pre-fills the homeowner's choices.
+3. **Choose:** style, budget, uses, features, what to keep, plus optional sun, upkeep, colors and plants to avoid.
+4. **Plan:** Claude plans plants and materials for the Sacramento climate and the homeowner's budget.
+5. **Redesign:** Claude writes a designer's brief (zones by landmark, plants, materials, what must stay); Google's Gemini 3.1 Flash Image edits the photo to match it. Claude reviews the result and triggers one retry if the house changed or the style is off.
+6. **Estimate:** deterministic code (not the LLM) turns the confirmed square footage, choices and a local rate table into a low–high range and compares it with the budget.
+7. **Request quotes:** the homeowner picks up to 3 licensed landscapers and consents; each gets the lead by email.
 
 ## Architecture
 
@@ -24,15 +26,15 @@ _Architecture diagram coming in Week 5._
 
 | Layer | Services |
 | --- | --- |
-| Edge | Amazon CloudFront, AWS WAF, Amazon S3 (static site, private via OAC), Route 53, ACM |
+| Edge | Amazon CloudFront, Amazon S3 (static site, private via OAC), Route 53, ACM (WAF planned) |
 | API | Amazon API Gateway (HTTP API), AWS Lambda (Python) |
-| Async AI pipeline | Amazon SQS (+ DLQ), Lambda worker, Amazon Bedrock, Amazon Rekognition |
+| Async AI pipeline | Amazon SQS (+ DLQ), Lambda worker, Amazon Bedrock (Claude Haiku 4.5), Google Gemini 3.1 Flash Image, Amazon Rekognition |
 | Data | Amazon DynamoDB (on-demand, TTL), Amazon S3 (media bucket with lifecycle rules) |
 | Email | Amazon SES |
-| Guardrails | AWS Budgets (+ budget action), Cost Anomaly Detection, CloudWatch alarms, SSM Parameter Store |
+| Guardrails | Daily quotas (DynamoDB), SQS concurrency cap, SSM kill switch, CloudWatch alarms + SNS, AWS Budgets |
 | IaC | AWS CDK v2 (Python) |
 
-Region: the account's home region for the app; Bedrock calls go to **us-west-2 (Oregon)**; the CloudFront certificate is in **us-east-1**.
+Region: everything runs in the account's home region, **us-east-2 (Ohio)**, including Bedrock (us-west-2 is the fallback). Only the CloudFront certificate is in **us-east-1**.
 
 ## Cost and abuse controls
 
@@ -58,8 +60,10 @@ Measured monthly cost: _TBD after the demo goes live._
 
 ```
 .
-├── infra/            # AWS CDK app (Python) — stacks for site, API, pipeline, guardrails
-├── services/         # Lambda function code (Python)
+├── infra/            # AWS CDK app (Python): site_stack.py (S3 + CloudFront), backend.py (API, pipeline)
+├── scripts/          # certificate request, Bedrock pre-flight check
+├── tests/            # pytest + moto
+├── services/app/     # Lambda code: api.py (HTTP API), worker.py (design pipeline)
 ├── web/              # Static front end
 ├── docs/
 │   ├── adr/          # Architecture decision records
@@ -80,8 +84,23 @@ This account's AWS-managed guardrails allow CloudFormation only in its home regi
 ./scripts/request-certificate.sh yourdomain.com
 ```
 
-3. In `infra/cdk.json`, set `domainName`, `appRegion` (the account's home region) and `certificateArn`.
-4. Deploy:
+3. In `infra/cdk.json`, set `domainName`, `appRegion` (the account's home region), `certificateArn`, and `senderEmail` (an address at your domain that sends the confirmation emails).
+4. Store the Gemini API key (once) and check model access:
+
+```bash
+read -s -p "Gemini API key: " KEY && echo
+aws ssm put-parameter --name /yardviz/gemini-api-key --type SecureString --value "$KEY" --region us-east-2
+unset KEY
+```
+
+Then:
+
+```bash
+pip install -r requirements-dev.txt
+python scripts/check_bedrock.py
+```
+
+5. Deploy:
 
 ```bash
 cd infra
@@ -95,6 +114,15 @@ cdk bootstrap aws://$ACCOUNT/$REGION   # first time only
 cdk diff
 cdk deploy
 ```
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The Lambda tests run against mocked AWS (moto), so they need no AWS account.
 
 ## Decision log
 

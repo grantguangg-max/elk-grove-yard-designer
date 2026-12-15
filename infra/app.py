@@ -8,7 +8,7 @@ in the account's home region. Two consequences, recorded in ADR-0003:
   * The CloudFront TLS certificate must live in us-east-1, where CloudFormation
     is blocked, so it is created once with scripts/request-certificate.sh and
     passed in by ARN (context key "certificateArn").
-Bedrock calls go to us-west-2, which the policies allow from any region.
+Bedrock runs in the home region (us-east-2), with us-west-2 as a fallback.
 """
 import os
 
@@ -31,6 +31,25 @@ app_region = required_context("appRegion", "us-west-1")
 certificate_arn = required_context(
     "certificateArn", "arn:aws:acm:us-east-1:123456789012:certificate/abcd-..."
 )
+sender_email = required_context("senderEmail", "grant@yardviz.com")
+if not sender_email.endswith("@" + domain_name):
+    raise SystemExit(f"senderEmail must be an address at {domain_name} (the SES identity).")
+
+# Settings for the API and design pipeline (see infra/cdk.json).
+config = {
+    "senderEmail": sender_email,
+    "notifyEmail": required_context("notifyEmail", "grant@yardviz.com"),
+    "textModelId": required_context("textModelId", "us.anthropic.claude-haiku-4-5-20251001-v1:0"),
+    "textModelRegion": required_context("textModelRegion", "us-east-2"),
+    # Gemini 3.1 Flash Image edits the photo, following Claude's brief (ADR-0009).
+    "geminiModel": required_context("geminiModel", "gemini-3.1-flash-image"),
+    "geminiKeyParameter": required_context("geminiKeyParameter", "/yardviz/gemini-api-key"),
+    "dailyDesignsPerUser": int(app.node.try_get_context("dailyDesignsPerUser") or 3),
+    "dailyDesignsTotal": int(app.node.try_get_context("dailyDesignsTotal") or 20),
+    "dailyPhotoChecksPerUser": int(app.node.try_get_context("dailyPhotoChecksPerUser") or 15),
+    "dailyPhotoChecksTotal": int(app.node.try_get_context("dailyPhotoChecksTotal") or 300),
+}
+
 if ":us-east-1:" not in certificate_arn:
     raise SystemExit("certificateArn must be an ACM certificate in us-east-1 (CloudFront requirement).")
 
@@ -45,6 +64,7 @@ SiteStack(
     "YardSiteStack",
     domain_name=domain_name,
     certificate_arn=certificate_arn,
+    config=config,
     env=cdk.Environment(account=account, region=app_region),
 )
 

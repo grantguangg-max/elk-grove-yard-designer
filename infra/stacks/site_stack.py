@@ -1,4 +1,7 @@
-"""Static site: private S3 bucket behind CloudFront, with DNS for apex and www."""
+"""Static site: private S3 bucket behind CloudFront, with DNS for apex and www.
+
+The same distribution also fronts the API at /api/* (ADR-0005, ADR-0006).
+"""
 from pathlib import Path
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
@@ -11,6 +14,8 @@ from aws_cdk import aws_s3 as s3
 from aws_cdk import aws_s3_deployment as s3deploy
 from constructs import Construct
 
+from stacks.backend import Backend
+
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 
 
@@ -22,6 +27,7 @@ class SiteStack(Stack):
         *,
         domain_name: str,
         certificate_arn: str,
+        config: dict,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -80,6 +86,24 @@ class SiteStack(Stack):
                     ttl=Duration.minutes(5),
                 ),
             ],
+        )
+
+        # The API and design pipeline. CloudFront sends /api/* to it: same domain
+        # as the site, so the browser makes no cross-origin API calls.
+        # The id "LeadCapture" is kept from the first release (see backend.py).
+        backend = Backend(self, "LeadCapture", zone=zone, domain_name=domain_name, config=config)
+        distribution.add_behavior(
+            "/api/*",
+            origins.HttpOrigin(
+                backend.api_domain, protocol_policy=cloudfront.OriginProtocolPolicy.HTTPS_ONLY
+            ),
+            viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+            allowed_methods=cloudfront.AllowedMethods.ALLOW_ALL,
+            # Never cache API answers; pass the query string, body and headers
+            # through, except Host (API Gateway needs its own hostname).
+            cache_policy=cloudfront.CachePolicy.CACHING_DISABLED,
+            origin_request_policy=cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+            response_headers_policy=cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
         )
 
         # DNS: apex and www both point at CloudFront, over IPv4 (A) and IPv6 (AAAA).

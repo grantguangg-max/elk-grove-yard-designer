@@ -1,0 +1,701 @@
+// The design app. Plain JavaScript, no build step.
+// Flow: choose photo -> browser prepares it (resize, re-encode = no EXIF) and checks
+// light/sharpness -> upload -> server photo check (is it a yard, size estimate,
+// privacy flags, pre-filled choices) -> preferences -> design -> result.
+(function () {
+  "use strict";
+
+  var MAX_SIDE = 1536;      // long side sent to the server
+  var MIN_SIDE = 320;
+  var MAX_ASPECT = 2.5;     // the image model's limit
+  var POLL_MS = 3000;
+  var POLL_LIMIT_MS = 6 * 60 * 1000;
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  var state = { me: null, photo: null, check: null, blob: null, editPrefs: null, pollTimer: null, design: null };
+
+  // ---------- API ----------
+  function api(path, options) {
+    options = options || {};
+    var init = { method: options.method || "GET", headers: {}, credentials: "same-origin" };
+    if (options.body) {
+      init.headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(options.body);
+    }
+    return fetch(path, init).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (body) {
+        if (response.status === 401) { showView("signin"); throw new Error(body.error || "Please sign in again."); }
+        if (response.status === 429) { throw new Error("Lots of requests right now. Please try again in a minute."); }
+        if (!response.ok) { throw new Error(body.error || "Something went wrong. Please try again."); }
+        return body;
+      });
+    });
+  }
+
+  // ---------- views ----------
+  function showView(name) {
+    $("#loading").hidden = true;
+    $$(".view").forEach(function (v) { v.hidden = v.id !== "view-" + name; });
+    window.scrollTo(0, 0);
+  }
+
+  function setStatus(el, text, kind) {
+    el.textContent = text || "";
+    el.className = "form-status " + (kind || "");
+  }
+
+  function route() {
+    clearTimeout(state.pollTimer);
+    var hash = window.location.hash;
+    var d = /^#d=([0-9a-f]{32})$/.exec(hash);
+    var p = /^#p=([0-9a-f]{32})$/.exec(hash);
+    if (d) { loadDesign(d[1], Date.now()); }
+    else if (p) { reopenPhoto(p[1]); }
+    else { showNew(true); }
+  }
+
+  function start() {
+    api("/api/me").then(function (me) {
+      state.me = me;
+      $(".account").hidden = false;
+      $(".who").textContent = me.email;
+      route();
+    }).catch(function () { /* 401 already showed the sign-in view */ });
+    window.addEventListener("hashchange", route);
+    $("#signout").addEventListener("click", function () {
+      api("/api/auth/logout", { method: "POST" }).then(function () { window.location.href = "/"; });
+    });
+  }
+
+  function refreshQuota() {
+    var me = state.me;
+    $("#quota-note").textContent = me.designs_left_today > 0
+      ? "You can create " + me.designs_left_today + " more design" + (me.designs_left_today === 1 ? "" : "s") + " today."
+      : "You've used today's free designs. Come back tomorrow for more.";
+    $("#paused-note").hidden = me.designs_enabled !== false;
+    var blocked = me.designs_left_today <= 0 || me.designs_enabled === false;
+    $("#step-photo input[type=file]").disabled = blocked;
+    $("#design-form button[type=submit]").disabled = blocked;
+  }
+
+  function showNew(reset) {
+    if (reset) { resetPhoto(); }
+    refreshQuota();
+    renderHistory(state.me.designs || []);
+    showView("new");
+  }
+
+  function renderHistory(designs) {
+    var list = $(".history-list");
+    list.innerHTML = "";
+    designs.forEach(function (d) {
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = "#d=" + d.id;
+      a.textContent = (d.area || "Yard") + " · " + (d.style || "") + " · " + new Date(d.created_at * 1000).toLocaleDateString();
+      li.appendChild(a);
+      var s = document.createElement("span");
+      s.className = "status status-" + d.status;
+      s.textContent = { done: "Ready", queued: "Working", processing: "Working", rejected: "Photo problem", failed: "Failed" }[d.status] || d.status;
+      li.appendChild(s);
+      list.appendChild(li);
+    });
+    $("#history").hidden = designs.length === 0;
+  }
+
+  // ---------- step 1: photo ----------
+  function resetPhoto() {
+    state.photo = null; state.check = null; state.blob = null;
+    $(".photo-row").hidden = true;
+    $("#cover-tool").hidden = true;
+    $("#design-form").hidden = true;
+    $(".file-name").textContent = "No photo chosen";
+    $("#step-photo input[type=file]").value = "";
+    setStatus($("#photo-status"), "");
+  }
+
+  function decode(file) {
+    if (window.createImageBitmap) {
+      return createImageBitmap(file, { imageOrientation: "from-image" }).catch(function () { return decodeWithImg(file); });
+    }
+    return decodeWithImg(file);
+  }
+
+  function decodeWithImg(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error("decode")); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  // Resize, crop extreme panoramas and re-encode as JPEG. Re-encoding through a
+  // canvas drops EXIF data (including GPS) before the photo leaves the device.
+  function preparePhoto(file) {
+    return decode(file).then(function (img) {
+      var w = img.width, h = img.height;
+      if (Math.min(w, h) < MIN_SIDE) { throw new Error("That photo is too small. Please use a larger photo."); }
+      var sx = 0, sy = 0, sw = w, sh = h;
+      if (w / h > MAX_ASPECT) { sw = Math.round(h * MAX_ASPECT); sx = Math.round((w - sw) / 2); }
+      if (h / w > MAX_ASPECT) { sh = Math.round(w * MAX_ASPECT); sy = Math.round((h - sh) / 2); }
+      var scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(MIN_SIDE, Math.round(sw * scale / 64) * 64);
+      canvas.height = Math.max(MIN_SIDE, Math.round(sh * scale / 64) * 64);
+      canvas.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      return { canvas: canvas, portrait: h > w, warnings: localChecks(canvas) };
+    }).catch(function (err) {
+      if (err && err.message && err.message.indexOf("photo") >= 0) { throw err; }
+      throw new Error("We couldn't open that photo. Please use a JPEG or PNG. On an iPhone, choose the photo " +
+        "from Safari, or set Settings › Camera › Formats to Most Compatible.");
+    });
+  }
+
+  function toBlob(canvas) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) { if (blob) { resolve(blob); } else { reject(new Error("encode")); } }, "image/jpeg", 0.88);
+    });
+  }
+
+  // Free checks in the browser: brightness and sharpness on a small grayscale copy.
+  function localChecks(canvas) {
+    var size = 256;
+    var c = document.createElement("canvas");
+    c.width = size; c.height = Math.round(size * canvas.height / canvas.width);
+    var ctx = c.getContext("2d");
+    ctx.drawImage(canvas, 0, 0, c.width, c.height);
+    var data = ctx.getImageData(0, 0, c.width, c.height).data;
+    var gray = new Float32Array(c.width * c.height), sum = 0;
+    for (var i = 0, j = 0; i < data.length; i += 4, j++) {
+      gray[j] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      sum += gray[j];
+    }
+    var mean = sum / gray.length;
+    // Variance of the Laplacian: low means few sharp edges (blur).
+    var lapSum = 0, lapSq = 0, n = 0, W = c.width;
+    for (var y = 1; y < c.height - 1; y++) {
+      for (var x = 1; x < W - 1; x++) {
+        var k = y * W + x;
+        var lap = gray[k - W] + gray[k + W] + gray[k - 1] + gray[k + 1] - 4 * gray[k];
+        lapSum += lap; lapSq += lap * lap; n++;
+      }
+    }
+    var variance = lapSq / n - Math.pow(lapSum / n, 2);
+    var warnings = [];
+    if (mean < 70) { warnings.push("The photo looks dark. A daytime photo gives better results."); }
+    if (variance < 40) { warnings.push("The photo looks blurry. Hold the phone steady or tap to focus."); }
+    return warnings;
+  }
+
+  function onPhotoChosen(file) {
+    var statusEl = $("#photo-status");
+    $(".file-name").textContent = file.name;
+    $("#design-form").hidden = true;
+    setStatus(statusEl, "Preparing your photo…");
+    preparePhoto(file).then(function (prepared) {
+      state.canvas = prepared.canvas;
+      state.localWarnings = prepared.warnings.concat(prepared.portrait ?
+        ["Tip: a sideways (landscape) photo usually shows more of the yard."] : []);
+      return toBlob(prepared.canvas);
+    }).then(function (blob) {
+      uploadAndCheck(blob);
+    }).catch(function (err) { setStatus(statusEl, err.message, "error"); });
+  }
+
+  function uploadAndCheck(blob, replaces) {
+    var statusEl = $("#photo-status");
+    state.blob = blob;
+    $(".photo-row").hidden = false;
+    $(".preview").src = URL.createObjectURL(blob);
+    showCheck({ verdict: "checking" });
+    setStatus(statusEl, "");
+    api("/api/uploads", { method: "POST" }).then(function (target) {
+      var data = new FormData();
+      Object.keys(target.fields).forEach(function (k) { data.append(k, target.fields[k]); });
+      data.append("file", blob, "yard.jpg");
+      return fetch(target.url, { method: "POST", body: data }).then(function (response) {
+        if (!response.ok) { throw new Error("The photo upload failed. Please try again."); }
+        return api("/api/photos/check", { method: "POST", body: { key: target.key, replaces: replaces || "" } });
+      });
+    }).then(function (result) {
+      state.check = result;
+      state.photo = result.photoId || null;
+      showCheck(result);
+      if (result.verdict === "ok" || (result.verdict === "warn" && !(result.privacy || []).length)) {
+        openPreferences(result, null);
+      }
+    }).catch(function (err) {
+      showCheck({ verdict: "error" });
+      setStatus(statusEl, err.message, "error");
+    });
+  }
+
+  var PRIVACY_WORDS = { people: "people", house_number: "a house number", license_plate: "a license plate" };
+
+  function showCheck(result) {
+    var panel = $(".check-panel");
+    var status = $(".check-status", panel);
+    var warnings = (state.localWarnings || []).concat(result.warnings || []);
+    $(".check-summary", panel).textContent = result.summary || "";
+    $(".check-tip", panel).textContent = result.tip || "";
+    var list = $(".check-warnings", panel);
+    list.innerHTML = "";
+    $(".privacy-box", panel).hidden = true;
+    if (result.verdict === "checking") {
+      status.className = "check-status checking";
+      status.textContent = "Checking your photo…";
+      $(".check-tip", panel).textContent = "";
+      return;
+    }
+    if (result.verdict === "error") { status.textContent = ""; return; }
+    if (result.verdict === "reject") {
+      status.className = "check-status bad";
+      status.textContent = result.message || "We can't use this photo.";
+      $("#design-form").hidden = true;
+      return;
+    }
+    status.className = "check-status good";
+    status.textContent = warnings.length ? "✓ We can use this photo, with a few notes:" : "✓ Your photo looks great.";
+    warnings.forEach(function (w) {
+      var li = document.createElement("li");
+      li.textContent = w;
+      list.appendChild(li);
+    });
+    var privacy = result.privacy || [];
+    if (privacy.length) {
+      var words = privacy.map(function (p) { return PRIVACY_WORDS[p]; });
+      var text = words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words[words.length - 1] : words[0];
+      $(".privacy-text", panel).textContent = "we noticed " + text + " in it.";
+      $(".privacy-box", panel).hidden = false;
+    }
+  }
+
+  // ---------- cover-up tool ----------
+  var cover = { rects: [], drag: null, scale: 1 };
+
+  function openCover() {
+    var canvas = $("#cover-canvas");
+    var src = state.canvas;
+    canvas.width = src.width; canvas.height = src.height;
+    cover.rects = [];
+    drawCover();
+    $("#cover-tool").hidden = false;
+    $("#cover-tool").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function pixelate(ctx, source, r) {
+    var block = Math.max(8, Math.round(Math.max(r.w, r.h) / 12));
+    var tiny = document.createElement("canvas");
+    tiny.width = Math.max(1, Math.round(r.w / block));
+    tiny.height = Math.max(1, Math.round(r.h / block));
+    tiny.getContext("2d").drawImage(source, r.x, r.y, r.w, r.h, 0, 0, tiny.width, tiny.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tiny, 0, 0, tiny.width, tiny.height, r.x, r.y, r.w, r.h);
+    ctx.imageSmoothingEnabled = true;
+  }
+
+  function drawCover() {
+    var canvas = $("#cover-canvas");
+    var ctx = canvas.getContext("2d");
+    ctx.drawImage(state.canvas, 0, 0);
+    cover.rects.forEach(function (r) { pixelate(ctx, state.canvas, r); });
+    // Outline covered areas in the editor only (not in the uploaded photo).
+    ctx.strokeStyle = "#b8683f"; ctx.lineWidth = Math.max(2, canvas.width / 400);
+    cover.rects.forEach(function (r) { ctx.strokeRect(r.x, r.y, r.w, r.h); });
+    if (cover.drag) {
+      var d = normal(cover.drag);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, canvas.width / 300);
+      ctx.setLineDash([10, 6]); ctx.strokeRect(d.x, d.y, d.w, d.h); ctx.setLineDash([]);
+    }
+  }
+
+  function normal(d) {
+    return { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+  }
+
+  function canvasPoint(event) {
+    var canvas = $("#cover-canvas");
+    var rect = canvas.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height };
+  }
+
+  function wireCover() {
+    var canvas = $("#cover-canvas");
+    canvas.addEventListener("pointerdown", function (e) {
+      var p = canvasPoint(e);
+      cover.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      canvas.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!cover.drag) { return; }
+      var p = canvasPoint(e);
+      cover.drag.x1 = p.x; cover.drag.y1 = p.y;
+      drawCover();
+    });
+    canvas.addEventListener("pointerup", function () {
+      if (!cover.drag) { return; }
+      var r = normal(cover.drag);
+      cover.drag = null;
+      if (r.w > 6 && r.h > 6) { cover.rects.push(r); }
+      drawCover();
+    });
+    $("#cover-undo").addEventListener("click", function () { cover.rects.pop(); drawCover(); });
+    $("#cover-cancel").addEventListener("click", function () { $("#cover-tool").hidden = true; });
+    $("#cover-done").addEventListener("click", function () {
+      if (!cover.rects.length) { $("#cover-tool").hidden = true; return; }
+      var out = document.createElement("canvas");
+      out.width = state.canvas.width; out.height = state.canvas.height;
+      var ctx = out.getContext("2d");
+      ctx.drawImage(state.canvas, 0, 0);
+      cover.rects.forEach(function (r) { pixelate(ctx, state.canvas, r); });
+      state.canvas = out;
+      $("#cover-tool").hidden = true;
+      var replaced = state.photo;
+      toBlob(out).then(function (blob) { uploadAndCheck(blob, replaced); });
+    });
+    $("#open-cover").addEventListener("click", openCover);
+    $("#privacy-ok").addEventListener("click", function () {
+      $(".privacy-box").hidden = true;
+      openPreferences(state.check, null);
+    });
+  }
+
+  // ---------- steps 2-4: preferences ----------
+  function setRadio(form, name, value) {
+    var input = value && form.querySelector("input[name=" + name + "][value='" + value + "']");
+    if (input) { input.checked = true; }
+  }
+
+  function setChecks(form, name, values) {
+    $$("input[name=" + name + "]", form).forEach(function (c) { c.checked = (values || []).indexOf(c.value) >= 0; });
+  }
+
+  function openPreferences(check, prefs) {
+    var form = $("#design-form");
+    var fill = check.prefill || {};
+    var last = prefs || state.me.last_prefs || {};
+    // Choices remembered from last time (style, budget, uses...), then this photo's findings.
+    setRadio(form, "style", last.style);
+    setRadio(form, "budget", last.budget || "not_sure");
+    setChecks(form, "uses", last.uses);
+    setChecks(form, "features", last.features);
+    setRadio(form, "upkeep", last.upkeep || "not_sure");
+    setRadio(form, "colors", last.colors || "no_pref");
+    setChecks(form, "avoid", last.avoid);
+    setRadio(form, "change", last.change || "balanced");
+    form.elements.notes.value = (prefs && prefs.notes) || "";
+
+    setRadio(form, "area", (prefs && prefs.area) || fill.area || "front");
+    setRadio(form, "sun", (prefs && prefs.sun) || fill.sun || "not_sure");
+    var sunHint = $(".sun-hint", form);
+    sunHint.hidden = !fill.sun;
+    sunHint.textContent = fill.sun ? "Pre-filled from your photo. Change it if you know better." : "";
+
+    var hint = $(".estimate-hint", form);
+    var sqft = form.elements.sqft;
+    state.estimateValue = null;
+    if (fill.sqft_low && fill.sqft_high) {
+      var mid = Math.round((fill.sqft_low + fill.sqft_high) / 2 / 10) * 10;
+      state.estimateValue = mid;
+      hint.hidden = false;
+      hint.textContent = "From your photo we estimate about " + fill.sqft_low.toLocaleString() + "–" +
+        fill.sqft_high.toLocaleString() + " sq ft" + (fill.sqft_basis ? " (judged from the " + fill.sqft_basis.replace(/^the /i, "") + ")" : "") +
+        ". Please confirm or adjust it. It drives the cost estimate.";
+      sqft.value = (prefs && prefs.sqft) || mid;
+    } else {
+      hint.hidden = true;
+      sqft.value = (prefs && prefs.sqft) || 600;
+    }
+
+    var hasLawn = fill.has_lawn !== false;
+    $("#lawn-set").hidden = !hasLawn;
+    setRadio(form, "lawn", (prefs && prefs.lawn !== "no_lawn" && prefs.lawn) || "replace_part");
+
+    var keepBox = $("#keep-options");
+    keepBox.innerHTML = "";
+    var candidates = fill.keep_candidates || [];
+    candidates.forEach(function (name) {
+      var label = document.createElement("label");
+      label.className = "chip";
+      var input = document.createElement("input");
+      input.type = "checkbox"; input.name = "keep"; input.value = name;
+      input.checked = prefs ? (prefs.keep || []).indexOf(name) >= 0 : true;
+      var span = document.createElement("span");
+      span.textContent = name;
+      label.appendChild(input); label.appendChild(document.createTextNode(" ")); label.appendChild(span);
+      keepBox.appendChild(label);
+    });
+    $("#keep-set").hidden = candidates.length === 0;
+    form.hidden = false;
+    setStatus($(".form-status", form), "");
+  }
+
+  function reopenPhoto(photoId) {
+    api("/api/photos/" + photoId).then(function (check) {
+      showNew(false);
+      resetPhoto();
+      state.photo = photoId;
+      state.check = check;
+      state.localWarnings = [];
+      $(".photo-row").hidden = false;
+      $(".preview").src = check.photoUrl;
+      $(".file-name").textContent = "Your earlier photo";
+      showCheck(check);
+      $(".privacy-box").hidden = true;
+      openPreferences(check, state.editPrefs);
+      state.editPrefs = null;
+      $("#design-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    }).catch(function (err) {
+      showNew(true);
+      setStatus($("#photo-status"), err.message, "error");
+    });
+  }
+
+  function wireDesignForm() {
+    var form = $("#design-form");
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var statusEl = $(".form-status", form);
+      var f = form.elements;
+      var sqft = parseInt(f.sqft.value, 10);
+      if (!state.photo) { return setStatus(statusEl, "Please choose a photo of your yard.", "error"); }
+      if (!(sqft >= 50 && sqft <= 20000)) { return setStatus(statusEl, "Please enter a size between 50 and 20,000 sq ft.", "error"); }
+      var checked = function (name) { return $$("input[name=" + name + "]:checked", form).map(function (c) { return c.value; }); };
+      var body = {
+        photoId: state.photo,
+        area: f.area.value, sqft: sqft, sqftFromEstimate: state.estimateValue === sqft,
+        style: f.style.value, budget: f.budget.value,
+        uses: checked("uses"), features: checked("features"), keep: checked("keep"),
+        lawn: $("#lawn-set").hidden ? "no_lawn" : f.lawn.value,
+        sun: f.sun.value, upkeep: f.upkeep.value, colors: f.colors.value,
+        avoid: checked("avoid"), change: f.change.value, notes: f.notes.value.trim()
+      };
+      var button = $("button[type=submit]", form);
+      button.disabled = true;
+      setStatus(statusEl, "Starting your design…");
+      api("/api/designs", { method: "POST", body: body }).then(function (result) {
+        state.me.designs_left_today = Math.max(0, state.me.designs_left_today - 1);
+        state.me.last_prefs = body;
+        window.location.hash = "d=" + result.id;
+      }).catch(function (err) {
+        setStatus(statusEl, err.message, "error");
+      }).then(function () { button.disabled = false; });
+    });
+  }
+
+  // ---------- design status and result ----------
+  function loadDesign(id, startedAt) {
+    api("/api/designs/" + id).then(function (d) {
+      if (d.status === "done") { return renderResult(d); }
+      if (d.status === "rejected" || d.status === "failed") {
+        $("#problem-text").textContent = d.message || "Something went wrong. Please try another photo.";
+        return showView("problem");
+      }
+      showProgress(d.status);
+      if (Date.now() - startedAt > POLL_LIMIT_MS) {
+        $("#progress-text").textContent = "This is taking longer than usual. Refresh this page in a few minutes; your design will appear here.";
+        return;
+      }
+      state.pollTimer = setTimeout(function () { loadDesign(id, startedAt); }, POLL_MS);
+    }).catch(function (err) {
+      $("#problem-text").textContent = err.message;
+      showView("problem");
+    });
+  }
+
+  function showProgress(status) {
+    var order = ["queued", "processing", "done"];
+    var reached = order.indexOf(status);
+    $$(".progress-steps li").forEach(function (li, i) {
+      li.className = i < reached ? "done" : i === reached ? "active" : "";
+    });
+    if ($("#view-progress").hidden) { showView("progress"); }
+  }
+
+  function fillList(el, items, render) {
+    el.innerHTML = "";
+    (items || []).forEach(function (item) {
+      var li = document.createElement("li");
+      render(li, item);
+      el.appendChild(li);
+    });
+  }
+
+  function money(n) { return "$" + Number(n).toLocaleString("en-US"); }
+
+  function renderResult(d) {
+    state.design = d;
+    var p = d.prefs, lab = p.labels, a = d.analysis || {}, e = d.estimate || {}, q = d.quality || {};
+    $("#result-title").textContent = lab.area + ": " + lab.style;
+    var meta = ["About " + Number(p.sqft).toLocaleString() + " sq ft", "Budget: " + lab.budget];
+    if (lab.features.length) { meta.push(lab.features.join(", ")); }
+    $("#result-meta").textContent = meta.join(" · ");
+
+    var compare = $("#compare");
+    compare.classList.remove("no-before");
+    $(".after", compare).src = d.after_url;
+    var before = $(".before", compare);
+    before.onerror = function () { compare.classList.add("no-before"); };  // photos are deleted after 30 days
+    before.src = d.before_url;
+
+    var note = $("#quality-note");
+    note.hidden = !(q.checked && !q.passed);
+    note.textContent = (q.note ? "Our quality check noticed: " + q.note + " " : "This version didn't fully pass our quality check. ") +
+      "Try another version for a different take.";
+
+    $("#summary").textContent = a.design_summary || "";
+    fillList($("#zones"), a.zones, function (li, z) {
+      var strong = document.createElement("strong");
+      strong.textContent = z.where.charAt(0).toUpperCase() + z.where.slice(1) + ": ";
+      li.appendChild(strong);
+      li.appendChild(document.createTextNode(z.design));
+    });
+    $("#zones-title").hidden = !(a.zones && a.zones.length);
+    fillList($("#materials"), a.materials, function (li, t) { li.textContent = t; });
+    $("#care").textContent = a.care || "";
+    $("#care-title").hidden = !a.care;
+    fillList($("#plants"), a.plants, function (li, plant) {
+      var strong = document.createElement("strong");
+      strong.textContent = plant.name;
+      li.appendChild(strong);
+      if (plant.water) {
+        var badge = document.createElement("span");
+        badge.className = "water water-" + plant.water.replace(" ", "-");
+        badge.textContent = plant.water + " water";
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(badge);
+      }
+      if (plant.why) { li.appendChild(document.createTextNode(" — " + plant.why)); }
+    });
+    $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
+    $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";
+    $("#estimate-note").textContent = e.note || "";
+    var budgetLine = $("#budget-line");
+    budgetLine.textContent = e.budget && p.budget !== "not_sure"
+      ? (e.over_budget ? "Above your budget of " + e.budget + "." : "Within or near your budget of " + e.budget + ".") : "";
+    budgetLine.className = "budget-line" + (e.over_budget ? " over" : "");
+    $("#phasing").hidden = !a.phasing;
+    $("#phasing").textContent = a.phasing ? "Doing it in phases: " + a.phasing : "";
+
+    var left = state.me ? state.me.designs_left_today : 0;
+    $("#variant-btn").disabled = left <= 0;
+    $("#variant-hint").textContent = left > 0 ? "Each new version uses 1 of today's " + left + " remaining designs." : "No designs left today.";
+    $("#edit-btn").disabled = !d.photo_id;
+
+    var done = !!d.quote_requested;
+    $("#quote-done").hidden = !done;
+    $("#quote-form").hidden = done;
+    $("#quote-form").dataset.designId = d.id;
+    showView("result");
+  }
+
+  function wireResultActions() {
+    $("#variant-btn").addEventListener("click", function () {
+      var button = this;
+      button.disabled = true;
+      api("/api/designs/" + state.design.id + "/variant", { method: "POST" }).then(function (r) {
+        state.me.designs_left_today = Math.max(0, state.me.designs_left_today - 1);
+        window.location.hash = "d=" + r.id;
+      }).catch(function (err) {
+        $("#variant-hint").textContent = err.message;
+        button.disabled = false;
+      });
+    });
+    $("#edit-btn").addEventListener("click", function () {
+      state.editPrefs = state.design.prefs;
+      window.location.hash = "p=" + state.design.photo_id;
+    });
+  }
+
+  function wireCompare() {
+    var compare = $("#compare");
+    var range = $("input[type=range]", compare);
+    var before = $(".before", compare);
+    var set = function () { $(".before-wrap", compare).style.width = range.value + "%"; };
+    var size = function () { before.style.width = compare.clientWidth + "px"; };
+    range.addEventListener("input", set);
+    window.addEventListener("resize", size);
+    $(".after", compare).addEventListener("load", size);
+    set();
+  }
+
+  // ---------- quotes ----------
+  function loadPartners() {
+    api("/api/partners").then(function (result) {
+      var box = $("#partner-list");
+      var partners = result.partners || [];
+      box.innerHTML = "";
+      var match = $("#quote-form").elements.matchMe;
+      if (!partners.length) {
+        match.checked = true;
+        $("#match-label").hidden = true;
+        var p = document.createElement("p");
+        p.className = "hint";
+        p.textContent = "We'll introduce you to up to three licensed (CSLB C-27) landscapers who serve your area.";
+        box.appendChild(p);
+        return;
+      }
+      var title = document.createElement("p");
+      title.innerHTML = "<strong>Pick up to three landscapers</strong>";
+      box.appendChild(title);
+      partners.forEach(function (partner) {
+        var label = document.createElement("label");
+        label.className = "partner";
+        var input = document.createElement("input");
+        input.type = "checkbox"; input.name = "partner"; input.value = partner.id;
+        var text = document.createElement("span");
+        text.textContent = partner.name + (partner.cities ? " · " + partner.cities : "") + (partner.license ? " · CSLB #" + partner.license : "");
+        label.appendChild(input); label.appendChild(text);
+        box.appendChild(label);
+      });
+    }).catch(function () { /* partners are optional */ });
+  }
+
+  function wireQuoteForm() {
+    var form = $("#quote-form");
+    form.addEventListener("change", function (event) {
+      if (event.target.name === "partner" && $$("input[name=partner]:checked", form).length > 3) {
+        event.target.checked = false;
+        setStatus($(".form-status", form), "You can pick up to three.", "error");
+      }
+    });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var statusEl = $(".form-status", form);
+      var f = form.elements;
+      var body = {
+        name: f.name.value.trim(), phone: f.phone.value.trim(), zip: f.zip.value.trim(),
+        timeline: f.timeline.value, notes: f.notes.value.trim(),
+        partnerIds: $$("input[name=partner]:checked", form).map(function (c) { return c.value; }),
+        matchMe: f.matchMe.checked, consent: f.consent.checked
+      };
+      if (!body.name) { return setStatus(statusEl, "Please enter your name.", "error"); }
+      if (!/^\d{5}$/.test(body.zip)) { return setStatus(statusEl, "Please enter a 5-digit ZIP code.", "error"); }
+      if (!body.partnerIds.length && !body.matchMe) { return setStatus(statusEl, "Pick a landscaper, or ask us to match you.", "error"); }
+      if (!body.consent) { return setStatus(statusEl, "Please agree to share your request with the landscapers.", "error"); }
+      var button = $("button[type=submit]", form);
+      button.disabled = true;
+      setStatus(statusEl, "Sending…");
+      api("/api/designs/" + form.dataset.designId + "/quote", { method: "POST", body: body }).then(function () {
+        form.hidden = true;
+        $("#quote-done").hidden = false;
+      }).catch(function (err) {
+        setStatus(statusEl, err.message, "error");
+      }).then(function () { button.disabled = false; });
+    });
+  }
+
+  $("#step-photo input[type=file]").addEventListener("change", function () {
+    if (this.files[0]) { $("#photo-tips").open = false; onPhotoChosen(this.files[0]); }
+  });
+  wireCover();
+  wireDesignForm();
+  wireResultActions();
+  wireCompare();
+  wireQuoteForm();
+  loadPartners();
+  start();
+})();
