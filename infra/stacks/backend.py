@@ -6,11 +6,12 @@
       estimate, privacy flags, pre-filled choices)
   SQS (+ dead-letter queue) -> worker Lambda (max 2 at once)
       -> Claude Haiku (designer's brief) -> Gemini 3.1 Flash Image (edits the yard)
+      -> Pillow layer lines the design up with the photo, pixel for pixel
       -> Claude Haiku (second look; one automatic retry) -> S3
 
 See ADR-0005 (sign-up and email), ADR-0006 (design pipeline), ADR-0007
 (sign-in links and sessions), ADR-0008 (photo check and preferences) and
-ADR-0009 (Gemini for the image step).
+ADR-0009 (Gemini for the image step) and ADR-0010 (before/after alignment).
 
 The construct keeps the id "LeadCapture" and the inner ids "DomainIdentity" and
 "LeadsTable" from the first release, so CloudFormation keeps those resources
@@ -38,6 +39,7 @@ from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
 APP_CODE = Path(__file__).resolve().parents[2] / "services" / "app"
+PILLOW_LAYER = Path(__file__).resolve().parents[2] / "build" / "layers" / "pillow"
 SWITCH_PARAM = "/yardviz/designs-enabled"
 
 
@@ -175,6 +177,15 @@ class Backend(Construct):
         ))
 
         # ---------- worker function ----------
+        if not (PILLOW_LAYER / "python" / "PIL").is_dir():
+            raise SystemExit("Pillow layer not built. From the repo root run: ./scripts/build_layer.sh")
+        pillow = lambda_.LayerVersion(
+            self, "PillowLayer",
+            code=lambda_.Code.from_asset(str(PILLOW_LAYER)),
+            compatible_runtimes=[lambda_.Runtime.PYTHON_3_12],
+            compatible_architectures=[lambda_.Architecture.ARM_64],
+            description="Pillow 12 for lining up before/after images (scripts/build_layer.sh)",
+        )
         worker_fn = lambda_.Function(
             self, "WorkerFn",
             description="YardViz design worker: Claude plan and review, Gemini image edit",
@@ -182,7 +193,8 @@ class Backend(Construct):
             architecture=lambda_.Architecture.ARM_64,
             handler="worker.handler",
             code=lambda_.Code.from_asset(str(APP_CODE), exclude=["__pycache__", "*.pyc"]),
-            memory_size=512,
+            layers=[pillow],
+            memory_size=1024,  # more memory = more CPU for the image alignment (about 1 s)
             timeout=Duration.minutes(4),  # up to 2 image edits plus 3 Claude calls
             log_group=logs.LogGroup(self, "WorkerFnLogs", retention=logs.RetentionDays.ONE_MONTH,
                                     removal_policy=RemovalPolicy.DESTROY),

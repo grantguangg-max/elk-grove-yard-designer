@@ -35,3 +35,6 @@ output/
 
 # CDK lookups (holds your account ID and hosted zone ID; regenerated on synth)
 cdk.context.json
+
+# Lambda layers built by scripts/build_layer.sh
+build/

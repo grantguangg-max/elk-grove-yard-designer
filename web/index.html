@@ -3,85 +3,129 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YardViz — see your Sacramento-area yard redesigned</title>
-  <meta name="description" content="Upload a photo of your yard anywhere in the Greater Sacramento area, pick a style, and see an AI design concept with a ballpark cost range. Then get quotes from licensed local landscapers.">
+  <title>YardViz: see your Sacramento-area yard redesigned</title>
+  <meta name="description" content="Snap one photo of your yard anywhere in the Greater Sacramento area. In about a minute, see it redesigned with local plants, a plant list and a ballpark cost. Then get quotes from licensed landscapers, if you want.">
+  <meta name="theme-color" content="#F3F8F1">
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <span class="logo">YardViz</span>
-      <a class="badge" href="/design.html">Early access · Sign in</a>
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        YardViz
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#plan">What you get</a>
+        <a href="#pros">For landscapers</a>
+        <a class="pill" href="/design.html">Sign in</a>
+      </nav>
     </div>
   </header>
 
   <main>
     <section class="hero">
       <div class="wrap">
-        <h1>See your yard redesigned before you spend a dollar.</h1>
-        <p class="lead">Upload one photo of your front or back yard, pick a style, and get an AI design concept with a ballpark cost range. If you like it, request quotes from licensed Sacramento-area landscapers you choose.</p>
-        <p class="area">Serving homeowners across the Greater Sacramento area.</p>
-        <p class="cta-row"><a class="button" href="#start">Design my yard free</a></p>
-      </div>
-    </section>
+        <span class="eyebrow">Free early access · Greater Sacramento</span>
+        <h1>See your new yard before you hire anyone.</h1>
+        <p class="lead">Snap one photo. In about a minute, YardViz shows it redesigned, with a plant list and a ballpark cost. Drag the line to see what we mean.</p>
 
-    <section class="steps">
-      <div class="wrap grid">
-        <article>
-          <span class="num">1</span>
-          <h2>Upload a photo</h2>
-          <p>Any phone photo of your yard works. Location data is removed from the file as soon as it arrives.</p>
-        </article>
-        <article>
-          <span class="num">2</span>
-          <h2>Pick a style and your must-haves</h2>
-          <p>California native, modern low-maintenance, pollinator cottage, or family lawn-lite, plus drought-tolerant, pet-friendly and budget options.</p>
-        </article>
-        <article>
-          <span class="num">3</span>
-          <h2>See the design and a price range</h2>
-          <p>Get a design concept, a short plant and material list, and a planning estimate based on local rates.</p>
-        </article>
-        <article>
-          <span class="num">4</span>
-          <h2>Request quotes, if you want</h2>
-          <p>Send your request to up to three CSLB-licensed landscapers you pick. Your details go only to the landscapers you choose.</p>
-        </article>
-      </div>
-    </section>
+        <div class="showcase">
+          <div class="compare" data-compare id="home-compare" data-start="28">
+            <img class="compare-before" alt="Example yard before: a dry, patchy lawn">
+            <img class="compare-after" alt="The same yard redesigned in the selected style">
+            <div class="compare-line"></div>
+            <div class="compare-handle"></div>
+            <span class="compare-tag compare-tag-before">Before</span>
+            <span class="compare-tag compare-tag-after">After</span>
+            <div class="compare-facts" aria-live="polite">
+              <span><strong id="fact-water">Very low water</strong></span>
+              <span id="fact-upkeep">Low upkeep</span>
+              <span>House kept as is</span>
+            </div>
+          </div>
+          <div class="style-switch" role="group" aria-label="Show a style">
+            <button type="button" data-style="california_native" aria-pressed="true">California native</button>
+            <button type="button" data-style="modern_low_maintenance" aria-pressed="false">Modern low-maintenance</button>
+            <button type="button" data-style="pollinator_cottage" aria-pressed="false">Pollinator cottage</button>
+            <button type="button" data-style="family_lawn_lite" aria-pressed="false">Family lawn-lite</button>
+          </div>
+          <p class="showcase-caption" id="showcase-caption">Illustration. Your design is made from your own photo. Drag the line, or pick a style.</p>
+        </div>
 
-    <section class="styles">
-      <div class="wrap">
-        <h2>Built for Sacramento-area yards</h2>
-        <ul class="tags">
-          <li>Drought-tolerant</li>
-          <li>Low maintenance</li>
-          <li>California native plants</li>
-          <li>Pet-friendly</li>
-          <li>Kids' play space</li>
-        </ul>
-      </div>
-    </section>
-    <section class="waitlist" id="start">
-      <div class="wrap">
-        <div class="card">
-          <h2>Try it free</h2>
-          <p class="muted">Enter your email and we'll send you a sign-in link. No password, no credit card. Early access includes up to 3 free designs a day.</p>
+        <div class="start-card" id="start">
+          <h2>Try it on your own yard. It's free.</h2>
+          <p class="muted">We'll email you a sign-in link. No password, no credit card.</p>
           <form class="signin-form" novalidate>
-            <label><span>Email</span>
-              <input name="email" type="email" required maxlength="254" autocomplete="email">
-            </label>
+            <div class="signin-row">
+              <label class="sr-only" for="home-email">Email</label>
+              <input id="home-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@email.com">
+              <button type="submit">Design my yard free</button>
+            </div>
             <!-- Honeypot: hidden from people, often filled in by bots. -->
             <div class="hp" aria-hidden="true">
               <label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
             </div>
             <label class="consent"><input name="agree" type="checkbox" required> <span>I agree to the <a href="/terms.html">Terms of Use</a> and <a href="/privacy.html">Privacy Policy</a>.</span></label>
             <label class="consent"><input name="updates" type="checkbox"> <span>Send me occasional YardViz updates (optional). I can unsubscribe at any time.</span></label>
-            <button type="submit">Email me a sign-in link</button>
             <p class="form-status" role="status" aria-live="polite"></p>
           </form>
-          <p class="small muted">Are you a licensed landscaper interested in YardViz leads? Email <a href="mailto:grant@yardviz.com">grant@yardviz.com</a>.</p>
+          <p class="fine">3 free designs a day · Location data removed from your photo</p>
         </div>
+      </div>
+    </section>
+
+    <section class="trust" aria-label="Why YardViz">
+      <div class="wrap">
+        <ul>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8Z"/><path d="M12 12c0-4 3-7 9-7 0 4-3 7-9 7Z"/></svg>Plants picked for Sacramento summers</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>A cost range that respects your budget</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>Quotes only from CSLB-licensed pros</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Your photo stays private</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <p class="intro">Four steps, and only the first one takes any effort.</p>
+        <ol class="steps-grid">
+          <li><span class="num">1</span><h3>Snap a photo</h3><p>Stand at the curb or the back door and capture the whole yard. We check it in seconds and point out faces, house numbers and plates you may want to cover.</p></li>
+          <li><span class="num">2</span><h3>Tell us what you love</h3><p>Pick a style and a budget. Yard size and sun are filled in from your photo, and you can change them.</p></li>
+          <li><span class="num">3</span><h3>See it redesigned</h3><p>Your own house with new landscaping, where each plant goes, and a ballpark cost.</p></li>
+          <li><span class="num">4</span><h3>Get quotes, if you want</h3><p>Send your design to up to three licensed local landscapers you choose. No obligation.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="plan">
+      <div class="wrap plan">
+        <div>
+          <h2>More than a pretty picture</h2>
+          <p>Each design comes with a plan: where things go, which plants and why, how much water they need, and a cost range checked against your budget, with a phased plan if it runs over.</p>
+        </div>
+        <div class="sample">
+          <div class="sample-head"><strong>Example · 500 sq ft front yard, California native</strong><span class="sample-price">$5,500 – $11,500</span></div>
+          <ul>
+            <li><span><strong>Manzanita 'Howard McMinn'</strong> · under the front window</span><span class="water">very low water</span></li>
+            <li><span><strong>Cleveland sage</strong> · strip by the walkway</span><span class="water">low water</span></li>
+            <li><span><strong>Deer grass</strong> · along the curb</span><span class="water">low water</span></li>
+          </ul>
+          <p class="tagline">Example only. Your plan and price range are based on your photo and choices. Cost ranges are planning estimates, not bids.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band" id="pros">
+      <div class="wrap">
+        <div>
+          <h2>Your yard, redesigned in about a minute.</h2>
+          <p>Free during early access. Licensed landscaper? Email <a href="mailto:grant@yardviz.com">grant@yardviz.com</a> about receiving leads.</p>
+        </div>
+        <a class="button sun big" href="#start">Design my yard free</a>
       </div>
     </section>
   </main>
@@ -93,5 +137,7 @@
     </div>
   </footer>
   <script src="/app.js" defer></script>
+  <script src="/compare.js" defer></script>
+  <script src="/home.js" defer></script>
 </body>
 </html>

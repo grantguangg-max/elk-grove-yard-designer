@@ -100,7 +100,13 @@ pip install -r requirements-dev.txt
 python scripts/check_bedrock.py
 ```
 
-5. Deploy:
+5. Build the Pillow layer the design worker uses to line up before/after images (first time, and again only if `PILLOW_VERSION` in the script changes; [ADR-0010](docs/adr/0010-line-up-before-and-after-images.md)):
+
+```bash
+./scripts/build_layer.sh
+```
+
+6. Deploy:
 
 ```bash
 cd infra

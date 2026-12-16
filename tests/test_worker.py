@@ -1,10 +1,12 @@
 """Worker tests with the AI calls replaced by fakes (moto has no Bedrock)."""
+import io
 import json
 
 import boto3
 import pytest
 from botocore.exceptions import ClientError
 from conftest import BUCKET, PREFS, REGION, make_jpeg
+from PIL import Image
 
 import ai
 import gemini
@@ -21,7 +23,24 @@ PLAN = {
                {"name": "Oleander", "why": "Tough", "water": "low"}],
     "materials": ["flagstone path"], "phasing": "", "care": "Prune twice a year.",
     "visual_details": "flagstone path curving to the oak",
+    "screening_plants": ["large shrub in front of the porch window"],
+    "focal_point": "a stone birdbath in the middle of the main bed",
 }
+RENDER_COLORS = [(200, 40, 40), (40, 40, 200)]  # render 1 red, render 2 blue
+
+
+def fake_png(n, size=(1184, 888)):
+    """Gemini answers at its own size and shape, not the photo's."""
+    buffer = io.BytesIO()
+    Image.new("RGB", size, RENDER_COLORS[(n - 1) % 2]).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def centre_colour(data):
+    image = Image.open(io.BytesIO(data)).convert("RGB")
+    return image.getpixel((image.width // 2, image.height // 2)), image.size
+
+
 GOOD_REVIEW = {"house_preserved": True, "kept_items_present": True, "realistic": True, "style_match": 4, "issues": ""}
 
 
@@ -48,7 +67,7 @@ def design(aws, monkeypatch):
         calls["renders"].append({"instruction": instruction})
         if calls.get("gemini_error"):
             raise calls["gemini_error"]
-        return b"\x89PNG\r\n\x1a\nimage" + str(len(calls["renders"])).encode(), "image/png"
+        return fake_png(len(calls["renders"])), "image/png"
 
     monkeypatch.setattr(ai, "ask_json", fake_ask)
     monkeypatch.setattr(gemini, "edit_image", fake_gemini)
@@ -89,7 +108,8 @@ def test_never_more_than_two_renders_and_keeps_the_better_one(design):
     assert d["quality"]["passed"] is False
     assert d["quality"]["note"] == "The style didn't come through as strongly as we'd like."
     assert d["quality"]["issues"] == "style weak"
-    assert b"image1" in design["s3"].get_object(Bucket=BUCKET, Key=d["design_key"])["Body"].read()
+    colour, _ = centre_colour(design["s3"].get_object(Bucket=BUCKET, Key=d["design_key"])["Body"].read())
+    assert colour[0] > 150 and colour[2] < 90  # the first (red) render was kept
 
 
 def test_throttling_retries_once_then_fails(design, monkeypatch):
@@ -130,9 +150,9 @@ def test_gemini_follows_the_designers_brief_and_uses_preferences(design, monkeyp
     assert "KEEP EXACTLY AS THEY ARE" in brief and "garage door" in brief
     assert "white SUV in the garage" in brief and "the large oak tree" in brief  # plan + homeowner keep items
     assert "- strip between the driveway and the front walk: 3 lavender, 5 salvia" in brief
-    assert d["design_key"].endswith(".png")
+    assert d["design_key"] == f"designs/{DESIGN_ID}.jpg"
     obj = design["s3"].get_object(Bucket=BUCKET, Key=d["design_key"])
-    assert obj["ContentType"] == "image/png"
+    assert obj["ContentType"] == "image/jpeg"
     assert d["analysis"]["zones"][0]["where"].startswith("strip between")
     assert "pollinator cottage" in brief and "purple" in brief and "Keep healthy trees" in brief  # style, colors, change
     assert "Budget: $5,000-$15,000" in design["calls"]["plan"] and "We love lavender" in design["calls"]["plan"]
@@ -209,3 +229,75 @@ def test_gemini_request_format(monkeypatch):
     parts = sent["body"]["contents"][0]["parts"]
     assert parts[0]["inline_data"]["mime_type"] == "image/jpeg" and parts[1]["text"] == "do it"
     assert sent["body"]["generationConfig"]["responseModalities"] == ["IMAGE"]
+
+
+# ---------- before and after line up (align.py) ----------
+
+def test_before_and_after_are_saved_at_exactly_the_same_size(design):
+    run()
+    d = item(design)
+    before = design["s3"].get_object(Bucket=BUCKET, Key=d["before_key"])["Body"].read()
+    after = design["s3"].get_object(Bucket=BUCKET, Key=d["design_key"])["Body"].read()
+    _, before_size = centre_colour(before)
+    _, after_size = centre_colour(after)
+    assert before_size == after_size == (1024, 768)  # Gemini's 1184x888 was fitted to the photo
+    assert [int(n) for n in d["image_size"]] == [1024, 768]
+    assert d["before_key"] == f"designs/{DESIGN_ID}-before.jpg"
+
+
+def test_unreadable_gemini_image_fails_and_alerts(design, monkeypatch, capsys):
+    monkeypatch.setattr(gemini, "edit_image", lambda *a, **k: (b"not an image", "image/png"))
+    run()
+    assert item(design)["status"] == "failed"
+    assert '"event": "gemini_error"' in capsys.readouterr().out
+
+
+# ---------- keep checklist, hidden areas, stricter review (ADR-0011) ----------
+
+def test_brief_always_has_the_full_keep_checklist_and_the_hidden_plants(design):
+    run()
+    brief = design["calls"]["renders"][0]["instruction"]
+    for words in ("number of panes", "sidewalk panel and joint line", "street trees with their stakes",
+                  "no crop or zoom", "must not cover the sidewalk"):
+        assert words in brief
+    assert "Never reveal or redraw" in brief and "large shrub in front of the porch window" in brief
+    assert "Focal point: a stone birdbath" in brief and "about three years after planting" in brief
+
+
+def test_plan_asks_for_a_designed_garden_with_local_plants(design):
+    run()
+    plan_question = design["calls"]["plan"]
+    assert "screening_plants" in plan_question and "focal_point" in plan_question
+    assert "Mexican bush sage" in plan_question  # the pollinator palette
+    assert "Home Depot" in plan_question and "invasive" in plan_question
+    assert "Plants that hide part of the house in the original: large shrub" in design["calls"]["reviews"][0]
+
+
+def test_revealing_hidden_parts_of_the_house_fails_and_the_retry_keeps_the_plants(design):
+    design["calls"]["review_answers"] = [
+        {**GOOD_REVIEW, "hidden_revealed": True, "issues": "porch shrub removed"}, dict(GOOD_REVIEW)]
+    run()
+    second = design["calls"]["renders"][1]["instruction"]
+    assert "removed plants that hide part of the house" in second and "porch shrub removed" in second
+    assert item(design)["quality"]["passed"] is True and item(design)["quality"]["renders"] == 2
+
+
+def test_changed_paving_fails_with_a_clear_note(design):
+    bad = {**GOOD_REVIEW, "paving_preserved": False, "issues": "lavender over the sidewalk"}
+    design["calls"]["review_answers"] = [bad, bad]
+    run()
+    q = item(design)["quality"]
+    assert q["passed"] is False and "sidewalk or curb" in q["note"]
+    assert "keep plants off them" in design["calls"]["renders"][1]["instruction"]
+
+
+def test_older_reviews_without_the_new_keys_still_pass():
+    assert worker.passed(dict(GOOD_REVIEW))
+    assert not worker.passed({**GOOD_REVIEW, "outside_preserved": False})
+
+
+def test_every_style_has_a_palette_and_a_focal_point():
+    from options import STYLES
+    for key, style in STYLES.items():
+        assert style["palette"] and style["focal"], key
+    assert "lantana" not in STYLES["family_lawn_lite"]["palette"].lower()  # toxic to pets

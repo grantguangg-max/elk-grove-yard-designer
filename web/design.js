@@ -534,12 +534,12 @@
     if (lab.features.length) { meta.push(lab.features.join(", ")); }
     $("#result-meta").textContent = meta.join(" · ");
 
-    var compare = $("#compare");
-    compare.classList.remove("no-before");
-    $(".after", compare).src = d.after_url;
-    var before = $(".before", compare);
-    before.onerror = function () { compare.classList.add("no-before"); };  // photos are deleted after 30 days
-    before.src = d.before_url;
+    // Both images are the same size (the worker lines them up), so the
+    // slider never rescales anything while you drag. image_size gives the box
+    // its shape before the images arrive, so the page doesn't jump.
+    var slider = window.YVCompare.init($("#compare"));
+    slider.set(50, false);
+    slider.show(d.before_url, d.after_url, d.image_size || null);
 
     var note = $("#quality-note");
     note.hidden = !(q.checked && !q.passed);
@@ -608,18 +608,6 @@
       state.editPrefs = state.design.prefs;
       window.location.hash = "p=" + state.design.photo_id;
     });
-  }
-
-  function wireCompare() {
-    var compare = $("#compare");
-    var range = $("input[type=range]", compare);
-    var before = $(".before", compare);
-    var set = function () { $(".before-wrap", compare).style.width = range.value + "%"; };
-    var size = function () { before.style.width = compare.clientWidth + "px"; };
-    range.addEventListener("input", set);
-    window.addEventListener("resize", size);
-    $(".after", compare).addEventListener("load", size);
-    set();
   }
 
   // ---------- quotes ----------
@@ -694,7 +682,6 @@
   wireCover();
   wireDesignForm();
   wireResultActions();
-  wireCompare();
   wireQuoteForm();
   loadPartners();
   start();

@@ -457,8 +457,11 @@ def get_design(event):
             "analysis": design.get("analysis"),
             "estimate": design.get("estimate"),
             "quality": design.get("quality"),
-            "before_url": _presign_get(design["clean_key"]),
+            # Designs made since v6 have a matching "before" saved with them (same
+            # size, lined up); older ones fall back to the uploaded photo.
+            "before_url": _presign_get(design.get("before_key") or design["clean_key"]),
             "after_url": _presign_get(design["design_key"]),
+            "image_size": design.get("image_size"),
         })
     return json_response(200, out)
 
@@ -516,7 +519,7 @@ def request_quote(event):
 
     bucket = os.environ["MEDIA_BUCKET"]
     s3 = client("s3")
-    before = s3.get_object(Bucket=bucket, Key=design["clean_key"])["Body"].read()
+    before = s3.get_object(Bucket=bucket, Key=design.get("before_key") or design["clean_key"])["Body"].read()
     after = s3.get_object(Bucket=bucket, Key=design["design_key"])["Body"].read()
     design = {**design, "after_subtype": "png" if design["design_key"].endswith(".png") else "jpeg"}
     recipients = [(p["email"], p["name"]) for p in chosen]

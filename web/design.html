@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Design your yard — YardViz</title>
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="app">
   <header class="top">
     <div class="wrap">
-      <a class="logo" href="/">YardViz</a>
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        YardViz
+      </a>
       <span class="account" hidden>
         <span class="who"></span>
         <button type="button" class="link" id="signout">Sign out</button>
@@ -280,13 +284,17 @@
         <h1 id="result-title">Your design</h1>
         <p class="muted" id="result-meta"></p>
 
-        <div class="compare" id="compare">
-          <img class="after" alt="AI design concept for your yard">
-          <div class="before-wrap"><img class="before" alt="Your yard today"></div>
-          <input type="range" min="0" max="100" value="50" aria-label="Drag to compare before and after">
-          <span class="tag tag-before">Today</span><span class="tag tag-after">Concept</span>
+        <div class="result-hero">
+          <div class="compare" id="compare" data-compare>
+            <img class="compare-before" alt="Your yard today">
+            <img class="compare-after" alt="AI design concept for your yard">
+            <div class="compare-line"></div>
+            <div class="compare-handle"></div>
+            <span class="compare-tag compare-tag-before">Today</span>
+            <span class="compare-tag compare-tag-after">Concept</span>
+          </div>
         </div>
-        <p class="hint">Drag the slider to compare. This is an AI-generated concept to help you picture options, not a construction plan.</p>
+        <p class="hint">Drag the line to compare. Plants are shown about three years after planting. This is an AI-generated concept to help you picture options, not a construction plan.</p>
         <p class="notice" id="quality-note" hidden></p>
         <div class="button-row result-actions">
           <button type="button" class="secondary" id="variant-btn">Try another version</button>
@@ -360,6 +368,7 @@
     </div>
   </footer>
   <script src="/app.js" defer></script>
+  <script src="/compare.js" defer></script>
   <script src="/design.js" defer></script>
 </body>
 </html>

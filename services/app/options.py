@@ -4,27 +4,47 @@ The front end shows the same keys (web/design.html). The API validates against
 these lists; the worker turns them into prompts; estimate.py prices them.
 """
 
+# "palette": plants that grow well here and that Sacramento-area garden centers
+# (Home Depot, Lowe's, Green Acres) commonly sell, checked December 2026.
+# "focal": the one standout element a designer would build the yard around;
+# the plan picks one that fits the photo, the budget and the change level.
 STYLES = {
     "california_native": {
         "label": "California native",
         "prompt": "California native garden with drought-tolerant native plants such as manzanita, "
-                  "ceanothus, California poppy, deer grass and sage, decomposed granite paths, "
-                  "natural boulders and bark mulch",
+                  "Cleveland sage, deer grass, California fuchsia and California poppy, decomposed granite "
+                  "paths, natural boulders and bark mulch",
+        "palette": "low spreading 'Pacific Mist' manzanita, Cleveland sage, deer grass, California fuchsia, "
+                   "blue-eyed grass, California poppies",
+        "focal": "a multi-trunk western redbud set among large weathered granite boulders; or a dry creek bed "
+                 "of smooth river rock edged with boulders and crossed by a flat stone slab",
     },
     "modern_low_maintenance": {
         "label": "Modern low-maintenance",
         "prompt": "modern low-maintenance landscape with clean lines, large concrete pavers, gravel, "
                   "ornamental grasses, succulents and agave, black steel edging, minimalist planting",
+        "palette": "red yucca, 'Blonde Ambition' blue grama grass, silver-blue agave, Lomandra, clipped "
+                   "Westringia, 'Little Ollie' dwarf olive",
+        "focal": "a low board-formed concrete seat wall with a wood bench top; or oversized pavers floating in "
+                 "black river pebbles; or a multi-trunk strawberry tree (Arbutus unedo)",
     },
     "pollinator_cottage": {
         "label": "Pollinator cottage",
         "prompt": "pollinator cottage garden with lavender, salvia, yarrow, coneflower and other "
                   "flowering perennials, a curving flagstone path and abundant blooms",
+        "palette": "lavender 'Provence', Salvia 'May Night', Mexican bush sage, Russian sage, white gaura, "
+                   "coneflower, gaillardia, catmint 'Walker's Low', yarrow 'Moonshine', Salvia 'Hot Lips'",
+        "focal": "a black metal garden arbor with star jasmine where the path starts at the sidewalk; "
+                 "or a stone birdbath half surrounded by flowers",
     },
     "family_lawn_lite": {
         "label": "Family lawn-lite",
         "prompt": "family-friendly yard with a small neat lawn area, durable groundcover, "
                   "water-wise borders, a shade tree and an open play space",
+        "palette": "tall fescue lawn, dwarf pittosporum, Westringia, Lomandra, coreopsis, Abelia "
+                   "'Kaleidoscope', Dymondia (walkable groundcover); nothing thorny or toxic",
+        "focal": "a multi-trunk 'Natchez' crape myrtle shading part of the lawn; or a low natural-stone "
+                 "seat wall wrapping one side of the lawn",
     },
 }
 
