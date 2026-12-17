@@ -52,6 +52,16 @@
         <p class="muted" id="quota-note"></p>
         <p class="notice" id="paused-note" hidden>New designs are paused for a little while. Please check back later.</p>
 
+        <p class="notice" id="pass-note" hidden></p>
+
+        <!-- Shown instead of the offer once someone has paid -->
+        <div class="pass-card pass-owned" id="pass-owned" hidden>
+          <div class="pass-copy">
+            <h2 id="pass-owned-title">Project Pass active</h2>
+            <p id="pass-owned-text"></p>
+          </div>
+        </div>
+
         <!-- Project Pass (shown when it's on sale and the user doesn't have one) -->
         <div class="pass-card" id="pass-card" hidden>
           <div class="pass-copy">

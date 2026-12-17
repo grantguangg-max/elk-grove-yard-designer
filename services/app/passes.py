@@ -5,24 +5,31 @@ How a purchase works (ADR-0012):
      ORDER item and returns the Stripe Payment Link with the order id attached as
      client_reference_id (and their email locked in, so the receipt goes there).
   2. They pay on Stripe's page; Stripe sends them back to /pass.html.
-  3. Stage A: Grant checks the payment in the Stripe dashboard and runs
-     scripts/grant_pass.py --order <client_reference_id>, which calls grant().
-     Stage B: a Stripe webhook calls grant() instead. Nothing on the return page
-     can turn a pass on: anyone can open that page.
+  3. /pass.html sends Stripe's session id to POST /api/pass/confirm. confirm()
+     asks Stripe for that session with YardViz's own restricted key, and only if
+     Stripe says it's paid, complete, and for an order this user started, calls
+     grant(). The page itself proves nothing; Stripe's answer does.
+  4. If the key isn't set up, or Stripe can't confirm it yet, the user is marked
+     "pending" (for the message only) and Grant turns the pass on with
+     scripts/grant_pass.py, which also calls grant().
 
 Data (same table as everything else):
   ORDER#<id>   owner, status "open" (7-day TTL) or "paid" (kept: paid_at,
                payment_ref, pass_until)
-  user item    pass_until (epoch seconds), pass_orders (order ids)
+  user item    pass_until (epoch seconds), pass_orders (order ids),
+               pass_pending_at (came back from checkout, not yet confirmed)
 
 The Stripe Payment Link lives in the SSM parameter named by PASS_LINK_PARAM, so it
 can move from test mode to live mode (or be switched off) without a deploy. While
 the parameter is missing, empty or "off", the Pass isn't offered.
 """
+import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 
 from botocore.exceptions import ClientError
@@ -30,12 +37,17 @@ from botocore.exceptions import ClientError
 from common import client, log, now, table
 
 ORDER_RE = re.compile(r"^[0-9a-f]{32}$")
+SESSION_RE = re.compile(r"^cs_(test|live)_[A-Za-z0-9]{10,240}$")
+KEY_RE = re.compile(r"^(rk|sk)_(test|live)_[A-Za-z0-9]+$")
+PENDING_SECONDS = 2 * 24 * 3600
+STRIPE_API = "https://api.stripe.com/v1/checkout/sessions/"
 OPEN_ORDER_TTL = 7 * 24 * 3600
 LINK_PREFIX = "https://buy.stripe.com/"
 MONTHS = ["January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December"]
 
 _link = {"value": None, "checked": 0}
+_stripe_key = {"value": None, "loaded": 0}
 
 
 class PassError(Exception):
@@ -74,12 +86,21 @@ def payment_link():
         if name:
             try:
                 value = client("ssm").get_parameter(Name=name)["Parameter"]["Value"].strip()
-            except ClientError:
+            except ClientError as err:
+                log("pass_link_error", code=err.response.get("Error", {}).get("Code", ""))
                 value = None
-        if not value or not value.startswith(LINK_PREFIX):
+        if value and not value.startswith(LINK_PREFIX):
+            log("pass_link_off", starts=value[:24])
             value = None
         _link.update(value=value, checked=time.time())
     return _link["value"]
+
+
+def pending(user):
+    """Came back from checkout in the last 2 days, and the pass isn't on yet."""
+    if active_until(user):
+        return False
+    return int(user.get("pass_pending_at", 0) or 0) > now() - PENDING_SECONDS
 
 
 def offer(user):
@@ -87,6 +108,7 @@ def offer(user):
     until = active_until(user)
     return {
         "available": payment_link() is not None,
+        "pending": pending(user),
         "active_until": until or None,
         "active_until_label": date_label(until) if until else None,
         "price": price_label(),
@@ -109,6 +131,64 @@ def start_checkout(user):
     query = urllib.parse.urlencode({"client_reference_id": order_id, "locked_prefilled_email": user["email"]})
     log("pass_checkout", order=order_id)
     return f"{link}{'&' if '?' in link else '?'}{query}"
+
+
+def stripe_key():
+    """YardViz's restricted Stripe key (Checkout Sessions: read), or None. Cached 15 minutes."""
+    name = os.environ.get("STRIPE_KEY_PARAM")
+    if not name:
+        return None
+    if time.time() - _stripe_key["loaded"] > 900:
+        value = None
+        try:
+            value = client("ssm").get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"].strip()
+        except ClientError as err:
+            if err.response.get("Error", {}).get("Code") != "ParameterNotFound":
+                log("stripe_key_error", code=err.response.get("Error", {}).get("Code", ""))
+        if value and not KEY_RE.match(value):
+            log("stripe_key_invalid")
+            value = None
+        _stripe_key.update(value=value, loaded=time.time())
+    return _stripe_key["value"]
+
+
+def fetch_session(session_id, key):
+    """Ask Stripe for a Checkout Session. None if Stripe can't be reached or says no."""
+    request = urllib.request.Request(STRIPE_API + session_id, headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as err:
+        log("stripe_session_error", status=err.code)
+    except (urllib.error.URLError, TimeoutError, ValueError) as err:
+        log("stripe_session_error", error=type(err).__name__)
+    return None
+
+
+def confirm(user, session_id):
+    """Back from Stripe checkout: turn the pass on if Stripe confirms the payment.
+
+    Returns "active" or "pending". Only Stripe's answer, fetched with our own key,
+    can turn a pass on; the session id from the browser is just what to ask about.
+    """
+    if not SESSION_RE.match(session_id or ""):
+        raise PassError("That isn't a Stripe checkout session.")
+    if active_until(user):
+        return "active"
+    key = stripe_key()
+    session = fetch_session(session_id, key) if key else None
+    if session and session.get("status") == "complete" and session.get("payment_status") == "paid":
+        order_id = session.get("client_reference_id") or ""
+        order = table().get_item(Key={"pk": f"ORDER#{order_id}"}).get("Item") if ORDER_RE.match(order_id) else None
+        if order and order.get("owner") == user["pk"]:
+            ref = session.get("payment_intent")
+            grant(order_id=order_id, payment_ref=ref if isinstance(ref, str) else session_id)
+            return "active"
+        log("pass_confirm_mismatch", id=user["pk"][:12])
+    table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET pass_pending_at = :now",
+                        ExpressionAttributeValues={":now": now()})
+    log("pass_pending", id=user["pk"][:12], checked=bool(key))
+    return "pending"
 
 
 def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
@@ -158,7 +238,8 @@ def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
     if order:
         update += ", pass_orders = list_append(if_not_exists(pass_orders, :empty), :o)"
         values.update({":empty": [], ":o": [order_id]})
-    table().update_item(Key={"pk": user_pk}, UpdateExpression=update, ExpressionAttributeValues=values)
+    table().update_item(Key={"pk": user_pk}, UpdateExpression=update + " REMOVE pass_pending_at",
+                        ExpressionAttributeValues=values)
     log("pass_granted", id=user_pk[:12], order=order_id or "", days=pass_days)
     return {"email": user["email"], "pass_until": until, "already": False}
 

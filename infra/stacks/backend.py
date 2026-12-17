@@ -44,6 +44,9 @@ SWITCH_PARAM = "/yardviz/designs-enabled"
 # The Stripe Payment Link for the Project Pass (ADR-0012). Not created here: set it
 # yourself, so test mode, live mode or "off" can change without a deploy.
 PASS_LINK_PARAM = "/yardviz/pass-payment-link"
+# A restricted Stripe key (Checkout Sessions: read) as a SecureString, so the API
+# can confirm a payment when the buyer comes back from checkout. Optional.
+STRIPE_KEY_PARAM = "/yardviz/stripe-secret-key"
 
 
 class Backend(Construct):
@@ -157,6 +160,7 @@ class Backend(Construct):
                 "TEXT_MODEL_ID": config["textModelId"],
                 "TEXT_MODEL_REGION": config["textModelRegion"],
                 "PASS_LINK_PARAM": PASS_LINK_PARAM,
+                "STRIPE_KEY_PARAM": STRIPE_KEY_PARAM,
                 "PASS_DAYS": str(config["passDays"]),
                 "PASS_DESIGNS_PER_DAY": str(config["passDesignsPerDay"]),
                 "PASS_PRICE_LABEL": config["passPriceLabel"],
@@ -173,7 +177,14 @@ class Backend(Construct):
         switch.grant_read(api_fn)
         api_fn.add_to_role_policy(iam.PolicyStatement(
             actions=["ssm:GetParameter"],
-            resources=[f"arn:aws:ssm:{stack.region}:{stack.account}:parameter{PASS_LINK_PARAM}"],
+            resources=[
+                f"arn:aws:ssm:{stack.region}:{stack.account}:parameter{PASS_LINK_PARAM}",
+                f"arn:aws:ssm:{stack.region}:{stack.account}:parameter{STRIPE_KEY_PARAM}",
+            ],
+        ))
+        api_fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["kms:Decrypt"], resources=["*"],
+            conditions={"StringEquals": {"kms:ViaService": f"ssm.{stack.region}.amazonaws.com"}},
         ))
         self._allow_send_email(api_fn, stack, sender_email)
         api_fn.add_to_role_policy(iam.PolicyStatement(
@@ -269,6 +280,7 @@ class Backend(Construct):
             ("/api/designs/{id}/variant", apigwv2.HttpMethod.POST),
             ("/api/designs/{id}/quote", apigwv2.HttpMethod.POST),
             ("/api/pass/checkout", apigwv2.HttpMethod.POST),
+            ("/api/pass/confirm", apigwv2.HttpMethod.POST),
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)

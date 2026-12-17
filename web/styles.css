@@ -356,6 +356,7 @@ footer p { margin: 0 0 10px; }
 .pass-copy .hint { margin-top: 6px; }
 .pass-action { flex: 0 0 auto; display: grid; gap: 6px; justify-items: start; }
 #variant-pass { margin-left: 6px; }
+.pass-owned { background: var(--soft); border-color: #BFD9C5; border-left-color: var(--green); }
 
 /* Pricing on the home page */
 .pricing { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 28px; }

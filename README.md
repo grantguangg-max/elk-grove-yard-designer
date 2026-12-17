@@ -129,7 +129,13 @@ aws ssm put-parameter --name /yardviz/pass-payment-link --type String --overwrit
 # stop selling:  --value off
 ```
 
-   For each payment, copy the customer's email from the payment in Stripe (checkout locks it to their YardViz sign-in email) and run `python scripts/grant_pass.py --email <that email>`. The `aws` commands need `--region us-east-2` if your CLI defaults to another region.
+   So passes turn on as soon as the buyer returns from checkout, add a Stripe **restricted key** with only **Checkout Sessions: Read** (Developers → API keys → Create restricted key; a sandbox key for a test link, a live key for a live link), and store it:
+
+```bash
+read -s -p "Restricted key (rk_...): " KEY && echo && aws ssm put-parameter --region us-east-2 --name /yardviz/stripe-secret-key --type SecureString --overwrite --value "$KEY"
+```
+
+   Without it, or when Stripe can't confirm a payment, the buyer sees "payment received" and you unlock by hand: copy the customer's email from the payment in Stripe (checkout locks it to their YardViz sign-in email) and run `python scripts/grant_pass.py --email <that email>`. The `aws` commands need `--region us-east-2` if your CLI defaults to another region.
 
 ## Tests
 

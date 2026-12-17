@@ -15,6 +15,7 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/designs/{id}/variant   another version: same photo and choices, new seed
   POST /api/designs/{id}/quote     send a quote request
   POST /api/pass/checkout          start buying the Project Pass (returns the Stripe link)
+  POST /api/pass/confirm           back from Stripe: check the payment, turn the pass on
 
 Data lives in one DynamoDB table (single-table design):
   <sha256(email)>              user
@@ -85,6 +86,7 @@ def handler(event, context):
         "POST /api/designs/{id}/variant": create_variant,
         "POST /api/designs/{id}/quote": request_quote,
         "POST /api/pass/checkout": start_pass_checkout,
+        "POST /api/pass/confirm": confirm_pass,
     }
     fn = routes.get(route)
     if not fn:
@@ -282,6 +284,15 @@ def start_pass_checkout(event):
     if not url:
         return json_response(503, {"error": "The Project Pass isn't available right now. Please try again later."})
     return json_response(200, {"url": url})
+
+
+def confirm_pass(event):
+    user = _require_user(event)
+    try:
+        status = passes.confirm(user, str(_body(event).get("session_id", "")))
+    except passes.PassError as err:
+        raise BadRequest(str(err))
+    return json_response(200, {"status": status})
 
 
 def list_partners(event):

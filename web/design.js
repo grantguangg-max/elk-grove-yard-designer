@@ -54,7 +54,21 @@
     else if (p) { reopenPhoto(p[1]); }
     else {
       showNew(true);
-      if (hash === "#pass" && !$("#pass-card").hidden) { $("#pass-card").scrollIntoView({ block: "center" }); }
+      if (hash === "#pass") {
+        // "Get the Project Pass" from the home page or a result page goes straight to
+        // checkout. Drop the #pass first, so coming back from Stripe doesn't loop.
+        history.replaceState(null, "", window.location.pathname);
+        var pass = state.me.pass || {};
+        if (passOffer()) { startCheckout(); }
+        else {
+          var note = $("#pass-note");
+          note.textContent = pass.active_until
+            ? "You already have the Project Pass, active until " + pass.active_until_label + "."
+            : "The Project Pass isn't available right now. Please try again later, or email grant@yardviz.com.";
+          note.hidden = false;
+          note.scrollIntoView({ block: "center" });
+        }
+      }
     }
   }
 
@@ -73,7 +87,7 @@
 
   function passOffer() {
     var pass = state.me && state.me.pass;
-    return pass && pass.available && !pass.active_until ? pass : null;
+    return pass && pass.available && !pass.active_until && !pass.pending ? pass : null;
   }
 
   function refreshPass() {
@@ -85,6 +99,17 @@
       $("#pass-per-day").textContent = offer.designs_per_day;
       $("#pass-days").textContent = offer.days;
     }
+    var owned = $("#pass-owned");
+    if (pass.active_until) {
+      $("#pass-owned-title").textContent = "Your Project Pass is active";
+      $("#pass-owned-text").textContent = "Up to " + pass.designs_per_day + " designs a day until " +
+        pass.active_until_label + ". Thanks for supporting YardViz!";
+    } else if (pass.pending) {
+      $("#pass-owned-title").textContent = "Payment received, thank you";
+      $("#pass-owned-text").textContent = "We're switching on your Project Pass, usually within a few hours and " +
+        "always within one business day. We'll email you when it's on. Your free designs work in the meantime.";
+    }
+    owned.hidden = !(pass.active_until || pass.pending);
     return pass;
   }
 
@@ -96,7 +121,6 @@
       ? "You can create " + left + " more design" + (left === 1 ? "" : "s") + " today."
       : (pass.active_until ? "You've used today's designs. Come back tomorrow for more."
         : "You've used today's free designs. Come back tomorrow" + (passOffer() ? ", or get the Project Pass below." : " for more."));
-    if (pass.active_until) { note = "Project Pass active until " + pass.active_until_label + ". " + note; }
     $("#quota-note").textContent = note;
     $("#paused-note").hidden = me.designs_enabled !== false;
     var blocked = me.designs_left_today <= 0 || me.designs_enabled === false;
@@ -640,17 +664,28 @@
   // ---------- Project Pass ----------
   // The button asks the API for a Stripe Payment Link tied to a new order, then
   // goes to Stripe. After paying, Stripe sends the homeowner to /pass.html.
+  function startCheckout() {
+    var button = $("#pass-btn"), status = $("#pass-status");
+    button.disabled = true;
+    $("#pass-card").scrollIntoView({ block: "center" });
+    setStatus(status, "Opening secure checkout…");
+    api("/api/pass/checkout", { method: "POST" }).then(function (r) {
+      window.location.href = r.url;
+    }).catch(function (err) {
+      setStatus(status, err.message, "error");
+      button.disabled = false;
+    });
+  }
+
   function wirePass() {
-    $("#pass-btn").addEventListener("click", function () {
-      var button = this, status = $("#pass-status");
-      button.disabled = true;
-      setStatus(status, "Opening secure checkout…");
-      api("/api/pass/checkout", { method: "POST" }).then(function (r) {
-        window.location.href = r.url;
-      }).catch(function (err) {
-        setStatus(status, err.message, "error");
-        button.disabled = false;
-      });
+    $("#pass-btn").addEventListener("click", startCheckout);
+    // Coming back from Stripe with the browser's Back button can restore this page
+    // from memory, with the button still disabled; reset it.
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted) {
+        $("#pass-btn").disabled = false;
+        setStatus($("#pass-status"), "");
+      }
     });
   }
 

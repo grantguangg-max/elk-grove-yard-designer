@@ -438,3 +438,92 @@ def test_grant_extends_a_running_pass_and_rejects_bad_orders(pass_on_sale):
         passes.grant(order_id="0" * 32)
     with pytest.raises(passes.PassError):
         passes.grant(user_pk=email_id("nobody@example.com"))
+
+
+# ---------- back from checkout: confirming with Stripe ----------
+
+SESSION = "cs_test_a1B2c3D4e5F6g7H8"
+
+
+@pytest.fixture
+def stripe_ready(pass_on_sale, monkeypatch):
+    monkeypatch.setenv("STRIPE_KEY_PARAM", "/yardviz/stripe-secret-key")
+    boto3.client("ssm", region_name=REGION).put_parameter(
+        Name="/yardviz/stripe-secret-key", Value="rk_test_abc123XYZ", Type="SecureString")
+    passes._stripe_key.update(value=None, loaded=0)
+    return pass_on_sale
+
+
+def checkout_order(cookies):
+    url = json.loads(call(api, "POST /api/pass/checkout", cookies=cookies)["body"])["url"]
+    return url.split("client_reference_id=")[1].split("&")[0]
+
+
+def confirm(cookies, session_id=SESSION):
+    return call(api, "POST /api/pass/confirm", cookies=cookies, body={"session_id": session_id})
+
+
+def stripe_says(monkeypatch, **session):
+    seen = {}
+
+    def fake(session_id, key):
+        seen.update(session_id=session_id, key=key)
+        return session
+    monkeypatch.setattr(passes, "fetch_session", fake)
+    return seen
+
+
+def test_confirm_turns_pass_on_when_stripe_says_paid(stripe_ready, monkeypatch):
+    cookies = sign_in(stripe_ready)
+    order_id = checkout_order(cookies)
+    seen = stripe_says(monkeypatch, status="complete", payment_status="paid",
+                       client_reference_id=order_id, payment_intent="pi_test_9")
+    response = confirm(cookies)
+    assert json.loads(response["body"]) == {"status": "active"}
+    assert seen == {"session_id": SESSION, "key": "rk_test_abc123XYZ"}
+    me = me_of(cookies)
+    assert me["pass"]["active_until"] and me["pass"]["pending"] is False and me["daily_limit"] == 10
+    order = api.table().get_item(Key={"pk": f"ORDER#{order_id}"})["Item"]
+    assert order["status"] == "paid" and order["payment_ref"] == "pi_test_9"
+    # Coming back to the page again changes nothing.
+    assert json.loads(confirm(cookies)["body"]) == {"status": "active"}
+
+
+def test_confirm_without_a_stripe_key_marks_pending(pass_on_sale):
+    cookies = sign_in(pass_on_sale)
+    checkout_order(cookies)
+    assert json.loads(confirm(cookies)["body"]) == {"status": "pending"}
+    me = me_of(cookies)
+    assert me["pass"]["pending"] is True and me["pass"]["active_until"] is None and me["daily_limit"] == 3
+    # Turning it on by hand clears "pending".
+    passes.grant(user_pk=email_id(EMAIL))
+    me = me_of(cookies)
+    assert me["pass"]["pending"] is False and me["pass"]["active_until"]
+
+
+@pytest.mark.parametrize("session", [
+    {"status": "open", "payment_status": "unpaid"},
+    {"status": "complete", "payment_status": "unpaid"},
+])
+def test_confirm_does_not_grant_unpaid_sessions(stripe_ready, monkeypatch, session):
+    cookies = sign_in(stripe_ready)
+    order_id = checkout_order(cookies)
+    stripe_says(monkeypatch, client_reference_id=order_id, **session)
+    assert json.loads(confirm(cookies)["body"]) == {"status": "pending"}
+    assert me_of(cookies)["pass"]["active_until"] is None
+
+
+def test_confirm_does_not_grant_someone_elses_order(stripe_ready, monkeypatch):
+    cookies = sign_in(stripe_ready)
+    other = "f" * 32
+    api.table().put_item(Item={"pk": f"ORDER#{other}", "owner": email_id("other@example.com"), "status": "open"})
+    stripe_says(monkeypatch, status="complete", payment_status="paid", client_reference_id=other)
+    assert json.loads(confirm(cookies)["body"]) == {"status": "pending"}
+    assert me_of(cookies)["pass"]["active_until"] is None
+
+
+def test_confirm_rejects_bad_session_ids_and_needs_sign_in(stripe_ready):
+    assert confirm(None)["statusCode"] == 401
+    cookies = sign_in(stripe_ready)
+    for bad in ["", "pi_123", "cs_test_<script>", "cs_live_" + "a" * 300]:
+        assert confirm(cookies, bad)["statusCode"] == 400

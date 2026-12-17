@@ -20,11 +20,20 @@
     <div class="wrap">
       <!-- Stripe sends buyers here after paying. This page never turns a pass on:
            anyone can open it. It only shows the state the API reports (ADR-0012). -->
-      <section id="pass-pending">
+      <section id="pass-checking">
+        <h1>Thanks for buying the Project Pass</h1>
+        <p>Confirming your payment with Stripe…</p>
+      </section>
+      <section id="pass-pending" hidden>
         <h1>Thanks for buying the Project Pass</h1>
         <p>Your payment went through, and Stripe is emailing you a receipt.</p>
-        <p>During early access we switch on each new pass by hand, usually within a few hours and always within one business day. We'll email you as soon as yours is on. Until then, your free designs still work.</p>
+        <p>We're switching on your pass, usually within a few hours and always within one business day. We'll email you as soon as it's on. Until then, your free designs still work.</p>
         <p><a class="button" href="/design.html">Back to my designs</a></p>
+      </section>
+      <section id="pass-signin" hidden>
+        <h1>Thanks for buying the Project Pass</h1>
+        <p>Your payment went through. Sign in with the email you used at checkout to see your pass.</p>
+        <p><a class="button" href="/design.html">Sign in</a></p>
       </section>
       <section id="pass-active" hidden>
         <h1>Your Project Pass is active</h1>
