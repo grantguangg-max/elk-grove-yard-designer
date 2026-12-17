@@ -41,6 +41,9 @@ from constructs import Construct
 APP_CODE = Path(__file__).resolve().parents[2] / "services" / "app"
 PILLOW_LAYER = Path(__file__).resolve().parents[2] / "build" / "layers" / "pillow"
 SWITCH_PARAM = "/yardviz/designs-enabled"
+# The Stripe Payment Link for the Project Pass (ADR-0012). Not created here: set it
+# yourself, so test mode, live mode or "off" can change without a deploy.
+PASS_LINK_PARAM = "/yardviz/pass-payment-link"
 
 
 class Backend(Construct):
@@ -153,6 +156,10 @@ class Backend(Construct):
                 "DAILY_PHOTO_CHECKS_TOTAL": str(config["dailyPhotoChecksTotal"]),
                 "TEXT_MODEL_ID": config["textModelId"],
                 "TEXT_MODEL_REGION": config["textModelRegion"],
+                "PASS_LINK_PARAM": PASS_LINK_PARAM,
+                "PASS_DAYS": str(config["passDays"]),
+                "PASS_DESIGNS_PER_DAY": str(config["passDesignsPerDay"]),
+                "PASS_PRICE_LABEL": config["passPriceLabel"],
             },
         )
         table.grant(api_fn, "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem",
@@ -164,6 +171,10 @@ class Backend(Construct):
         media.grant_read(api_fn, "designs/*")
         queue.grant_send_messages(api_fn)
         switch.grant_read(api_fn)
+        api_fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameter"],
+            resources=[f"arn:aws:ssm:{stack.region}:{stack.account}:parameter{PASS_LINK_PARAM}"],
+        ))
         self._allow_send_email(api_fn, stack, sender_email)
         api_fn.add_to_role_policy(iam.PolicyStatement(
             actions=["rekognition:DetectModerationLabels"], resources=["*"],
@@ -257,6 +268,7 @@ class Backend(Construct):
             ("/api/designs/{id}", apigwv2.HttpMethod.GET),
             ("/api/designs/{id}/variant", apigwv2.HttpMethod.POST),
             ("/api/designs/{id}/quote", apigwv2.HttpMethod.POST),
+            ("/api/pass/checkout", apigwv2.HttpMethod.POST),
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)
@@ -311,6 +323,7 @@ class Backend(Construct):
         CfnOutput(stack, "ApiOriginDomain", value=self.api_domain)
         CfnOutput(stack, "WorkerFunctionName", value=worker_fn.function_name)
         CfnOutput(stack, "KillSwitchParameter", value=SWITCH_PARAM)
+        CfnOutput(stack, "PassLinkParameter", value=PASS_LINK_PARAM)
 
     @staticmethod
     def _allow_send_email(fn, stack, sender_email):

@@ -338,10 +338,31 @@ footer p { margin: 0 0 10px; }
   /* A taller crop of the same frame. Both images get the identical crop, so
      they still line up; object-position keeps the yard (left) in view. */
   #home-compare { aspect-ratio: 4 / 3.4 !important; }
-  #home-compare img { object-position: 22% 70%; }
+  #home-compare img { object-position: var(--focus, 22% 70%); }
   .compare-facts span:not(:first-child) { display: none; }
   .style-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 6px; }
   .style-switch button { padding: 9px 8px; font-size: 0.85rem; }
   .signin-row button { width: 100%; }
   .start-card { padding: 20px; }
 }
+
+/* ---------- Project Pass ---------- */
+.pass-card { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between;
+  background: #fff; border: 1px solid #BFD9C5; border-left: 5px solid var(--green); border-radius: var(--radius-lg); padding: 20px 24px; margin: 4px 0 24px; box-shadow: var(--shadow); }
+.pass-card h2 { font-size: 1.2rem; margin: 0 0 6px; }
+.pass-price { font-size: 0.95rem; font-weight: 700; color: var(--green); margin-left: 6px; white-space: nowrap; }
+.pass-copy { flex: 1 1 380px; min-width: 0; }
+.pass-copy p { margin: 0; }
+.pass-copy .hint { margin-top: 6px; }
+.pass-action { flex: 0 0 auto; display: grid; gap: 6px; justify-items: start; }
+#variant-pass { margin-left: 6px; }
+
+/* Pricing on the home page */
+.pricing { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 28px; }
+.price-card { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 28px; display: grid; gap: 12px; align-content: start; }
+.price-card.featured { border-color: var(--green); box-shadow: var(--shadow); }
+.price-card h3 { margin: 0; font-size: 1.25rem; }
+.price-card .amount { font-size: 2rem; font-weight: 800; color: var(--green); margin: 0; }
+.price-card .amount small { font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.price-card ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.price-card .fine { font-size: 0.85rem; color: var(--muted); margin: 0; }

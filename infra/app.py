@@ -48,6 +48,10 @@ config = {
     "dailyDesignsTotal": int(app.node.try_get_context("dailyDesignsTotal") or 20),
     "dailyPhotoChecksPerUser": int(app.node.try_get_context("dailyPhotoChecksPerUser") or 15),
     "dailyPhotoChecksTotal": int(app.node.try_get_context("dailyPhotoChecksTotal") or 300),
+    # Project Pass (ADR-0012). The price label must match the Stripe Payment Link.
+    "passDays": int(app.node.try_get_context("passDays") or 30),
+    "passDesignsPerDay": int(app.node.try_get_context("passDesignsPerDay") or 10),
+    "passPriceLabel": app.node.try_get_context("passPriceLabel") or "$29",
 }
 
 if ":us-east-1:" not in certificate_arn:

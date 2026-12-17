@@ -52,7 +52,10 @@
     var p = /^#p=([0-9a-f]{32})$/.exec(hash);
     if (d) { loadDesign(d[1], Date.now()); }
     else if (p) { reopenPhoto(p[1]); }
-    else { showNew(true); }
+    else {
+      showNew(true);
+      if (hash === "#pass" && !$("#pass-card").hidden) { $("#pass-card").scrollIntoView({ block: "center" }); }
+    }
   }
 
   function start() {
@@ -68,11 +71,33 @@
     });
   }
 
+  function passOffer() {
+    var pass = state.me && state.me.pass;
+    return pass && pass.available && !pass.active_until ? pass : null;
+  }
+
+  function refreshPass() {
+    var me = state.me, pass = me.pass || {};
+    var offer = passOffer();
+    $("#pass-card").hidden = !offer;
+    if (offer) {
+      $("#pass-price").textContent = offer.price;
+      $("#pass-per-day").textContent = offer.designs_per_day;
+      $("#pass-days").textContent = offer.days;
+    }
+    return pass;
+  }
+
   function refreshQuota() {
     var me = state.me;
-    $("#quota-note").textContent = me.designs_left_today > 0
-      ? "You can create " + me.designs_left_today + " more design" + (me.designs_left_today === 1 ? "" : "s") + " today."
-      : "You've used today's free designs. Come back tomorrow for more.";
+    var pass = refreshPass();
+    var left = me.designs_left_today;
+    var note = left > 0
+      ? "You can create " + left + " more design" + (left === 1 ? "" : "s") + " today."
+      : (pass.active_until ? "You've used today's designs. Come back tomorrow for more."
+        : "You've used today's free designs. Come back tomorrow" + (passOffer() ? ", or get the Project Pass below." : " for more."));
+    if (pass.active_until) { note = "Project Pass active until " + pass.active_until_label + ". " + note; }
+    $("#quota-note").textContent = note;
     $("#paused-note").hidden = me.designs_enabled !== false;
     var blocked = me.designs_left_today <= 0 || me.designs_enabled === false;
     $("#step-photo input[type=file]").disabled = blocked;
@@ -583,6 +608,7 @@
     var left = state.me ? state.me.designs_left_today : 0;
     $("#variant-btn").disabled = left <= 0;
     $("#variant-hint").textContent = left > 0 ? "Each new version uses 1 of today's " + left + " remaining designs." : "No designs left today.";
+    $("#variant-pass").hidden = left > 0 || !passOffer();
     $("#edit-btn").disabled = !d.photo_id;
 
     var done = !!d.quote_requested;
@@ -604,9 +630,27 @@
         button.disabled = false;
       });
     });
+    $("#variant-pass").addEventListener("click", function () { window.location.hash = "pass"; });
     $("#edit-btn").addEventListener("click", function () {
       state.editPrefs = state.design.prefs;
       window.location.hash = "p=" + state.design.photo_id;
+    });
+  }
+
+  // ---------- Project Pass ----------
+  // The button asks the API for a Stripe Payment Link tied to a new order, then
+  // goes to Stripe. After paying, Stripe sends the homeowner to /pass.html.
+  function wirePass() {
+    $("#pass-btn").addEventListener("click", function () {
+      var button = this, status = $("#pass-status");
+      button.disabled = true;
+      setStatus(status, "Opening secure checkout…");
+      api("/api/pass/checkout", { method: "POST" }).then(function (r) {
+        window.location.href = r.url;
+      }).catch(function (err) {
+        setStatus(status, err.message, "error");
+        button.disabled = false;
+      });
     });
   }
 
@@ -683,6 +727,7 @@
   wireDesignForm();
   wireResultActions();
   wireQuoteForm();
+  wirePass();
   loadPartners();
   start();
 })();

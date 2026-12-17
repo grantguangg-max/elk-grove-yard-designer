@@ -8,11 +8,12 @@
   if (!root || !window.YVCompare) return;
   var slider = window.YVCompare.init(root);
   var buttons = Array.prototype.slice.call(document.querySelectorAll(".style-switch button"));
+  // Water, upkeep, and what the style is best at, shown on the slider.
   var facts = {
-    california_native: ["Very low water", "Low upkeep"],
-    modern_low_maintenance: ["Low water", "Very low upkeep"],
-    pollinator_cottage: ["Low water", "Some seasonal pruning"],
-    family_lawn_lite: ["Moderate water", "Moderate upkeep"]
+    california_native: ["Very low water", "Low upkeep", "Spring blooms"],
+    modern_low_maintenance: ["Low water", "Very low upkeep", "Looks good all year"],
+    pollinator_cottage: ["Low water", "Some seasonal pruning", "Blooms spring to fall"],
+    family_lawn_lite: ["Moderate water", "Moderate upkeep", "Room to play"]
   };
   var images = {
     before: "/examples/illustration-before.svg",
@@ -30,6 +31,7 @@
     buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-style") === style)); });
     document.getElementById("fact-water").textContent = facts[style][0];
     document.getElementById("fact-upkeep").textContent = facts[style][1];
+    document.getElementById("fact-season").textContent = facts[style][2];
     if (!first) slider.setAfter(images.after[style]);
     // Warm the cache for the others so switching is instant.
     Object.keys(images.after).forEach(function (key) {
@@ -69,8 +71,12 @@
           }
         });
         if (!images.after[current]) current = Object.keys(images.after)[0];
-        document.getElementById("showcase-caption").textContent =
-          "A real yard, redesigned by YardViz. Drag the line, or pick a style.";
+        document.getElementById("showcase-caption").textContent = real.caption ||
+          "A real front yard with example AI designs in each style. Drag the line, or pick a style.";
+        // Which part stays in view when phones crop the slider taller, and
+        // where the line starts (both set in examples.json).
+        if (real.focus) root.style.setProperty("--focus", real.focus);
+        if (real.start) slider.set(Number(real.start), false);
       }
     })
     .catch(function () {})

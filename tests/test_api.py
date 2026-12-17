@@ -335,3 +335,106 @@ def test_failed_email_does_not_start_the_cooldown(sent, monkeypatch):
     monkeypatch.setattr(emails, "sign_in_link", lambda to, link: sent["links"].append((to, link)))
     assert call(api, "POST /api/auth/start", {"email": EMAIL, "agree": True})["statusCode"] == 200
     assert len(sent["links"]) == 1  # the retry right away actually sent
+
+
+# ---------- Project Pass ----------
+
+import passes  # noqa: E402
+
+LINK = "https://buy.stripe.com/test_abc123"
+
+
+@pytest.fixture
+def pass_on_sale(sent, monkeypatch):
+    monkeypatch.setenv("PASS_LINK_PARAM", "/yardviz/pass-payment-link")
+    monkeypatch.setenv("PASS_DESIGNS_PER_DAY", "10")
+    boto3.client("ssm", region_name=REGION).put_parameter(
+        Name="/yardviz/pass-payment-link", Value=LINK, Type="String")
+    passes._link.update(value=None, checked=0)
+    return sent
+
+
+def me_of(cookies):
+    return json.loads(call(api, "GET /api/me", cookies=cookies)["body"])
+
+
+def test_pass_not_offered_without_a_payment_link(sent, monkeypatch):
+    monkeypatch.setenv("PASS_LINK_PARAM", "/yardviz/pass-payment-link")
+    passes._link.update(value=None, checked=0)
+    cookies = sign_in(sent)
+    assert me_of(cookies)["pass"]["available"] is False
+    response = call(api, "POST /api/pass/checkout", cookies=cookies)
+    assert response["statusCode"] == 503
+
+
+def test_pass_link_must_be_a_stripe_link(sent, monkeypatch):
+    monkeypatch.setenv("PASS_LINK_PARAM", "/yardviz/pass-payment-link")
+    boto3.client("ssm", region_name=REGION).put_parameter(
+        Name="/yardviz/pass-payment-link", Value="off", Type="String")
+    passes._link.update(value=None, checked=0)
+    assert me_of(sign_in(sent))["pass"]["available"] is False
+
+
+def test_checkout_needs_sign_in_and_returns_link_with_order(pass_on_sale):
+    assert call(api, "POST /api/pass/checkout")["statusCode"] == 401
+    cookies = sign_in(pass_on_sale)
+    me = me_of(cookies)
+    assert me["pass"]["available"] is True and me["pass"]["active_until"] is None
+    assert me["pass"]["price"] == "$29" and me["daily_limit"] == 3
+    url = json.loads(call(api, "POST /api/pass/checkout", cookies=cookies)["body"])["url"]
+    assert url.startswith(LINK + "?client_reference_id=")
+    assert "locked_prefilled_email=owner%40example.com" in url
+    order_id = url.split("client_reference_id=")[1].split("&")[0]
+    order = api.table().get_item(Key={"pk": f"ORDER#{order_id}"})["Item"]
+    assert order["owner"] == email_id(EMAIL) and order["status"] == "open" and "expires_at" in order
+
+
+def test_grant_raises_limit_and_is_applied_once(pass_on_sale):
+    cookies = sign_in(pass_on_sale)
+    url = json.loads(call(api, "POST /api/pass/checkout", cookies=cookies)["body"])["url"]
+    order_id = url.split("client_reference_id=")[1].split("&")[0]
+
+    first = passes.grant(order_id=order_id, payment_ref="pi_test_1")
+    assert first["already"] is False and first["email"] == EMAIL.lower()
+    again = passes.grant(order_id=order_id)
+    assert again["already"] is True and again["pass_until"] == first["pass_until"]
+
+    order = api.table().get_item(Key={"pk": f"ORDER#{order_id}"})["Item"]
+    assert order["status"] == "paid" and order["payment_ref"] == "pi_test_1" and "expires_at" not in order
+    me = me_of(cookies)
+    assert me["daily_limit"] == 10 and me["designs_left_today"] == 10
+    assert me["pass"]["active_until"] == first["pass_until"] and me["pass"]["active_until_label"]
+    # An active pass can't be bought again.
+    assert call(api, "POST /api/pass/checkout", cookies=cookies)["statusCode"] == 400
+
+
+def test_pass_holder_can_go_past_the_free_limit(pass_on_sale):
+    cookies = sign_in(pass_on_sale)
+    for _ in range(3):
+        assert new_design(cookies)["statusCode"] == 200
+    blocked = call(api, "POST /api/uploads", cookies=cookies)
+    assert blocked["statusCode"] == 400 and "Project Pass" in json.loads(blocked["body"])["error"]
+    passes.grant(user_pk=email_id(EMAIL))
+    assert new_design(cookies)["statusCode"] == 200
+    assert me_of(cookies)["designs_left_today"] == 6
+
+
+def test_expired_or_revoked_pass_falls_back_to_free_limit(pass_on_sale, monkeypatch):
+    cookies = sign_in(pass_on_sale)
+    passes.grant(user_pk=email_id(EMAIL), pass_days=30)
+    assert me_of(cookies)["daily_limit"] == 10
+    passes.revoke(email_id(EMAIL))
+    assert me_of(cookies)["daily_limit"] == 3 and me_of(cookies)["pass"]["active_until"] is None
+
+
+def test_grant_extends_a_running_pass_and_rejects_bad_orders(pass_on_sale):
+    sign_in(pass_on_sale)
+    first = passes.grant(user_pk=email_id(EMAIL), pass_days=30)
+    second = passes.grant(user_pk=email_id(EMAIL), pass_days=30)
+    assert second["pass_until"] - first["pass_until"] == 30 * 86400
+    with pytest.raises(passes.PassError):
+        passes.grant(order_id="not-an-order")
+    with pytest.raises(passes.PassError):
+        passes.grant(order_id="0" * 32)
+    with pytest.raises(passes.PassError):
+        passes.grant(user_pk=email_id("nobody@example.com"))

@@ -14,6 +14,7 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   GET  /api/designs/{id}           status and results
   POST /api/designs/{id}/variant   another version: same photo and choices, new seed
   POST /api/designs/{id}/quote     send a quote request
+  POST /api/pass/checkout          start buying the Project Pass (returns the Stripe link)
 
 Data lives in one DynamoDB table (single-table design):
   <sha256(email)>              user
@@ -22,6 +23,7 @@ Data lives in one DynamoDB table (single-table design):
   DESIGN#<id>                  design, 90-day TTL
   QUOTA#<day>#<user|ALL>       daily design counters, 2-day TTL
   QUOTA#<day>#CHECK#<user|ALL> daily photo-check counters, 2-day TTL
+  ORDER#<id>                   Project Pass purchase (see passes.py)
 
 Error codes avoid 403/404: CloudFront replaces those with the site's 404 page.
 """
@@ -38,6 +40,7 @@ from pathlib import Path
 from botocore.exceptions import ClientError
 
 import emails
+import passes
 import photo_check
 from common import client, email_id, json_response, log, now, redirect, sha256, table, today
 from options import InvalidPrefs, validate_prefs
@@ -81,6 +84,7 @@ def handler(event, context):
         "GET /api/designs/{id}": get_design,
         "POST /api/designs/{id}/variant": create_variant,
         "POST /api/designs/{id}/quote": request_quote,
+        "POST /api/pass/checkout": start_pass_checkout,
     }
     fn = routes.get(route)
     if not fn:
@@ -257,14 +261,27 @@ def me(event):
                     "area": f.get("area_label", {}).get("S"),
                 })
     used = _quota_used(user["pk"])
-    limit = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3"))
+    limit = _daily_limit(user)
     return json_response(200, {
         "email": user["email"],
         "designs": designs,
         "designs_left_today": max(0, limit - used),
+        "daily_limit": limit,
         "designs_enabled": _designs_enabled(),
         "last_prefs": user.get("last_prefs"),
+        "pass": passes.offer(user),
     })
+
+
+def start_pass_checkout(event):
+    user = _require_user(event)
+    until = passes.active_until(user)
+    if until:
+        raise BadRequest(f"Your Project Pass is already active until {passes.date_label(until)}.")
+    url = passes.start_checkout(user)
+    if not url:
+        return json_response(503, {"error": "The Project Pass isn't available right now. Please try again later."})
+    return json_response(200, {"url": url})
 
 
 def list_partners(event):
@@ -384,7 +401,7 @@ def create_design(event):
     except InvalidPrefs as err:
         raise BadRequest(PREF_ERRORS.get(str(err), "Please check your choices."))
     _check_can_design(user)
-    _consume_quota(user["pk"])
+    _consume_quota(user)
     design_id = _queue_design(user, photo, prefs)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
     last = {k: v for k, v in prefs.items() if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun")}
@@ -411,7 +428,7 @@ def create_variant(event):
     if not photo:
         raise BadRequest("The original photo has expired. Please upload it again.")
     _check_can_design(user)
-    _consume_quota(user["pk"])
+    _consume_quota(user)
     return json_response(200, {"id": _queue_design(user, photo, design["prefs"], variant_of=design["pk"][7:])})
 
 
@@ -568,12 +585,25 @@ def _designs_enabled():
     return _switch["value"]
 
 
+def _daily_limit(user):
+    """Designs a user may start today: the free limit, or more with an active Project Pass."""
+    free = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3"))
+    return max(free, passes.designs_per_day()) if passes.active_until(user) else free
+
+
+def _limit_message(user, limit):
+    if not passes.active_until(user) and passes.payment_link():
+        return (f"You've used today's {limit} free designs. Come back tomorrow, or get the "
+                f"Project Pass for {passes.designs_per_day()} designs a day.")
+    return f"You've reached today's limit of {limit} designs. Please come back tomorrow."
+
+
 def _check_can_design(user):
     if not _designs_enabled():
         raise BadRequest("New designs are paused right now. Please try again later.")
-    limit = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3"))
+    limit = _daily_limit(user)
     if _quota_used(user["pk"]) >= limit:
-        raise BadRequest(f"You've reached today's limit of {limit} designs. Please come back tomorrow.")
+        raise BadRequest(_limit_message(user, limit))
 
 
 def _quota_used(user_pk):
@@ -581,9 +611,10 @@ def _quota_used(user_pk):
     return int(item["count"]) if item else 0
 
 
-def _consume_quota(user_pk):
+def _consume_quota(user):
     """Count this design against the site-wide cap first, then the user's."""
-    user_limit = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3"))
+    user_pk = user["pk"]
+    user_limit = _daily_limit(user)
     total_limit = int(os.environ.get("DAILY_DESIGNS_TOTAL", "20"))
     day = today()
     if not _increment(f"QUOTA#{day}#ALL", total_limit):
@@ -591,7 +622,7 @@ def _consume_quota(user_pk):
         raise BadRequest("We've hit today's limit for new designs. Please try again tomorrow.")
     if not _increment(f"QUOTA#{day}#{user_pk}", user_limit):
         _decrement(f"QUOTA#{day}#ALL")
-        raise BadRequest(f"You've reached today's limit of {user_limit} designs. Please come back tomorrow.")
+        raise BadRequest(_limit_message(user, user_limit))
 
 
 def _increment(pk, limit):

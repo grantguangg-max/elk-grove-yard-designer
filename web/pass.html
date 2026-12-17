@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Project Pass — YardViz</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        YardViz
+      </a>
+    </div>
+  </header>
+  <main class="page">
+    <div class="wrap">
+      <!-- Stripe sends buyers here after paying. This page never turns a pass on:
+           anyone can open it. It only shows the state the API reports (ADR-0012). -->
+      <section id="pass-pending">
+        <h1>Thanks for buying the Project Pass</h1>
+        <p>Your payment went through, and Stripe is emailing you a receipt.</p>
+        <p>During early access we switch on each new pass by hand, usually within a few hours and always within one business day. We'll email you as soon as yours is on. Until then, your free designs still work.</p>
+        <p><a class="button" href="/design.html">Back to my designs</a></p>
+      </section>
+      <section id="pass-active" hidden>
+        <h1>Your Project Pass is active</h1>
+        <p>You can create up to <span id="pass-per-day">10</span> designs a day until <strong id="pass-until"></strong>.</p>
+        <p><a class="button" href="/design.html">Start a design</a></p>
+      </section>
+      <p class="muted">Questions, or want a refund within 7 days? Email <a href="mailto:grant@yardviz.com">grant@yardviz.com</a>.</p>
+    </div>
+  </main>
+  <script src="/pass.js" defer></script>
+</body>
+</html>

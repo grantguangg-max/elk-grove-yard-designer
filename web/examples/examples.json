@@ -1,1 +1,11 @@
-{}
+{
+  "before": "examples/before.jpg",
+  "after": {
+    "california_native": "examples/after-california_native.jpg",
+    "modern_low_maintenance": "examples/after-modern_low_maintenance.jpg",
+    "pollinator_cottage": "examples/after-pollinator_cottage.jpg",
+    "family_lawn_lite": "examples/after-family_lawn_lite.jpg"
+  },
+  "focus": "62% 60%",
+  "start": 60
+}

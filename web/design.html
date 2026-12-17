@@ -52,6 +52,19 @@
         <p class="muted" id="quota-note"></p>
         <p class="notice" id="paused-note" hidden>New designs are paused for a little while. Please check back later.</p>
 
+        <!-- Project Pass (shown when it's on sale and the user doesn't have one) -->
+        <div class="pass-card" id="pass-card" hidden>
+          <div class="pass-copy">
+            <h2>Project Pass <span class="pass-price"><span id="pass-price">$29</span> one time</span></h2>
+            <p>Up to <span id="pass-per-day">10</span> designs a day for <span id="pass-days">30</span> days, instead of 3. Try every style and as many versions of your yard as you like.</p>
+            <p class="hint">No subscription. Full refund within 7 days. Secure checkout by Stripe.</p>
+          </div>
+          <div class="pass-action">
+            <button type="button" class="primary" id="pass-btn">Get the Project Pass</button>
+            <p class="form-status" id="pass-status" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
         <!-- Step 1: photo -->
         <div class="card step" id="step-photo">
           <h2><span class="num">1</span> Your yard photo</h2>
@@ -300,6 +313,7 @@
           <button type="button" class="secondary" id="variant-btn">Try another version</button>
           <button type="button" class="secondary" id="edit-btn">Change my choices</button>
           <span class="hint" id="variant-hint"></span>
+          <button type="button" class="link" id="variant-pass" hidden>Get the Project Pass</button>
         </div>
 
         <div class="result-grid">

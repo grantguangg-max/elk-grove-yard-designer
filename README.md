@@ -121,6 +121,16 @@ cdk diff
 cdk deploy
 ```
 
+7. Optional, to sell the Project Pass ([ADR-0012](docs/adr/0012-project-pass-with-stripe-payment-links.md)): in Stripe, create a Payment Link for a one-time product (price must match `passPriceLabel` in `infra/cdk.json`), set **After the payment** to redirect to `https://yardviz.com/pass.html?session_id={CHECKOUT_SESSION_ID}`, then store the link (test mode first). The Pass shows on the design page within 5 minutes:
+
+```bash
+aws ssm put-parameter --name /yardviz/pass-payment-link --type String --overwrite \
+  --value "https://buy.stripe.com/test_your_link_id"
+# stop selling:  --value off
+```
+
+   For each payment, copy the customer's email from the payment in Stripe (checkout locks it to their YardViz sign-in email) and run `python scripts/grant_pass.py --email <that email>`. The `aws` commands need `--region us-east-2` if your CLI defaults to another region.
+
 ## Tests
 
 ```bash

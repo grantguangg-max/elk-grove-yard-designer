@@ -162,3 +162,23 @@ def quote_confirmation(to, name, partner_names, matched_by_yardviz):
         f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>'
     )
     send_simple(to, "We received your quote request", text, html, reply_to=sender())
+
+
+def pass_active(to, until_label, designs_per_day):
+    """Sent when a Project Pass is turned on (by scripts/grant_pass.py, later by the webhook)."""
+    start = f"{site()}/design.html"
+    text = (
+        "Hi,\n\nThanks for buying the YardViz Project Pass. It's active now, until "
+        f"{until_label}: you can create up to {designs_per_day} designs a day.\n\n"
+        f"Start a design: {start}\n\n"
+        "If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.\n\n"
+        f"Grant, YardViz\n{site()}\n"
+    )
+    html = (
+        "<p>Hi,</p><p>Thanks for buying the YardViz Project Pass. It's active now, until "
+        f"<strong>{esc(until_label)}</strong>: you can create up to {int(designs_per_day)} designs a day.</p>"
+        f'<p><a href="{esc(start)}">Start a design</a></p>'
+        "<p>If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.</p>"
+        f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>'
+    )
+    send_simple(to, "Your YardViz Project Pass is active", text, html, reply_to=sender())
