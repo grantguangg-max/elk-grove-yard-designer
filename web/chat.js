@@ -55,7 +55,7 @@
   button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg><span>Questions?</span>';
   var panel = el("section", { className: "yvc-panel", id: "yvc-panel", role: "dialog", "aria-label": "YardViz help chat", hidden: "" });
   panel.innerHTML =
-    '<header class="yvc-head"><div><strong>YardViz help</strong><span>AI assistant · can make mistakes</span></div>' +
+    '<header class="yvc-head"><div><strong>YardViz help</strong><span>Automated assistant, not a person · can make mistakes</span></div>' +
     '<button type="button" class="yvc-close" aria-label="Close chat">×</button></header>' +
     '<div class="yvc-log" aria-live="polite"></div>' +
     '<div class="yvc-starters"></div>' +

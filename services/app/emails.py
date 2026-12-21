@@ -114,16 +114,16 @@ def quote_request(to, partner_name, request, design, before, after, reply_to):
     greeting = f"Hi {partner_name}," if partner_name else "Hi,"
     text = (
         f"{greeting}\n\nA homeowner asked for a quote through YardViz. Their yard photo and the "
-        "AI design concept are attached.\n\n" + _lines(pairs) + "\n\n"
-        "The design is an AI-generated concept and the ballpark is a rough planning estimate, not a bid. "
+        "YardViz design concept are attached.\n\n" + _lines(pairs) + "\n\n"
+        "The design is a concept image and the ballpark is a rough planning estimate, not a bid. "
         "Please contact the homeowner directly; reply-to is set to their email.\n\n"
         f"YardViz\n{site()}\n"
     )
     html = (
         f"<p>{esc(greeting)}</p><p>A homeowner asked for a quote through YardViz. Their yard photo and "
-        "the AI design concept are attached.</p>"
+        "the YardViz design concept are attached.</p>"
         f'<table cellpadding="4">{_rows(pairs)}</table>'
-        "<p>The design is an AI-generated concept and the ballpark is a rough planning estimate, "
+        "<p>The design is a concept image and the ballpark is a rough planning estimate, "
         "not a bid. Please contact the homeowner directly; reply-to is set to their email.</p>"
         f'<p>YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>'
     )

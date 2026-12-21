@@ -186,7 +186,7 @@ def render(share_id, design):
     prefs = design.get("prefs") or {}
     link = url(share_id)
     title = f"This {area.lower()}, redesigned in the {style} style"
-    desc = (f"A Greater Sacramento {area.lower()}, before and after an AI design concept in the {style} style. "
+    desc = (f"A Greater Sacramento {area.lower()}, before and after a YardViz design in the {style} style. "
             "Made with YardViz: upload one photo of your yard and see it redesigned, free.")
     w, h = (design.get("image_size") or [4, 3])[:2]
     plants = "".join(
@@ -241,13 +241,13 @@ def render(share_id, design):
     <p class="rb-lead">{e(a.get("design_summary") or "")}</p>
     <div class="compare sh-compare" data-compare data-start="50" style="aspect-ratio: {int(w)} / {int(h)}">
       <img class="compare-before" src="/s/{share_id}/before.jpg" alt="The {e(area.lower())} before" width="{int(w)}" height="{int(h)}">
-      <img class="compare-after" src="/s/{share_id}/after.jpg" alt="The same {e(area.lower())} as an AI design concept in the {e(style)} style" width="{int(w)}" height="{int(h)}">
+      <img class="compare-after" src="/s/{share_id}/after.jpg" alt="The same {e(area.lower())} as a YardViz design concept in the {e(style)} style" width="{int(w)}" height="{int(h)}">
       <div class="compare-line"></div>
       <div class="compare-handle"></div>
       <span class="compare-tag compare-tag-before">Before</span>
       <span class="compare-tag compare-tag-after">After</span>
     </div>
-    <p class="hint">Drag the line to compare. An AI design concept shown about three years after planting, not a construction plan.</p>
+    <p class="hint">Drag the line to compare. A YardViz design concept, shown about three years after planting, not a construction plan.</p>
     <div class="sh-share" aria-label="Share this design">
       <button type="button" class="sh-btn sh-native" hidden>Share…</button>
       <button type="button" class="sh-btn sh-copy" data-url="{link}">Copy link</button>
