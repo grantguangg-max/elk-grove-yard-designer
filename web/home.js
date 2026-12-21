@@ -72,7 +72,7 @@
         });
         if (!images.after[current]) current = Object.keys(images.after)[0];
         document.getElementById("showcase-caption").textContent = real.caption ||
-          "A real front yard with example AI designs in each style. Drag the line, or pick a style.";
+          "A real front yard with example YardViz designs in each style. Drag the line, or pick a style.";
         // Which part stays in view when phones crop the slider taller, and
         // where the line starts (both set in examples.json).
         if (real.focus) root.style.setProperty("--focus", real.focus);
