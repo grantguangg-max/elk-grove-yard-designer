@@ -22,6 +22,9 @@ def sent(aws, monkeypatch):
                         lambda to, name, req, design, before, after, reply_to: box["quotes"].append((to, req, design)))
     monkeypatch.setattr(emails, "quote_confirmation",
                         lambda to, name, partners, match: box["confirmations"].append(to))
+    box["passes"] = []
+    monkeypatch.setattr(emails, "pass_active",
+                        lambda to, until, per_day: box["passes"].append((to, until, per_day)))
     monkeypatch.setattr(photo_check, "moderate", lambda photo: None)
     monkeypatch.setattr(photo_check, "ask_model", lambda photo: box["check"])
     api._switch.update(value=None, checked=0)
@@ -481,12 +484,16 @@ def test_confirm_turns_pass_on_when_stripe_says_paid(stripe_ready, monkeypatch):
     response = confirm(cookies)
     assert json.loads(response["body"]) == {"status": "active"}
     assert seen == {"session_id": SESSION, "key": "rk_test_abc123XYZ"}
+    assert len(stripe_ready["passes"]) == 1
+    to, until_label, per_day = stripe_ready["passes"][0]
+    assert to == EMAIL.lower() and per_day == 10 and until_label
     me = me_of(cookies)
     assert me["pass"]["active_until"] and me["pass"]["pending"] is False and me["daily_limit"] == 10
     order = api.table().get_item(Key={"pk": f"ORDER#{order_id}"})["Item"]
     assert order["status"] == "paid" and order["payment_ref"] == "pi_test_9"
-    # Coming back to the page again changes nothing.
+    # Coming back to the page again changes nothing and sends no second email.
     assert json.loads(confirm(cookies)["body"]) == {"status": "active"}
+    assert len(stripe_ready["passes"]) == 1
 
 
 def test_confirm_without_a_stripe_key_marks_pending(pass_on_sale):
@@ -527,3 +534,15 @@ def test_confirm_rejects_bad_session_ids_and_needs_sign_in(stripe_ready):
     cookies = sign_in(stripe_ready)
     for bad in ["", "pi_123", "cs_test_<script>", "cs_live_" + "a" * 300]:
         assert confirm(cookies, bad)["statusCode"] == 400
+
+
+def test_failed_pass_email_does_not_undo_the_pass(stripe_ready, monkeypatch):
+    cookies = sign_in(stripe_ready)
+    order_id = checkout_order(cookies)
+    stripe_says(monkeypatch, status="complete", payment_status="paid", client_reference_id=order_id)
+
+    def broken(*args):
+        raise RuntimeError("SES sandbox")
+    monkeypatch.setattr(emails, "pass_active", broken)
+    assert json.loads(confirm(cookies)["body"]) == {"status": "active"}
+    assert me_of(cookies)["pass"]["active_until"]

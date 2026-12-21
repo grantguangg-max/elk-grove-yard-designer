@@ -34,6 +34,7 @@ import uuid
 
 from botocore.exceptions import ClientError
 
+import emails
 from common import client, log, now, table
 
 ORDER_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -182,7 +183,9 @@ def confirm(user, session_id):
         order = table().get_item(Key={"pk": f"ORDER#{order_id}"}).get("Item") if ORDER_RE.match(order_id) else None
         if order and order.get("owner") == user["pk"]:
             ref = session.get("payment_intent")
-            grant(order_id=order_id, payment_ref=ref if isinstance(ref, str) else session_id)
+            result = grant(order_id=order_id, payment_ref=ref if isinstance(ref, str) else session_id)
+            if not result["already"]:
+                send_active_email(result)
             return "active"
         log("pass_confirm_mismatch", id=user["pk"][:12])
     table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET pass_pending_at = :now",
@@ -242,6 +245,15 @@ def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
                         ExpressionAttributeValues=values)
     log("pass_granted", id=user_pk[:12], order=order_id or "", days=pass_days)
     return {"email": user["email"], "pass_until": until, "already": False}
+
+
+def send_active_email(result):
+    """The "your pass is active" email. A failed send never undoes the pass."""
+    try:
+        emails.pass_active(result["email"], date_label(result["pass_until"]), designs_per_day())
+        log("pass_email_sent")
+    except Exception as err:  # noqa: BLE001 - SES sandbox or outage: the pass is already on
+        log("pass_email_failed", error=type(err).__name__)
 
 
 def revoke(user_pk):
