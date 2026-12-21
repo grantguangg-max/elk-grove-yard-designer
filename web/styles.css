@@ -367,3 +367,88 @@ footer p { margin: 0 0 10px; }
 .price-card .amount small { font-size: 0.95rem; font-weight: 600; color: var(--muted); }
 .price-card ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 .price-card .fine { font-size: 0.85rem; color: var(--muted); margin: 0; }
+
+/* ---------- Rebate landing page (rebate.html) ---------- */
+.rb-top { position: sticky; top: 0; z-index: 20; }
+.rb-pill { background: var(--green) !important; }
+.rb-pill:hover { background: var(--green-dark) !important; }
+.rb-split { display: flex; flex-wrap: wrap; gap: 48px; align-items: center; }
+.rb-split > * { flex: 1 1 420px; min-width: 0; }
+.rb-top-align { align-items: flex-start; }
+.rb-hero { background: var(--soft); padding: 56px 0 64px; }
+.rb-hero-copy { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; }
+.rb-hero h1 { font-size: clamp(2.2rem, 4.6vw, 3.3rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 800; margin: 0; }
+.rb-lead { font-size: 1.15rem; line-height: 1.6; color: var(--text); margin: 0; }
+.rb-textlink { font-weight: 700; color: var(--ink); padding: 12px 6px; }
+.rb-trust { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 0.92rem; color: var(--text); }
+.rb-trust li::before, .rb-checks li::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 7px; vertical-align: -3px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B6B43' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") no-repeat center / contain; }
+.rb-hero-media .compare { box-shadow: var(--shadow); border-radius: 24px; }
+.rb-caption { font-size: 0.88rem; color: var(--muted); margin: 10px 0 0; }
+.rb-stats { border-bottom: 1px solid var(--line); }
+.rb-stats .wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; padding-top: 28px; padding-bottom: 28px; }
+.rb-stats p { margin: 4px 0 0; color: var(--text); font-size: 0.95rem; }
+.rb-stats .rb-stat { margin: 0; font-size: 1.85rem; font-weight: 800; color: var(--green); letter-spacing: -0.02em; }
+.rb-section { padding: 64px 0 24px; }
+.rb-section h2 { font-size: clamp(1.7rem, 3vw, 2.2rem); letter-spacing: -0.025em; font-weight: 800; margin: 0 0 10px; }
+.rb-tight { padding-top: 40px; }
+.rb-soft { background: var(--soft); padding-bottom: 64px; margin-top: 40px; }
+.rb-intro { font-size: 1.08rem; color: var(--text); margin: 0 0 22px; }
+.rb-options { display: grid; gap: 10px; }
+.rb-option { font: inherit; text-align: left; font-size: 1rem; font-weight: 700; color: var(--ink); background: #fff;
+  border: 2px solid var(--field); border-radius: var(--radius); padding: 16px 18px; min-height: 56px; cursor: pointer; }
+.rb-option:hover { border-color: var(--green); }
+.rb-option[aria-pressed="true"] { border-color: var(--green); background: var(--green-soft); }
+.rb-answer { background: var(--soft); border-radius: var(--radius-lg); padding: 28px; min-height: 240px; display: flex; flex-direction: column; justify-content: center; }
+.rb-answer > div { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.rb-answer > div[hidden] { display: none; }
+.rb-answer h3 { margin: 0; font-size: 1.4rem; font-weight: 800; }
+.rb-answer p { margin: 0; color: var(--text); line-height: 1.6; }
+.rb-kicker { font-size: 0.85rem !important; font-weight: 800; color: var(--green) !important; letter-spacing: 0.06em; text-transform: uppercase; }
+.rb-calc { display: flex; flex-wrap: wrap; gap: 32px; background: var(--ink); color: #fff; border-radius: 28px; padding: 40px; }
+.rb-calc > div { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.rb-calc h2 { color: #fff; }
+.rb-calc p { margin: 0; color: #CFDCD2; font-size: 1.05rem; line-height: 1.55; }
+.rb-calc label { font-weight: 700; margin-top: 6px; }
+.rb-calc input { font: inherit; font-size: 1.4rem; font-weight: 700; padding: 14px 16px; border-radius: var(--radius); border: 2px solid #3E5A47; max-width: 260px; color: var(--ink); }
+.rb-calc .rb-calc-result { background: var(--soft); color: var(--ink); border-radius: 20px; padding: 28px; justify-content: center; align-items: flex-start; gap: 10px; }
+.rb-calc-result p { color: var(--text); font-size: 0.98rem; }
+.rb-calc-result .rb-label { font-weight: 700; }
+.rb-calc-result .rb-amount { font-size: 3.4rem; font-weight: 800; line-height: 1; color: var(--green); }
+.rb-calc-result .rb-fine { font-size: 0.82rem; color: var(--muted); }
+.rb-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.rb-steps li { position: relative; border: 1px solid var(--line); border-radius: 20px; padding: 24px; background: #fff; }
+.rb-num { display: inline-flex; width: 40px; height: 40px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-weight: 800; align-items: center; justify-content: center; }
+.rb-badge { position: absolute; top: 30px; right: 24px; font-size: 0.75rem; font-weight: 800; color: var(--sun-ink); background: var(--sun-soft); border-radius: 999px; padding: 5px 10px; }
+.rb-steps h3 { margin: 12px 0 8px; font-size: 1.15rem; font-weight: 800; }
+.rb-steps p { margin: 0; color: var(--text); line-height: 1.55; }
+.rb-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rb-checks li { background: #fff; border-radius: 16px; padding: 16px 20px 16px 46px; line-height: 1.55; color: var(--text); position: relative; }
+.rb-checks li::before { position: absolute; left: 18px; top: 20px; width: 18px; height: 18px; margin: 0; }
+.rb-checks strong { color: var(--ink); }
+.rb-narrow { max-width: 860px; }
+.rb-faq { border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; margin-bottom: 10px; background: #fff; }
+.rb-faq summary { cursor: pointer; font-weight: 800; font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.rb-faq summary::-webkit-details-marker { display: none; }
+.rb-faq summary::after { content: "+"; color: var(--green); font-weight: 800; }
+.rb-faq[open] summary::after { content: "–"; }
+.rb-faq p { margin: 12px 0 0; color: var(--text); line-height: 1.6; }
+.rb-verify { margin-top: 24px; background: var(--soft); border-radius: 18px; padding: 22px 24px; }
+.rb-verify h3 { margin: 0 0 8px; font-size: 1.1rem; font-weight: 800; }
+.rb-verify p { margin: 0; color: var(--text); line-height: 1.75; }
+.rb-final { background: var(--green); color: #fff; border-radius: 28px; padding: 48px 40px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; margin-bottom: 72px; }
+.rb-final > div { flex: 1 1 420px; min-width: 0; }
+.rb-final h2 { color: #fff; }
+.rb-final p { margin: 0; color: #DCEBE0; font-size: 1.05rem; line-height: 1.55; }
+.rb-final .rb-days { color: #FFE7A0; font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; }
+.button.rb-white { background: #fff; color: var(--ink); }
+.button.rb-white:hover { background: var(--sun-soft); color: var(--ink); }
+.rb-mobile-cta { display: none; }
+@media (max-width: 700px) {
+  .rb-hide-sm { display: none; }
+  .rb-calc, .rb-final { padding: 28px 22px; }
+  .rb-mobile-cta { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; gap: 10px; align-items: center; justify-content: space-between;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.97); border-top: 1px solid var(--line); font-weight: 700; font-size: 0.9rem; }
+  .rb-mobile-cta .button { padding: 11px 18px; white-space: nowrap; }
+  body.rb { padding-bottom: 72px; }
+}
