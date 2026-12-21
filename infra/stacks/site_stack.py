@@ -146,6 +146,11 @@ class SiteStack(Stack):
             destination_bucket=site_bucket,
             distribution=distribution,
             distribution_paths=["/*"],
+            # Browsers must check with CloudFront before reusing a file (a quick
+            # 304 when nothing changed), so after a deploy no visitor mixes a new
+            # page or script with an old stylesheet. CloudFront still caches at
+            # the edge and is cleared on every deploy.
+            cache_control=[s3deploy.CacheControl.from_string("public, max-age=0, must-revalidate")],
         )
 
         CfnOutput(self, "SiteUrl", value=f"https://{domain_name}")
