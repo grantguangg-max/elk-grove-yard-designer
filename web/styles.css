@@ -606,3 +606,4 @@ button.adm-danger:hover { background: #FBE7E1; }
 .adm-chat-turn { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 0.9rem; line-height: 1.5; white-space: pre-wrap; }
 .adm-chat-user { background: var(--green-soft); }
 .adm-chat-assistant { background: var(--soft); }
+.yvc-foot a { color: var(--green-dark); font-weight: 600; }

@@ -26,7 +26,8 @@ doesn't scale, but a wrong answer about money or the rebate is costly.
   visitor's address (the account email when signed in).
 - **Conversation kept on the server.** `CHATLOG#<id>` holds the turns, so a
   visitor can't fake earlier assistant answers; only the new question comes
-  from the browser. Kept 30 days (DynamoDB TTL), readable in the admin
+  from the browser. Kept 90 days (DynamoDB TTL), long enough to follow up on
+  support and refund questions, and readable in the admin
   portal's Chats tab. Logs record counts, never the text.
 - **Cost and abuse limits.** 800 characters a question, 25 questions a
   conversation, a site-wide daily cap (`chatDailyTotal`, 400) and a per-address

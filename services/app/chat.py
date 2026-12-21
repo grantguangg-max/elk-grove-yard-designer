@@ -4,10 +4,10 @@ homeowner's own Pass and designs. It reads; it never changes anything.
   POST /api/chat           {"conversationId", "message", "page"} -> {"reply", "handoff", "signedIn"}
   POST /api/chat/handoff   {"conversationId", "email"?, "message"} -> emails Grant the conversation
 
-The conversation lives on the server (CHATLOG#<id>, deleted after 30 days), so
+The conversation lives on the server (CHATLOG#<id>, deleted after 90 days), so
 a visitor can't put words in the assistant's mouth by editing earlier turns.
 
-  CHATLOG#<id>                 conversation: turns, page, user if signed in; 30-day TTL
+  CHATLOG#<id>                 conversation: turns, page, user if signed in; 90-day TTL
   QUOTA#<day>#CHAT#ALL         site-wide messages today (cap: CHAT_DAILY_TOTAL)
   QUOTA#<day>#CHAT#IP#<hash>   messages today from one network address (cap: CHAT_PER_IP)
   QUOTA#<day>#HANDOFF#ALL      handoff emails today
@@ -29,7 +29,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 MAX_MESSAGE = 800
 MAX_USER_TURNS = 25
 HISTORY_TURNS = 12
-CHAT_TTL = 30 * 86400
+CHAT_TTL = 90 * 86400  # privacy policy: chats are deleted after 90 days
 HANDOFF = "[[HANDOFF]]"
 KNOWLEDGE = (Path(__file__).resolve().parent / "chat_knowledge.md").read_text()
 FALLBACK = ("Sorry, I can't answer right now. You can send Grant a message instead, "
@@ -231,7 +231,7 @@ def handoff(event, body, user):
     return {"ok": True}
 
 
-def recent(limit=60):
+def recent(limit=100):
     """Latest conversations for the admin portal."""
     items, kwargs = [], {"FilterExpression": "begins_with(pk, :p)", "ExpressionAttributeValues": {":p": "CHATLOG#"}}
     while True:

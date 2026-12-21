@@ -34,7 +34,7 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 ## Privacy and data
 - Yard photos are deleted after 30 days; designs after 90 days.
 - Photos are analyzed by Anthropic's Claude on Amazon Web Services' Bedrock, and the redesigned image is made by Google's Gemini; neither may use the photos to train their models.
-- Chat conversations are kept for 30 days so YardViz can improve answers, then deleted.
+- Chat conversations are kept for 90 days, so Grant can follow up on questions and improve answers, then deleted.
 - To see, correct or delete your information, email grant@yardviz.com. YardViz doesn't sell personal information.
 
 ## City of Sacramento lawn rebate (facts checked December 20, 2026; the City decides)

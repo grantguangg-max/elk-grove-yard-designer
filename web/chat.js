@@ -68,7 +68,7 @@
     '<p class="yvc-hand-status" role="status"></p></form>' +
     '<form class="yvc-form"><input type="text" name="q" maxlength="800" placeholder="Ask about designs, the Pass, the rebate…" aria-label="Your question" autocomplete="off">' +
     '<button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>' +
-    '<p class="yvc-foot">Don\'t share card numbers or passwords. <button type="button" class="yvc-human">Message Grant</button></p>';
+    '<p class="yvc-foot">Chats are saved for 90 days (<a href="/privacy.html">privacy</a>). Don\'t share card numbers or passwords. <button type="button" class="yvc-human">Message Grant</button></p>';
 
   var log, form, input, starters, hand;
 

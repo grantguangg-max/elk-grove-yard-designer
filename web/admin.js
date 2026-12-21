@@ -280,7 +280,7 @@
     api("/api/admin/chats").then(function (r) {
       box.textContent = "";
       var handoffs = r.chats.filter(function (c) { return c.handoff_at; }).length;
-      $("#adm-chats-note").textContent = r.chats.length + " conversations in the last 30 days · " + handoffs + " sent to you";
+      $("#adm-chats-note").textContent = r.chats.length + " conversations in the last 90 days (newest 100) · " + handoffs + " sent to you";
       if (!r.chats.length) { box.appendChild(el("p", { className: "hint" }, "No chats yet.")); }
       r.chats.forEach(function (c) {
         var d = el("details", { className: "card adm-chat" });
