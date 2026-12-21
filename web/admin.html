@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin — YardViz</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="adm">
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        YardViz <span class="adm-badge">Admin</span>
+      </a>
+      <nav class="nav adm-nav" aria-label="Admin" id="adm-nav" hidden>
+        <button type="button" class="adm-tab" data-tab="dashboard" aria-pressed="true">Dashboard</button>
+        <button type="button" class="adm-tab" data-tab="lookup" aria-pressed="false">Look up a homeowner</button>
+        <span class="adm-who" id="adm-who"></span>
+        <button type="button" class="link" id="adm-signout">Sign out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap adm-main">
+    <p id="adm-loading" class="hint">Loading…</p>
+
+    <section id="adm-signin" class="card narrow center adm-signin" hidden>
+      <h1>YardViz admin</h1>
+      <p>Sign in with your admin account and your authenticator app.</p>
+      <p><button type="button" class="primary" id="adm-signin-btn">Sign in</button></p>
+      <p class="form-status error" id="adm-signin-error" role="alert"></p>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="tab-dashboard" class="adm-tabpanel" hidden>
+      <div class="adm-head">
+        <h1>Dashboard</h1>
+        <span class="hint" id="adm-updated"></span>
+        <button type="button" class="secondary" id="adm-refresh">Refresh</button>
+      </div>
+      <div class="adm-tiles" id="adm-tiles"></div>
+      <div class="adm-charts">
+        <figure class="card adm-chart" id="chart-designs"></figure>
+        <figure class="card adm-chart" id="chart-signups"></figure>
+      </div>
+      <div class="card">
+        <h2>Latest designs</h2>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead><tr><th>When</th><th>Homeowner</th><th>Design</th><th>Status</th><th></th></tr></thead>
+            <tbody id="adm-recent"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="hint">Payments and refunds: <a href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener">Stripe dashboard</a>. Visitor traffic: Cloudflare Web Analytics.</p>
+    </section>
+
+    <!-- Lookup -->
+    <section id="tab-lookup" class="adm-tabpanel" hidden>
+      <h1>Look up a homeowner</h1>
+      <form id="adm-lookup" class="adm-lookup" novalidate>
+        <input type="email" name="email" placeholder="homeowner@example.com" aria-label="Homeowner email" required autocomplete="off">
+        <button type="submit" class="primary">Look up</button>
+      </form>
+      <p class="form-status" id="adm-lookup-status" role="status" aria-live="polite"></p>
+
+      <div id="adm-user" hidden>
+        <div class="adm-cols">
+          <div class="card">
+            <h2>Account</h2>
+            <dl class="adm-dl" id="adm-account"></dl>
+            <p class="hint"><a id="adm-stripe" target="_blank" rel="noopener">Find this email in Stripe</a></p>
+          </div>
+          <div class="card">
+            <h2>Project Pass</h2>
+            <p id="adm-pass-state" class="adm-pass-state"></p>
+            <div class="adm-pass-actions">
+              <label class="adm-inline">Add <input type="number" id="adm-pass-days" min="1" max="365" value="30"> days</label>
+              <label class="consent"><input type="checkbox" id="adm-pass-email"> <span>Email the homeowner</span></label>
+              <button type="button" class="primary" id="adm-pass-grant">Grant or extend</button>
+              <button type="button" class="secondary adm-danger" id="adm-pass-revoke">End pass now</button>
+            </div>
+            <p class="form-status" id="adm-pass-status" role="status" aria-live="polite"></p>
+            <h3>Orders</h3>
+            <ul class="adm-orders" id="adm-orders"></ul>
+          </div>
+        </div>
+        <h2 class="adm-subhead">Designs</h2>
+        <div class="adm-designs" id="adm-designs"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="adm-tip" id="adm-tip" role="tooltip" hidden></div>
+  <script src="/admin.js" defer></script>
+</body>
+</html>

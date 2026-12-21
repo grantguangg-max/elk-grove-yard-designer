@@ -30,8 +30,9 @@
         <li><strong>Yard photos you upload</strong> and your design choices (style, must-haves, approximate size). Your browser resizes the photo and removes its location and camera data before uploading, and our server removes any that remain.</li>
         <li><strong>Quote requests:</strong> your name, ZIP code, phone number if you give it, timeline and notes.</li>
         <li><strong>Project Pass purchases:</strong> an order number, when you paid, and when your pass ends. Your card details go directly to Stripe, our payment processor; we never see or store them.</li>
-        <li><strong>A sign-in cookie</strong> that keeps you signed in for up to 7 days. We don't use advertising cookies or third-party trackers.</li>
+        <li><strong>A sign-in cookie</strong> that keeps you signed in for up to 7 days. We don't use advertising or tracking cookies, and no advertising trackers.</li>
         <li><strong>Technical data:</strong> our hosting provider keeps standard logs (such as IP address and browser type) for security and troubleshooting.</li>
+        <li><strong>Visit statistics:</strong> we use Cloudflare Web Analytics to count page views, which pages are visited and which sites send visitors to us. It doesn't use cookies or fingerprinting and doesn't track you across sites. It isn't used on pages you see after signing in as a YardViz admin.</li>
       </ul>
 
       <h2>How we use it</h2>
@@ -48,6 +49,7 @@
         <li><strong>Amazon Web Services</strong>, which hosts the site, stores the data, runs AI models and sends our emails on our behalf.</li>
         <li><strong>Google</strong>, which processes your yard photo through its Gemini API to create the redesigned image. Google doesn't receive your name or email.</li>
         <li><strong>Anyone with your share link, if you create one:</strong> they can see your before and after images, the plant list, the design summary, your style, the approximate size and the ballpark cost. Never your name, email, address or the original photo you uploaded. Share pages tell search engines not to list them. You can stop sharing at any time from your design page; the link stops working within about 10 minutes. We record that you confirmed your photo was OK to share, and when.</li>
+        <li><strong>Cloudflare</strong>, which receives standard technical information when a page loads (such as the page address, the referring site and browser type) to count visits for us, under its own <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">privacy policy</a>.</li>
         <li><strong>Stripe</strong>, which processes Project Pass payments. When you buy a pass, Stripe receives your email address and an order number from us, and collects your payment details itself under its own <a href="https://stripe.com/privacy" rel="noopener">privacy policy</a>.</li>
       </ul>
 
@@ -76,5 +78,7 @@
       <p>Grant Guan, YardViz · <a href="mailto:grant@yardviz.com">grant@yardviz.com</a></p>
     </div>
   </main>
+  <!-- Cloudflare Web Analytics: cookieless visit counts (privacy policy, "Visit statistics") -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d9de8f88e9864820b44b82a3a07962fb"}'></script>
 </body>
 </html>

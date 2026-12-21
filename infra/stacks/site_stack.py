@@ -138,7 +138,11 @@ class SiteStack(Stack):
         s3deploy.BucketDeployment(
             self,
             "DeploySite",
-            sources=[s3deploy.Source.asset(str(WEB_DIR))],
+            sources=[
+                s3deploy.Source.asset(str(WEB_DIR)),
+                # Public values only (pool domain and app client id), for admin.html.
+                s3deploy.Source.json_data("admin-config.json", backend.admin_config),
+            ],
             destination_bucket=site_bucket,
             distribution=distribution,
             distribution_paths=["/*"],

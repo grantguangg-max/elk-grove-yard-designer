@@ -274,9 +274,13 @@ def render(share_id, design):
   </footer>
   <script src="/compare.js" defer></script>
   <script src="/share.js" defer></script>
-</body>
+{CF_TAG}</body>
 </html>"""
 
+
+# Cloudflare Web Analytics (cookieless visit counts); the token is public by design.
+CF_TAG = ("  <script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" "
+          "data-cf-beacon='{\"token\": \"%s\"}'></script>\n" % "d9de8f88e9864820b44b82a3a07962fb")
 
 LOGO = ('<svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" '
         'stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 '
@@ -298,5 +302,5 @@ GONE_PAGE = f"""<!DOCTYPE html>
     <p class="rb-lead">The owner stopped sharing it, or it reached the end of its 90 days.</p>
     <p><a class="button" href="/design.html">Design my own yard free</a></p>
   </main>
-</body>
+{CF_TAG}</body>
 </html>"""

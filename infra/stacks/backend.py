@@ -21,8 +21,10 @@ from pathlib import Path
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_apigatewayv2 as apigwv2
+from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_cloudwatch as cloudwatch
+from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_iam as iam
@@ -292,6 +294,112 @@ class Backend(Construct):
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)
+
+        # ---------- admin portal (ADR-0014) ----------
+        # An admin-only user pool: no public sign-up, authenticator-app MFA required.
+        # Cognito's managed login pages handle the password, the MFA setup (QR code)
+        # and every sign-in, so YardViz code never sees an admin password.
+        admin_pool = cognito.UserPool(
+            self, "AdminPool",
+            user_pool_name="yardviz-admins",
+            feature_plan=cognito.FeaturePlan.ESSENTIALS,  # managed login; free under 10,000 users
+            self_sign_up_enabled=False,
+            sign_in_aliases=cognito.SignInAliases(email=True),
+            auto_verify=cognito.AutoVerifiedAttrs(email=True),
+            mfa=cognito.Mfa.REQUIRED,
+            mfa_second_factor=cognito.MfaSecondFactor(otp=True, sms=False, email=False),
+            password_policy=cognito.PasswordPolicy(min_length=14, require_lowercase=True, require_uppercase=True,
+                                                   require_digits=True, require_symbols=False,
+                                                   temp_password_validity=Duration.days(3)),
+            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
+            user_invitation=cognito.UserInvitationConfig(
+                email_subject="Your YardViz admin account",
+                email_body="Your YardViz admin username is {username} and your temporary password is {####}. "
+                           "Sign in at https://" + domain_name + "/admin.html within 3 days. You'll choose a new "
+                           "password and set up an authenticator app.",
+            ),
+            deletion_protection=True,
+            removal_policy=RemovalPolicy.RETAIN,
+        )
+        cognito.CfnUserPoolGroup(self, "AdminsGroup", user_pool_id=admin_pool.user_pool_id, group_name="admins",
+                                 description="May use the YardViz admin portal")
+        admin_urls = [f"https://{domain_name}/admin.html", f"https://www.{domain_name}/admin.html"]
+        admin_client = admin_pool.add_client(
+            "AdminPortalClient",
+            user_pool_client_name="admin-portal",
+            generate_secret=False,  # a browser app: authorization code + PKCE
+            auth_flows=cognito.AuthFlow(user_srp=True),
+            o_auth=cognito.OAuthSettings(
+                flows=cognito.OAuthFlows(authorization_code_grant=True),
+                scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
+                callback_urls=admin_urls,
+                logout_urls=admin_urls,
+            ),
+            supported_identity_providers=[cognito.UserPoolClientIdentityProvider.COGNITO],
+            prevent_user_existence_errors=True,
+            access_token_validity=Duration.hours(1),
+            id_token_validity=Duration.hours(1),
+            refresh_token_validity=Duration.hours(8),
+        )
+        admin_domain = admin_pool.add_domain(
+            "AdminLoginDomain",
+            cognito_domain=cognito.CognitoDomainOptions(domain_prefix=f"yardviz-admin-{stack.account}"),
+            managed_login_version=cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
+        )
+        cognito.CfnManagedLoginBranding(
+            self, "AdminLoginBranding", user_pool_id=admin_pool.user_pool_id,
+            client_id=admin_client.user_pool_client_id, use_cognito_provided_values=True,
+        )
+
+        # Its own function and role: it may scan the table and change passes,
+        # which the public API function never needs.
+        admin_fn = lambda_.Function(
+            self, "AdminFn",
+            description="YardViz admin portal API (Cognito-protected)",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="admin.handler",
+            code=lambda_.Code.from_asset(str(APP_CODE), exclude=["__pycache__", "*.pyc"]),
+            memory_size=512,
+            timeout=Duration.seconds(20),
+            log_group=logs.LogGroup(self, "AdminFnLogs", retention=logs.RetentionDays.ONE_YEAR,
+                                    removal_policy=RemovalPolicy.DESTROY),
+            environment={
+                **common_env,
+                "DAILY_DESIGNS_TOTAL": str(config["dailyDesignsTotal"]),
+                "PASS_DAYS": str(config["passDays"]),
+                "PASS_DESIGNS_PER_DAY": str(config["passDesignsPerDay"]),
+                "PASS_PRICE_LABEL": config["passPriceLabel"],
+            },
+        )
+        table.grant(admin_fn, "dynamodb:Scan", "dynamodb:GetItem", "dynamodb:BatchGetItem",
+                    "dynamodb:UpdateItem", "dynamodb:DeleteItem")
+        media.grant_read(admin_fn, "designs/*")
+        media.grant_read(admin_fn, "clean/*")
+        self._allow_send_email(admin_fn, stack, sender_email)  # the "your pass is active" email
+
+        admin_auth = authorizers.HttpJwtAuthorizer(
+            "AdminJwt",
+            f"https://cognito-idp.{stack.region}.amazonaws.com/{admin_pool.user_pool_id}",
+            jwt_audience=[admin_client.user_pool_client_id],
+        )
+        admin_integration = integrations.HttpLambdaIntegration("AdminIntegration", admin_fn)
+        for path, method in [
+            ("/api/admin/summary", apigwv2.HttpMethod.GET),
+            ("/api/admin/user", apigwv2.HttpMethod.GET),
+            ("/api/admin/pass", apigwv2.HttpMethod.POST),
+            ("/api/admin/share/remove", apigwv2.HttpMethod.POST),
+        ]:
+            api.add_routes(path=path, methods=[method], integration=admin_integration, authorizer=admin_auth)
+
+        # The admin page reads these from /admin-config.json, written at deploy time.
+        self.admin_config = {
+            "region": stack.region,
+            "loginDomain": f"{admin_domain.domain_name}.auth.{stack.region}.amazoncognito.com",
+            "clientId": admin_client.user_pool_client_id,
+        }
+        CfnOutput(stack, "AdminUserPoolId", value=admin_pool.user_pool_id)
+        CfnOutput(stack, "AdminLoginUrl", value=f"https://{domain_name}/admin.html")
         self.api_domain = f"{api.api_id}.execute-api.{stack.region}.amazonaws.com"
 
         # ---------- alarms (email) ----------

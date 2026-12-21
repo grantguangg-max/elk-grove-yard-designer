@@ -137,6 +137,14 @@ read -s -p "Restricted key (rk_...): " KEY && echo && aws ssm put-parameter --re
 
    Without it, or when Stripe can't confirm a payment, the buyer sees "payment received" and you unlock by hand: copy the customer's email from the payment in Stripe (checkout locks it to their YardViz sign-in email) and run `python scripts/grant_pass.py --email <that email>`. The `aws` commands need `--region us-east-2` if your CLI defaults to another region.
 
+8. Admin portal ([ADR-0014](docs/adr/0014-admin-portal-and-analytics.md)): after a deploy, create your admin account. Cognito emails a temporary password; sign in at `https://yardviz.com/admin.html` within 3 days, choose a new password and scan the QR code with an authenticator app.
+
+```bash
+./scripts/create_admin.sh grant@yardviz.com
+```
+
+   Homeowners can share designs as link-only pages at `/s/<id>` ([ADR-0013](docs/adr/0013-share-links-for-designs.md)).
+
 ## Tests
 
 ```bash
