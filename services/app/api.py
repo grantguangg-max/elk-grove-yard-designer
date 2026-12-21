@@ -12,7 +12,8 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   GET  /api/photos/{id}            a checked photo again (to change choices and redo)
   POST /api/designs                start a design from a checked photo (queued)
   GET  /api/designs/{id}           status and results
-  POST /api/designs/{id}/variant   another version: same photo and choices, new seed
+  POST /api/designs/{id}/variant   another version: same photo and choices, new seed;
+                                   {"fitBudget": true} lightens the choices to fit the budget
   POST /api/designs/{id}/quote     send a quote request
   POST /api/pass/checkout          start buying the Project Pass (returns the Stripe link)
   POST /api/pass/confirm           back from Stripe: check the payment, turn the pass on
@@ -24,6 +25,14 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/chat/handoff           help chat: email Grant the conversation and the visitor's note
   GET  /api/designs/{id}/plan      Project Pass: printable plan, shopping list, rebate pack, downloads
   POST /api/event                  funnel step seen in the browser (counts only; see funnel.py)
+  POST /api/sample                 start from the sample yard photo (no upload needed)
+  GET  /api/unsubscribe            stop design follow-ups and update emails (link in each email)
+
+Guests (ADR-0017): visitors can make a first design before giving an email. Choosing
+a photo (or the sample yard) starts a guest session: a GUEST#<id> record with the
+same session cookie, 1 design a day, guests sharing a daily pool. Unsaved guest
+records, photos and designs expire after 7 days. Giving an email "claims" them: the
+sign-in link moves the designs to the account and keeps them 90 days.
 
 Data lives in one DynamoDB table (single-table design):
   <sha256(email)>              user
@@ -35,6 +44,8 @@ Data lives in one DynamoDB table (single-table design):
   ORDER#<id>                   Project Pass purchase (see passes.py)
   SHARE#<id>                   share link, same expiry as its design (see sharing.py)
   CHATLOG#<id>                 help chat conversation, 30-day TTL (see chat.py)
+  GUEST#<id>                   guest (no email yet), 7-day TTL
+  FOLLOWUP#<user>              design follow-up emails due (see followups.py)
 
 Error codes avoid 403/404: CloudFront replaces those with the site's 404 page.
 """
@@ -54,11 +65,13 @@ import emails
 import estimate
 import passes
 import chat
+import followups
 import funnel
+import options
 import photo_check
 import plan
 import sharing
-from common import client, email_id, json_response, log, now, redirect, sha256, table, today
+from common import client, email_id, json_response, log, now, redirect, sha256, table, today, viewer_ip
 from options import InvalidPrefs, validate_prefs
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
@@ -76,6 +89,8 @@ RESEND_COOLDOWN = 60
 DESIGN_TTL = 90 * 24 * 3600
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 COOKIE = "yv_session"
+GUEST_PREFIX = "GUEST#"
+GUEST_TTL = 7 * 24 * 3600
 
 TERMS_TEXT = "Agreed to the YardViz Terms of Use and Privacy Policy."
 UPDATES_TEXT = "Send me occasional YardViz updates. I can unsubscribe at any time."
@@ -110,6 +125,8 @@ def handler(event, context):
         "POST /api/chat/handoff": chat_handoff,
         "GET /api/designs/{id}/plan": design_plan,
         "POST /api/event": browser_event,
+        "POST /api/sample": start_sample,
+        "GET /api/unsubscribe": unsubscribe,
     }
     fn = routes.get(route)
     if not fn:
@@ -143,6 +160,7 @@ def auth_start(event):
     if form.get("agree") is not True:
         raise BadRequest("Please agree to the Terms of Use and Privacy Policy.")
     wants_updates = form.get("updates") is True
+    guest = _optional_guest(event)
 
     pk = email_id(email)
     t = now()
@@ -165,6 +183,10 @@ def auth_start(event):
     if wants_updates:
         sets += ["updates_opt_in = :true", "updates_text = :updates", "updates_at = :now"]
         values.update({":true": True, ":updates": UPDATES_TEXT})
+    if guest:
+        # The sign-in link saves this guest's designs to the account (see _claim_guest).
+        sets.append("claim_guest = :guest")
+        values[":guest"] = guest["pk"]
     try:
         table().update_item(
             Key={"pk": pk},
@@ -188,7 +210,7 @@ def auth_start(event):
         table().update_item(Key={"pk": pk}, UpdateExpression="SET sent_at = :zero",
                             ExpressionAttributeValues={":zero": 0})
         return json_response(502, {"error": "We couldn't send the email. Please try again in a few minutes."})
-    log("signin_sent", id=pk[:12], new=not existing)
+    log("signin_sent", id=pk[:12], new=not existing, claim=bool(guest))
     funnel.count("signin_requested", pk)
     return json_response(200, {"ok": True, "message": CHECK_INBOX})
 
@@ -211,7 +233,7 @@ def auth_verify(event):
         table().update_item(
             Key={"pk": pk},
             UpdateExpression="SET #s = :verified, verified_at = if_not_exists(verified_at, :now), "
-            "last_login = :now REMOVE login_token_hash, login_expires, expires_at",
+            "last_login = :now REMOVE login_token_hash, login_expires, expires_at, claim_guest",
             ConditionExpression="login_token_hash = :h",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={":verified": "verified", ":now": t, ":h": sha256(token)},
@@ -221,12 +243,14 @@ def auth_verify(event):
             return redirect("/verified.html?status=invalid")
         raise
     funnel.count("signed_in", pk)
+    claimed = _claim_guest(user, user.get("claim_guest", "")) if user.get("claim_guest") else []
     session = secrets.token_urlsafe(32)
     table().put_item(Item={
         "pk": f"SESSION#{sha256(session)}", "user": pk, "created_at": t, "expires_at": t + SESSION_TTL,
     })
-    log("signin_ok", id=pk[:12])
-    return redirect("/design.html", cookies=[_cookie(session, SESSION_TTL)])
+    log("signin_ok", id=pk[:12], claimed=len(claimed))
+    target = f"/design.html#d={claimed[-1]}" if claimed else "/design.html"
+    return redirect(target, cookies=[_cookie(session, SESSION_TTL)])
 
 
 def auth_logout(event):
@@ -248,7 +272,7 @@ def _cookies(event):
     return jar
 
 
-def _require_user(event):
+def _session_user(event, allow_guest=False):
     session = _cookies(event).get(COOKIE)
     if not session or not TOKEN_RE.match(session):
         raise Unauthorized()
@@ -256,15 +280,170 @@ def _require_user(event):
     if not item or int(item.get("expires_at", 0)) < now():
         raise Unauthorized()
     user = table().get_item(Key={"pk": item["user"]}).get("Item")
-    if not user or user.get("status") != "verified":
-        raise Unauthorized()
-    return user
+    if user and user.get("status") == "verified":
+        return user
+    if allow_guest and user and _is_guest(user) and int(user.get("expires_at", 0)) > now():
+        return user
+    raise Unauthorized()
+
+
+def _require_user(event):
+    """A signed-in account (email confirmed). Guests get 401."""
+    return _session_user(event)
+
+
+def _require_actor(event):
+    """A signed-in account or a guest."""
+    return _session_user(event, allow_guest=True)
+
+
+def _is_guest(user):
+    return bool(user) and user.get("status") == "guest"
+
+
+def _optional_guest(event):
+    try:
+        user = _require_actor(event)
+    except Unauthorized:
+        return None
+    return user if _is_guest(user) else None
+
+
+def _actor_or_new_guest(event):
+    """The signed-in user or guest; or a new guest session when there's none.
+    Returns (user, cookies to set)."""
+    try:
+        return _require_actor(event), None
+    except Unauthorized:
+        pass
+    if _body(event).get("agree") is not True:
+        raise Unauthorized()  # the page shows the sign-in choice
+    ip_key = sha256(viewer_ip(event) or "unknown")[:24]
+    if not _increment(f"QUOTA#{today()}#GSTART#{ip_key}", int(os.environ.get("GUEST_STARTS_PER_IP", "8"))):
+        raise BadRequest("Lots of new visitors from your network today. Please enter your email to continue.")
+    t = now()
+    guest = {
+        "pk": GUEST_PREFIX + uuid.uuid4().hex, "status": "guest", "created_at": t, "expires_at": t + GUEST_TTL,
+        "terms_text": TERMS_TEXT, "terms_at": t, "ip_key": ip_key,
+    }
+    table().put_item(Item=guest)
+    session = secrets.token_urlsafe(32)
+    table().put_item(Item={"pk": f"SESSION#{sha256(session)}", "user": guest["pk"], "created_at": t,
+                           "expires_at": t + GUEST_TTL})
+    funnel.count("guest_started", guest["pk"])
+    log("guest_started", id=guest["pk"][6:18])
+    return guest, [_cookie(session, GUEST_TTL)]
+
+
+def _slug(user):
+    """Short owner id used in S3 upload keys."""
+    return ("g" + user["pk"][len(GUEST_PREFIX):][:15]) if _is_guest(user) else user["pk"][:16]
+
+
+def _claim_guest(user, guest_pk):
+    """Move a guest's designs and photos to this account. Returns the design ids moved."""
+    guest = table().get_item(Key={"pk": guest_pk}).get("Item") if guest_pk.startswith(GUEST_PREFIX) else None
+    if not guest or not _is_guest(guest):
+        return []
+    moved = []
+    for design_id in list(guest.get("design_ids", [])):
+        try:
+            design = table().update_item(
+                Key={"pk": f"DESIGN#{design_id}"},
+                UpdateExpression="SET #o = :u, expires_at = created_at + :ttl REMOVE guest",
+                ConditionExpression="#o = :g",
+                ExpressionAttributeNames={"#o": "owner"},
+                ExpressionAttributeValues={":u": user["pk"], ":g": guest_pk, ":ttl": DESIGN_TTL},
+                ReturnValues="ALL_NEW",
+            )["Attributes"]
+        except ClientError as err:
+            if _code(err) == "ConditionalCheckFailedException":
+                continue
+            raise
+        moved.append(design_id)
+        try:
+            table().update_item(
+                Key={"pk": f"PHOTO#{design.get('photo_id', '')}"},
+                UpdateExpression="SET #o = :u, expires_at = created_at + :ttl",
+                ConditionExpression="#o = :g",
+                ExpressionAttributeNames={"#o": "owner"},
+                ExpressionAttributeValues={":u": user["pk"], ":g": guest_pk, ":ttl": PHOTO_TTL},
+            )
+        except ClientError as err:
+            if _code(err) != "ConditionalCheckFailedException":
+                raise
+    if moved:
+        sets = "design_ids = list_append(if_not_exists(design_ids, :empty), :ids)"
+        values = {":empty": [], ":ids": moved}
+        if guest.get("last_prefs"):
+            sets += ", last_prefs = if_not_exists(last_prefs, :p)"
+            values[":p"] = guest["last_prefs"]
+        table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET " + sets, ExpressionAttributeValues=values)
+    # Today's guest design counts toward today's free designs ("2 more today").
+    used = _quota_used(guest_pk)
+    if used:
+        table().update_item(Key={"pk": f"QUOTA#{today()}#{user['pk']}"},
+                            UpdateExpression="ADD #c :n SET expires_at = :ttl",
+                            ExpressionAttributeNames={"#c": "count"},
+                            ExpressionAttributeValues={":n": used, ":ttl": now() + 2 * 86400})
+    table().update_item(Key={"pk": guest_pk}, UpdateExpression="SET #s = :c, claimed_at = :now, expires_at = :gone",
+                        ExpressionAttributeNames={"#s": "status"},
+                        ExpressionAttributeValues={":c": "claimed", ":now": now(), ":gone": now() + 86400})
+    funnel.count("guest_saved", user["pk"])
+    log("guest_claimed", id=user["pk"][:12], designs=len(moved))
+    if moved:
+        fresh = table().get_item(Key={"pk": user["pk"]}).get("Item") or user
+        try:
+            followups.start(fresh, moved[-1])
+        except ClientError as err:
+            log("followups_start_error", code=_code(err))
+    return moved
 
 
 # ---------------- account ----------------
 
 def me(event):
-    user = _require_user(event)
+    try:
+        user = _require_actor(event)
+    except Unauthorized:
+        user = None
+    if not user or _is_guest(user):
+        return json_response(200, _guest_me(user))
+    used = _quota_used(user["pk"])
+    limit = _daily_limit(user)
+    return json_response(200, {
+        "email": user["email"],
+        "guest": False,
+        "designs": _recent_designs(user),
+        "designs_left_today": max(0, limit - used),
+        "daily_limit": limit,
+        "designs_enabled": _designs_enabled(),
+        "last_prefs": user.get("last_prefs"),
+        "pass": passes.offer(user),
+    })
+
+
+def _guest_me(guest):
+    """A visitor with no account: a guest session, or nothing yet."""
+    limit = _daily_limit(guest or {"status": "guest"})
+    used = _quota_used(guest["pk"]) if guest else 0
+    pool_full = _quota_used(GUEST_PREFIX + "ALL") >= _guest_pool()
+    return {
+        "email": None,
+        "guest": True,
+        "guest_started": bool(guest),
+        "designs": _recent_designs(guest) if guest else [],
+        "designs_left_today": 0 if pool_full and used < limit else max(0, limit - used),
+        "daily_limit": limit,
+        "guest_pool_full": pool_full,
+        "signed_in_daily_limit": int(os.environ.get("DAILY_DESIGNS_PER_USER", "3")),
+        "designs_enabled": _designs_enabled(),
+        "last_prefs": guest.get("last_prefs") if guest else None,
+        "pass": passes.offer({}),
+    }
+
+
+def _recent_designs(user):
     ids = list(user.get("design_ids", []))[-10:][::-1]
     designs = []
     if ids:
@@ -287,17 +466,7 @@ def me(event):
                     "style": f.get("style_label", {}).get("S"),
                     "area": f.get("area_label", {}).get("S"),
                 })
-    used = _quota_used(user["pk"])
-    limit = _daily_limit(user)
-    return json_response(200, {
-        "email": user["email"],
-        "designs": designs,
-        "designs_left_today": max(0, limit - used),
-        "daily_limit": limit,
-        "designs_enabled": _designs_enabled(),
-        "last_prefs": user.get("last_prefs"),
-        "pass": passes.offer(user),
-    })
+    return designs
 
 
 def start_pass_checkout(event):
@@ -339,9 +508,9 @@ def _load_partners():
 # ---------------- uploads and designs ----------------
 
 def create_upload(event):
-    user = _require_user(event)
+    user, cookies = _actor_or_new_guest(event)
     _check_can_design(user)
-    key = f"uploads/{user['pk'][:16]}/{uuid.uuid4().hex}.jpg"
+    key = f"uploads/{_slug(user)}/{uuid.uuid4().hex}.jpg"
     post = client("s3").generate_presigned_post(
         Bucket=os.environ["MEDIA_BUCKET"],
         Key=key,
@@ -349,18 +518,16 @@ def create_upload(event):
         Conditions=[{"Content-Type": "image/jpeg"}, ["content-length-range", 1000, MAX_UPLOAD_BYTES]],
         ExpiresIn=300,
     )
-    return json_response(200, {"url": post["url"], "fields": post["fields"], "key": key})
+    return json_response(200, {"url": post["url"], "fields": post["fields"], "key": key}, cookies=cookies)
 
 
 def check_photo(event):
-    user = _require_user(event)
+    user = _require_actor(event)
     form = _body(event)
     key = str(form.get("key", ""))
-    if not re.fullmatch(rf"uploads/{user['pk'][:16]}/[0-9a-f]{{32}}\.jpg", key):
+    if not re.fullmatch(rf"uploads/{_slug(user)}/[0-9a-f]{{32}}\.jpg", key):
         raise BadRequest("Please upload your photo again.")
-    if not _within(f"QUOTA#{today()}#CHECK#{user['pk']}", int(os.environ.get("DAILY_PHOTO_CHECKS_PER_USER", "15"))) \
-            or not _within(f"QUOTA#{today()}#CHECK#ALL", int(os.environ.get("DAILY_PHOTO_CHECKS_TOTAL", "300"))):
-        raise BadRequest("You've checked a lot of photos today. Please try again tomorrow.")
+    _count_photo_check(user, event)
 
     bucket = os.environ["MEDIA_BUCKET"]
     s3 = client("s3")
@@ -400,10 +567,63 @@ def check_photo(event):
     t = now()
     table().put_item(Item={
         "pk": f"PHOTO#{photo_id}", "owner": user["pk"], "clean_key": clean_key,
-        "size": f"{width}x{height}", "check": result, "created_at": t, "expires_at": t + PHOTO_TTL,
+        "size": f"{width}x{height}", "check": result, "created_at": t,
+        "expires_at": t + (GUEST_TTL if _is_guest(user) else PHOTO_TTL),
     })
     log("photo_checked", photo=photo_id, verdict=result["verdict"], privacy=result["privacy"])
     return json_response(200, {**result, "photoId": photo_id, "photoUrl": _presign_get(clean_key)})
+
+
+def _count_photo_check(user, event):
+    day = today()
+    if _is_guest(user):
+        mine = _within(f"QUOTA#{day}#CHECK#{user['pk']}", int(os.environ.get("DAILY_PHOTO_CHECKS_PER_GUEST", "5")))
+        network = mine and _within(f"QUOTA#{day}#GCHECK#{sha256(viewer_ip(event) or 'unknown')[:24]}",
+                                   int(os.environ.get("DAILY_GUEST_PHOTO_CHECKS_PER_IP", "12")))
+        if not (mine and network):
+            raise BadRequest("You've checked a lot of photos today. Enter your email to keep going, or try tomorrow.")
+    elif not _within(f"QUOTA#{day}#CHECK#{user['pk']}", int(os.environ.get("DAILY_PHOTO_CHECKS_PER_USER", "15"))):
+        raise BadRequest("You've checked a lot of photos today. Please try again tomorrow.")
+    if not _within(f"QUOTA#{day}#CHECK#ALL", int(os.environ.get("DAILY_PHOTO_CHECKS_TOTAL", "300"))):
+        raise BadRequest("You've checked a lot of photos today. Please try again tomorrow.")
+
+
+SAMPLE_PHOTO = "samples/sample-yard.jpg"
+SAMPLE_CHECK = "samples/sample-yard.json"
+
+
+def start_sample(event):
+    """The sample yard: a ready-checked photo, so visitors can try without their own."""
+    user, cookies = _actor_or_new_guest(event)
+    _check_can_design(user)
+    bucket = os.environ["MEDIA_BUCKET"]
+    s3 = client("s3")
+    try:
+        check = json.loads(s3.get_object(Bucket=bucket, Key=SAMPLE_CHECK)["Body"].read())
+    except (ClientError, ValueError):
+        log("sample_missing")
+        raise BadRequest("The sample yard isn't available right now. Please use your own photo.")
+    photo_id = uuid.uuid4().hex
+    clean_key = f"clean/{photo_id}.jpg"
+    s3.copy_object(Bucket=bucket, Key=clean_key, CopySource={"Bucket": bucket, "Key": SAMPLE_PHOTO},
+                   ContentType="image/jpeg", MetadataDirective="REPLACE")
+    t = now()
+    table().put_item(Item={
+        "pk": f"PHOTO#{photo_id}", "owner": user["pk"], "clean_key": clean_key, "size": check.pop("size", ""),
+        "check": check, "sample": True, "created_at": t,
+        "expires_at": t + (GUEST_TTL if _is_guest(user) else PHOTO_TTL),
+    })
+    funnel.count("sample_started", user["pk"])
+    log("sample_started", photo=photo_id, guest=_is_guest(user))
+    return json_response(200, {**check, "photoId": photo_id, "photoUrl": _presign_get(clean_key), "sample": True},
+                         cookies=cookies)
+
+
+def unsubscribe(event):
+    params = event.get("queryStringParameters") or {}
+    pk, token = params.get("id", ""), params.get("t", "")
+    ok = bool(ID_RE.match(pk)) and followups.unsubscribe(pk, token)
+    return redirect("/unsubscribed.html?status=" + ("ok" if ok else "invalid"))
 
 
 def _forget_replaced_photo(user, photo_id):
@@ -419,14 +639,14 @@ def _forget_replaced_photo(user, photo_id):
 
 
 def get_photo(event):
-    user = _require_user(event)
+    user = _require_actor(event)
     photo = _owned(event, user, "PHOTO", "Photo")
     return json_response(200, {**photo["check"], "photoId": photo["pk"][6:],
                                "photoUrl": _presign_get(photo["clean_key"])})
 
 
 def create_design(event):
-    user = _require_user(event)
+    user = _require_actor(event)
     form = _body(event)
     photo_id = str(form.get("photoId", ""))
     if not DESIGN_ID_RE.match(photo_id):
@@ -439,8 +659,10 @@ def create_design(event):
     except InvalidPrefs as err:
         raise BadRequest(PREF_ERRORS.get(str(err), "Please check your choices."))
     _check_can_design(user)
-    _consume_quota(user)
-    if not user.get("design_ids"):
+    _consume_quota(user, event)
+    if _is_guest(user):
+        funnel.count("guest_design", user["pk"])
+    elif not user.get("design_ids"):
         funnel.count("first_design", user["pk"])
     design_id = _queue_design(user, photo, prefs)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
@@ -460,16 +682,27 @@ PREF_ERRORS = {
 
 
 def create_variant(event):
-    user = _require_user(event)
+    user = _require_actor(event)
     design = _owned(event, user, "DESIGN", "Design")
     if design["status"] not in ("done", "failed"):
         raise BadRequest("Please wait until this design is finished.")
     photo = table().get_item(Key={"pk": f"PHOTO#{design.get('photo_id', '')}"}).get("Item")
     if not photo:
         raise BadRequest("The original photo has expired. Please upload it again.")
+    prefs, changes, fits = design["prefs"], [], True
+    if _body(event).get("fitBudget") is True:
+        fitted = estimate.fit_budget(prefs)
+        if not fitted:
+            raise BadRequest("This design already fits your budget.")
+        prefs, changes, fits = fitted
+        prefs = {**prefs, "budget_fit": True}
+        prefs["labels"] = options.labels(prefs)
     _check_can_design(user)
-    _consume_quota(user)
-    return json_response(200, {"id": _queue_design(user, photo, design["prefs"], variant_of=design["pk"][7:])})
+    _consume_quota(user, event)
+    new_id = _queue_design(user, photo, prefs, variant_of=design["pk"][7:])
+    if changes:
+        log("budget_fit_variant", design=new_id, fits=fits, changes=len(changes))
+    return json_response(200, {"id": new_id, "changes": changes, "fits": fits})
 
 
 def _queue_design(user, photo, prefs, variant_of=None):
@@ -479,9 +712,11 @@ def _queue_design(user, photo, prefs, variant_of=None):
         "pk": f"DESIGN#{design_id}", "owner": user["pk"], "status": "queued",
         "photo_id": photo["pk"][6:], "clean_key": photo["clean_key"], "prefs": prefs,
         "photo_summary": photo["check"].get("summary", ""),
-        "created_at": t, "expires_at": t + DESIGN_TTL,
+        "created_at": t, "expires_at": t + (GUEST_TTL if _is_guest(user) else DESIGN_TTL),
         "style_label": prefs["labels"]["style"], "area_label": prefs["labels"]["area"],
     }
+    if _is_guest(user):
+        item["guest"] = True
     if variant_of:
         item["variant_of"] = variant_of
     table().put_item(Item=item)
@@ -498,7 +733,7 @@ def _queue_design(user, photo, prefs, variant_of=None):
 
 
 def get_design(event):
-    user = _require_user(event)
+    user = _require_actor(event)
     design = _owned(event, user, "DESIGN", "Design")
     out = {
         "id": design["pk"][7:],
@@ -513,6 +748,8 @@ def get_design(event):
         "grass_sqft": _grass(design),
         "shopping_ready": bool(design.get("shopping")),
         "shareable": design["status"] == "done" and bool(design.get("before_key")),
+        "guest": bool(design.get("guest")),
+        "expires_at": int(design.get("expires_at", 0)),
     }
     if design["status"] == "done":
         out.update({
@@ -561,7 +798,7 @@ def _grass(design):
 
 
 def design_plan(event):
-    user = _require_user(event)
+    user = _require_actor(event)
     design = _owned(event, user, "DESIGN", "Design")
     if design.get("status") != "done":
         raise BadRequest("Please wait until this design is finished.")
@@ -725,13 +962,22 @@ def _designs_enabled():
     return _switch["value"]
 
 
+def _guest_pool():
+    return int(os.environ.get("DAILY_GUEST_DESIGNS_TOTAL", "10"))
+
+
 def _daily_limit(user):
     """Designs a user may start today: the free limit, or more with an active Project Pass."""
+    if _is_guest(user):
+        return int(os.environ.get("DAILY_DESIGNS_PER_GUEST", "1"))
     free = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3"))
     return max(free, passes.designs_per_day()) if passes.active_until(user) else free
 
 
 def _limit_message(user, limit):
+    if _is_guest(user):
+        more = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3")) - limit
+        return f"That's today's free trial design. Save it with your email to get {more} more today."
     if not passes.active_until(user) and passes.payment_link():
         return (f"You've used today's {limit} free designs. Come back tomorrow, or get the "
                 f"Project Pass for {passes.designs_per_day()} designs a day.")
@@ -751,18 +997,33 @@ def _quota_used(user_pk):
     return int(item["count"]) if item else 0
 
 
-def _consume_quota(user):
-    """Count this design against the site-wide cap first, then the user's."""
+def _consume_quota(user, event=None):
+    """Count this design against the site-wide cap first, then the guests' pool and
+    the guest's network (guests only), then the user's own limit. Undo on failure."""
     user_pk = user["pk"]
     user_limit = _daily_limit(user)
     total_limit = int(os.environ.get("DAILY_DESIGNS_TOTAL", "20"))
     day = today()
+    taken = []
+
+    def take(pk, limit, message):
+        if not _increment(pk, limit):
+            for done in taken:
+                _decrement(done)
+            raise BadRequest(message)
+        taken.append(pk)
+
     if not _increment(f"QUOTA#{day}#ALL", total_limit):
         log("global_cap_reached", day=day)
         raise BadRequest("We've hit today's limit for new designs. Please try again tomorrow.")
-    if not _increment(f"QUOTA#{day}#{user_pk}", user_limit):
-        _decrement(f"QUOTA#{day}#ALL")
-        raise BadRequest(_limit_message(user, user_limit))
+    taken.append(f"QUOTA#{day}#ALL")
+    if _is_guest(user):
+        take(f"QUOTA#{day}#{GUEST_PREFIX}ALL", _guest_pool(),
+             "Today's free trial designs are all taken. Enter your email to design now, or come back tomorrow.")
+        take(f"QUOTA#{day}#GIP#{sha256(viewer_ip(event or {}) or 'unknown')[:24]}",
+             int(os.environ.get("DAILY_GUEST_DESIGNS_PER_IP", "2")),
+             "Free trial designs from your network are used up today. Enter your email to keep designing.")
+    take(f"QUOTA#{day}#{user_pk}", user_limit, _limit_message(user, user_limit))
 
 
 def _increment(pk, limit):

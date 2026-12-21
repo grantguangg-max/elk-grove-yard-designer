@@ -237,7 +237,7 @@
       li.appendChild(label);
       var track = el("span", { className: "adm-f-track" });
       var bar = el("span", { className: "adm-f-bar" });
-      bar.style.width = (n ? Math.max(2, 100 * n / first) : 0) + "%";
+      bar.style.width = (n ? Math.min(100, Math.max(2, 100 * n / first)) : 0) + "%";
       track.appendChild(bar);
       li.appendChild(track);
       li.appendChild(el("strong", { className: "adm-f-n" }, String(n)));

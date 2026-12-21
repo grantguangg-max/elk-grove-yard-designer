@@ -22,6 +22,8 @@
     "textModelRegion": "us-east-2",
     "dailyDesignsPerUser": 3,
     "dailyDesignsTotal": 20,
+    "dailyDesignsPerGuest": 1,
+    "dailyGuestDesignsTotal": 10,
     "dailyPhotoChecksPerUser": 15,
     "dailyPhotoChecksTotal": 300,
     "passDays": 30,

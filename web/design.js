@@ -60,8 +60,16 @@
     var p = /^#p=([0-9a-f]{32})$/.exec(hash);
     if (d) { loadDesign(d[1], Date.now()); }
     else if (p) { reopenPhoto(p[1]); }
+    else if (hash === "#signin") { showSignin(""); }
+    else if (hash === "#pass" && state.me.guest) {
+      showSignin("Add your email first: the Project Pass belongs to your account. Then you'll go to checkout.");
+    }
     else {
       showNew(true);
+      if (hash === "#sample") {
+        history.replaceState(null, "", window.location.pathname);
+        startSample();
+      }
       if (hash === "#pass") {
         // "Get the Project Pass" from the home page or a result page goes straight to
         // checkout. Drop the #pass first, so coming back from Stripe doesn't loop.
@@ -84,13 +92,22 @@
     api("/api/me").then(function (me) {
       state.me = me;
       $(".account").hidden = false;
-      $(".who").textContent = me.email;
+      $(".who").textContent = me.guest ? "" : me.email;
+      $("#signout").textContent = me.guest ? "Sign in" : "Sign out";
       route();
     }).catch(function () { /* 401 already showed the sign-in view */ });
     window.addEventListener("hashchange", route);
     $("#signout").addEventListener("click", function () {
+      if (state.me && state.me.guest) { window.location.hash = "signin"; return; }
       api("/api/auth/logout", { method: "POST" }).then(function () { window.location.href = "/"; });
     });
+  }
+
+  function showSignin(note) {
+    var el = $("#signin-note");
+    el.textContent = note || "";
+    el.hidden = !note;
+    showView("signin");
   }
 
   function passOffer() {
@@ -103,7 +120,7 @@
     var offer = passOffer();
     // Ask for money only once there's a reason: today's free designs are used up.
     // Otherwise the offer waits for the result page, right under the design.
-    $("#pass-card").hidden = !offer || me.designs_left_today > 0;
+    $("#pass-card").hidden = !offer || me.designs_left_today > 0 || !!me.guest;
     if (offer) {
       $("#pass-price").textContent = offer.price;
       $("#pass-per-day").textContent = offer.designs_per_day;
@@ -127,15 +144,27 @@
     var me = state.me;
     var pass = refreshPass();
     var left = me.designs_left_today;
-    var note = left > 0
+    $("#guest-note").hidden = !me.guest;
+    $("#guest-terms").hidden = !me.guest;
+    var note = me.guest ? guestQuotaNote(me) : left > 0
       ? "You can create " + left + " more design" + (left === 1 ? "" : "s") + " today."
       : (pass.active_until ? "You've used today's designs. Come back tomorrow for more."
         : "You've used today's free designs. Come back tomorrow" + (passOffer() ? ", or get the Project Pass below." : " for more."));
     $("#quota-note").textContent = note;
+    $("#sample-btn").disabled = me.designs_left_today <= 0 || me.designs_enabled === false;
     $("#paused-note").hidden = me.designs_enabled !== false;
     var blocked = me.designs_left_today <= 0 || me.designs_enabled === false;
     $("#step-photo input[type=file]").disabled = blocked;
     $("#design-form button[type=submit]").disabled = blocked;
+  }
+
+  function guestQuotaNote(me) {
+    if (me.designs_left_today > 0) { return "Your first design is free. No email needed."; }
+    if (me.guest_pool_full && !(me.designs || []).length) {
+      return "Today's free trial designs are all taken. Sign in with your email to design now, or come back tomorrow.";
+    }
+    return "That's today's free trial design. Save it with your email to get " +
+      Math.max(0, (me.signed_in_daily_limit || 3) - (me.daily_limit || 1)) + " more today.";
   }
 
   function showNew(reset) {
@@ -270,7 +299,7 @@
     $(".preview").src = URL.createObjectURL(blob);
     showCheck({ verdict: "checking" });
     setStatus(statusEl, "");
-    api("/api/uploads", { method: "POST" }).then(function (target) {
+    api("/api/uploads", { method: "POST", body: { agree: true } }).then(function (target) {
       var data = new FormData();
       Object.keys(target.fields).forEach(function (k) { data.append(k, target.fields[k]); });
       data.append("file", blob, "yard.jpg");
@@ -278,15 +307,37 @@
         if (!response.ok) { throw new Error("The photo upload failed. Please try again."); }
         return api("/api/photos/check", { method: "POST", body: { key: target.key, replaces: replaces || "" } });
       });
-    }).then(function (result) {
-      state.check = result;
-      state.photo = result.photoId || null;
-      showCheck(result);
-      if (result.verdict === "ok" || (result.verdict === "warn" && !(result.privacy || []).length)) {
-        openPreferences(result, null);
-      }
-    }).catch(function (err) {
+    }).then(checked).catch(function (err) {
       showCheck({ verdict: "error" });
+      setStatus(statusEl, err.message, "error");
+    });
+  }
+
+  function checked(result) {
+    state.check = result;
+    state.photo = result.photoId || null;
+    if (state.me.guest) { state.me.guest_started = true; }
+    showCheck(result);
+    if (result.verdict === "ok" || (result.verdict === "warn" && !(result.privacy || []).length)) {
+      openPreferences(result, null);
+    }
+  }
+
+  // The sample yard (ADR-0017): a ready-checked photo, for visitors without one handy.
+  function startSample() {
+    var statusEl = $("#photo-status");
+    if (state.me.designs_left_today <= 0) { return; }
+    resetPhoto();
+    $(".photo-row").hidden = false;
+    $(".file-name").textContent = "Sample yard";
+    showCheck({ verdict: "checking" });
+    setStatus(statusEl, "");
+    api("/api/sample", { method: "POST", body: { agree: true } }).then(function (result) {
+      $(".preview").src = result.photoUrl;
+      checked(result);
+      $("#step-photo").scrollIntoView({ block: "start", behavior: "smooth" });
+    }).catch(function (err) {
+      $(".photo-row").hidden = true;
       setStatus(statusEl, err.message, "error");
     });
   }
@@ -446,6 +497,9 @@
     setChecks(form, "avoid", last.avoid);
     setRadio(form, "change", last.change || "balanced");
     form.elements.notes.value = (prefs && prefs.notes) || "";
+    // Fine-tune stays folded for a first design; open it when choices from before live inside it.
+    $(".fine-tune", form).open = ((last.uses || []).length + (last.features || []).length + (last.avoid || []).length) > 0 ||
+      (last.upkeep && last.upkeep !== "not_sure") || (last.colors && last.colors !== "no_pref") || !!(prefs && prefs.notes);
 
     setRadio(form, "area", (prefs && prefs.area) || fill.area || "front");
     setRadio(form, "sun", (prefs && prefs.sun) || fill.sun || "not_sure");
@@ -658,6 +712,22 @@
       li.appendChild(label);
       li.appendChild(val);
     });
+    var note = $("#budget-note");
+    note.hidden = !d.prefs.budget_fit;
+    if (d.prefs.budget_fit) {
+      note.textContent = "Budget version" + ((state.fitChanges || []).length ? ": " + state.fitChanges.join("; ") + "." : ".") +
+        (e.over_budget ? " Still over, so the plan suggests what to do first." : " The ballpark now fits your budget.");
+    }
+    var fit = $("#fit-budget"), left = state.me ? state.me.designs_left_today : 0;
+    if (d.prefs.budget_fit) { fit.hidden = true; }
+    fit.hidden = !e.over_budget || !!d.prefs.budget_fit;
+    if (e.over_budget) {
+      $("#fit-budget-btn").textContent = "Redesign this to fit my " + d.prefs.labels.budget + " budget";
+      $("#fit-budget-btn").disabled = left <= 0;
+      $("#fit-budget-hint").textContent = left > 0
+        ? "Makes a new version with lighter choices, such as fewer extras or a smaller change. Uses 1 of today's " + left + " designs."
+        : "No designs left today. Come back tomorrow" + (passOffer() ? ", or get the Project Pass for more." : ".");
+    }
     var rebate = $("#rebate-line");
     rebate.hidden = !(d.grass_sqft > 0);
     if (d.grass_sqft > 0) {
@@ -679,9 +749,15 @@
     $("#phasing").textContent = a.phasing ? "Doing it in phases: " + a.phasing : "";
 
     var left = state.me ? state.me.designs_left_today : 0;
+    var guest = !!(state.me && state.me.guest);
     $("#variant-btn").disabled = left <= 0;
-    $("#variant-hint").textContent = left > 0 ? "Each new version uses 1 of today's " + left + " remaining designs." : "No designs left today.";
-    $("#variant-pass").hidden = left > 0 || !passOffer();
+    $("#variant-hint").textContent = left > 0 ? "Each new version uses 1 of today's " + left + " remaining designs."
+      : guest ? "Save this design below to make more today." : "No designs left today.";
+    $("#variant-pass").hidden = guest || left > 0 || !passOffer();
+    if (guest && e.over_budget && left <= 0) {
+      $("#fit-budget-hint").textContent = "Save this design below to make a budget version today.";
+    }
+    renderSave(d);
     $("#edit-btn").disabled = !d.photo_id;
 
     state.shareOpen = false;
@@ -689,6 +765,7 @@
     renderPassOffer(d);
     track("result_viewed");
 
+    $("#quote-card").hidden = guest;
     var done = !!d.quote_requested;
     $("#quote-done").hidden = !done;
     $("#quote-form").hidden = true;
@@ -712,16 +789,59 @@
       });
     });
     $("#variant-pass").addEventListener("click", function () { window.location.hash = "pass"; });
+    $("#fit-budget-btn").addEventListener("click", function () {
+      var button = this;
+      button.disabled = true;
+      $("#fit-budget-hint").textContent = "Starting a version that fits your budget…";
+      api("/api/designs/" + state.design.id + "/variant", { method: "POST", body: { fitBudget: true } }).then(function (r) {
+        state.fitChanges = r.changes || [];
+        state.fitFits = r.fits;
+        window.location.hash = "d=" + r.id;
+      }).catch(function (err) {
+        $("#fit-budget-hint").textContent = err.message;
+        button.disabled = false;
+      });
+    });
     $("#edit-btn").addEventListener("click", function () {
       state.editPrefs = state.design.prefs;
       window.location.hash = "p=" + state.design.photo_id;
     });
   }
 
+  // ---------- saving a guest design (ADR-0017) ----------
+  function renderSave(d) {
+    var guest = !!(state.me && state.me.guest);
+    $("#save-card").hidden = !guest;
+    if (!guest) { return; }
+    var more = Math.max(0, (state.me.signed_in_daily_limit || 3) - (state.me.daily_limit || 1));
+    $("#save-more").textContent = more + " more design" + (more === 1 ? "" : "s");
+    $("#save-until").textContent = d.expires_at
+      ? " (this one on " + new Date(d.expires_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" }) + ")" : "";
+  }
+
+  function wireSave() {
+    var form = $("#save-form"), status = $("#save-status");
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var email = form.elements.email.value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(email)) { return setStatus(status, "Please enter a valid email address.", "error"); }
+      var button = $("button[type=submit]", form);
+      button.disabled = true;
+      setStatus(status, "Sending…");
+      api("/api/auth/start", { method: "POST", body: { email: email, agree: true, updates: form.elements.updates.checked } })
+        .then(function () {
+          setStatus(status, "Check your inbox: the link in our email saves this design to your account and signs you in. " +
+            "It can take a minute, and may land in spam.", "ok");
+        })
+        .catch(function (err) { setStatus(status, err.message, "error"); })
+        .then(function () { button.disabled = false; });
+    });
+  }
+
   // ---------- share link (ADR-0013) ----------
   function renderShare(d) {
     var card = $("#share-card"), share = d.share, toggle = $("#share-toggle");
-    toggle.hidden = !d.shareable;
+    toggle.hidden = !d.shareable || !!(state.me && state.me.guest);
     toggle.textContent = share ? "Shared · manage link" : "Share";
     if (!state.shareOpen || !d.shareable) { card.hidden = true; toggle.setAttribute("aria-expanded", "false"); }
     $("#share-status").textContent = "";
@@ -791,6 +911,7 @@
     $("#rp-open").href = "/plan.html#d=" + d.id;
     if (!offer) { return; }
     $(".rp-price").textContent = offer.price;
+    $("#rp-btn").textContent = "Unlock my project plan — " + offer.price;
     $(".rp-per-day").textContent = offer.designs_per_day;
     $(".rp-days").textContent = offer.days;
     var rows = $("#rp-rows");
@@ -847,9 +968,17 @@
   }
 
   function wirePass() {
+    $("#sample-btn").addEventListener("click", startSample);
     $("#pass-btn").addEventListener("click", function () { startCheckout($("#pass-btn"), $("#pass-status"), $("#pass-card")); });
     $("#rp-btn").addEventListener("click", function () {
       track("pass_offer_clicked");
+      if (state.me && state.me.guest) {
+        // The Pass belongs to an account: save the design (and sign in) first.
+        setStatus($("#save-status"), "Save your design first. Then you can unlock the project plan from your account.", "");
+        $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
+        $("#save-email").focus({ preventScroll: true });
+        return;
+      }
       startCheckout($("#rp-btn"), $("#rp-status"), null);
     });
     $("#share-toggle").addEventListener("click", function () {
@@ -954,6 +1083,7 @@
   wireShare();
   wireQuoteForm();
   wirePass();
+  wireSave();
   loadPartners();
   start();
 })();

@@ -29,8 +29,9 @@
       <!-- Signed out -->
       <section id="view-signin" class="view" hidden>
         <div class="card narrow">
-          <h1>Sign in to design your yard</h1>
+          <h1>Sign in to YardViz</h1>
           <p class="muted">We'll email you a sign-in link. No password needed.</p>
+          <p class="notice" id="signin-note" hidden></p>
           <form class="signin-form" novalidate>
             <label><span>Email</span>
               <input name="email" type="email" required maxlength="254" autocomplete="email">
@@ -50,6 +51,7 @@
       <section id="view-new" class="view" hidden>
         <h1>Design your yard</h1>
         <p class="muted" id="quota-note"></p>
+        <p class="guest-note" id="guest-note" hidden>Already have an account? <a href="#signin">Sign in</a> for 3 designs a day.</p>
         <p class="notice" id="paused-note" hidden>New designs are paused for a little while. Please check back later.</p>
 
         <p class="notice" id="pass-note" hidden></p>
@@ -88,11 +90,15 @@
             </ul>
             <p class="hint">Your photo may be shared with landscapers if you ask for quotes. If it shows a house number, license plate or people, you can cover them before continuing.</p>
           </details>
-          <label class="file">
-            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
-            <span class="file-button">Choose a photo</span>
-            <span class="file-name">No photo chosen</span>
-          </label>
+          <div class="photo-choice">
+            <label class="file">
+              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+              <span class="file-button">Choose a photo</span>
+              <span class="file-name">No photo chosen</span>
+            </label>
+            <button type="button" class="link sample-btn" id="sample-btn">No photo handy? Try the sample yard</button>
+          </div>
+          <p class="hint guest-terms" id="guest-terms" hidden>By choosing a photo or the sample yard, you agree to the <a href="/terms.html">Terms of Use</a> and <a href="/privacy.html">Privacy Policy</a>.</p>
           <div class="photo-row" hidden>
             <img class="preview" alt="Your yard photo">
             <div class="check-panel" aria-live="polite">
@@ -190,33 +196,32 @@
           <!-- Step 4: quick picks -->
           <div class="card step">
             <h2><span class="num">4</span> Quick picks <span class="optional">(optional)</span></h2>
-            <fieldset>
-              <legend>How will you use this space?</legend>
-              <div class="choice-row wrap-row">
-                <label class="chip"><input type="checkbox" name="uses" value="curb_appeal"> <span>Curb appeal</span></label>
-                <label class="chip"><input type="checkbox" name="uses" value="entertaining"> <span>Entertaining</span></label>
-                <label class="chip"><input type="checkbox" name="uses" value="kids_play"> <span>Kids' play</span></label>
-                <label class="chip"><input type="checkbox" name="uses" value="pets"> <span>Pets</span></label>
-                <label class="chip"><input type="checkbox" name="uses" value="grow_food"> <span>Growing food</span></label>
-                <label class="chip"><input type="checkbox" name="uses" value="relax_privacy"> <span>Relaxing and privacy</span></label>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Features you'd like</legend>
-              <div class="choice-row wrap-row">
-                <label class="chip"><input type="checkbox" name="features" value="patio_seating"> <span>Patio or seating</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="path_walkway"> <span>Path or walkway</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="shade_tree"> <span>Shade tree</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="vegetable_beds"> <span>Vegetable beds</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="lighting"> <span>Outdoor lighting</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="fire_pit"> <span>Fire pit</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="synthetic_turf"> <span>Artificial turf</span></label>
-                <label class="chip"><input type="checkbox" name="features" value="drip_irrigation"> <span>Drip irrigation</span></label>
-              </div>
-            </fieldset>
-
             <details class="fine-tune">
-              <summary>Fine-tune <span class="optional">(optional)</span></summary>
+              <summary>Fine-tune: uses, features, sun, upkeep and more <span class="optional">(optional)</span></summary>
+              <fieldset>
+                <legend>How will you use this space?</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="checkbox" name="uses" value="curb_appeal"> <span>Curb appeal</span></label>
+                  <label class="chip"><input type="checkbox" name="uses" value="entertaining"> <span>Entertaining</span></label>
+                  <label class="chip"><input type="checkbox" name="uses" value="kids_play"> <span>Kids' play</span></label>
+                  <label class="chip"><input type="checkbox" name="uses" value="pets"> <span>Pets</span></label>
+                  <label class="chip"><input type="checkbox" name="uses" value="grow_food"> <span>Growing food</span></label>
+                  <label class="chip"><input type="checkbox" name="uses" value="relax_privacy"> <span>Relaxing and privacy</span></label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Features you'd like</legend>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="checkbox" name="features" value="patio_seating"> <span>Patio or seating</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="path_walkway"> <span>Path or walkway</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="shade_tree"> <span>Shade tree</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="vegetable_beds"> <span>Vegetable beds</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="lighting"> <span>Outdoor lighting</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="fire_pit"> <span>Fire pit</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="synthetic_turf"> <span>Artificial turf</span></label>
+                  <label class="chip"><input type="checkbox" name="features" value="drip_irrigation"> <span>Drip irrigation</span></label>
+                </div>
+              </fieldset>
               <fieldset>
                 <legend>Sun</legend>
                 <div class="choice-row wrap-row">
@@ -328,6 +333,21 @@
           <button type="button" class="link" id="variant-pass" hidden>Get the Project Pass</button>
         </div>
 
+        <!-- Guests: save the design with an email (ADR-0017) -->
+        <div class="card save-card" id="save-card" hidden>
+          <h2>Save this design</h2>
+          <p>Add your email to keep it for 90 days, share it, ask for quotes and make <strong id="save-more">2 more designs</strong> today. Unsaved trial designs are deleted after 7 days<span id="save-until"></span>.</p>
+          <form class="save-form" id="save-form" novalidate>
+            <div class="signin-row">
+              <label class="sr-only" for="save-email">Email</label>
+              <input id="save-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@email.com">
+              <button type="submit">Email me a link to save it</button>
+            </div>
+            <label class="consent"><input name="updates" type="checkbox"> <span>Send me occasional YardViz updates, including tips for this design (optional). I can unsubscribe at any time.</span></label>
+            <p class="form-status" id="save-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+
         <!-- Project Pass offer, right where people see their design -->
         <div class="card result-pass" id="result-pass" hidden>
           <div class="rp-copy">
@@ -341,7 +361,8 @@
               <li>Up to <span class="rp-per-day">10</span> designs a day for <span class="rp-days">30</span> days</li>
             </ul>
             <div class="rp-cta">
-              <button type="button" class="primary" id="rp-btn">Get the Project Pass</button>
+              <button type="button" class="primary" id="rp-btn">Unlock my project plan — $29</button>
+              <a class="rp-sample" href="/plan.html#sample" target="_blank" rel="noopener">See a sample plan</a>
               <p class="form-status" id="rp-status" role="status" aria-live="polite"></p>
             </div>
             <ul class="rp-trust">
@@ -363,10 +384,10 @@
         <div class="card result-pass result-plan" id="result-plan" hidden>
           <div class="rp-copy">
             <p class="rp-kicker">Project Pass</p>
-            <h2>Your plan is ready to build</h2>
+            <h2>Your project planning kit is ready</h2>
             <p>Printable plan, DIY shopping list, lawn rebate pack and full-size downloads for this design.</p>
           </div>
-          <div class="rp-cta"><a class="button" id="rp-open" href="/plan.html">Open the printable plan</a></div>
+          <div class="rp-cta"><a class="button" id="rp-open" href="/plan.html">Open my project plan</a></div>
         </div>
 
         <div class="card share-card" id="share-card" hidden>
@@ -414,6 +435,11 @@
             <ul class="estimate-parts" id="estimate-parts"></ul>
             <p class="hint" id="estimate-basis"></p>
             <p class="rebate-line" id="rebate-line" hidden></p>
+            <p class="budget-note" id="budget-note" hidden></p>
+            <div class="fit-budget" id="fit-budget" hidden>
+              <button type="button" class="secondary" id="fit-budget-btn">Redesign this to fit my budget</button>
+              <p class="hint" id="fit-budget-hint"></p>
+            </div>
             <p class="hint" id="estimate-note"></p>
             <p class="budget-line" id="budget-line"></p>
             <p id="phasing" class="phasing" hidden></p>

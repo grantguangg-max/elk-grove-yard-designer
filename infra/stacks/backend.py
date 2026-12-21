@@ -27,12 +27,15 @@ from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_events as events
+from aws_cdk import aws_events_targets as targets
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_lambda_event_sources as event_sources
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_route53 as route53
 from aws_cdk import aws_s3 as s3
+from aws_cdk import aws_s3_deployment as s3deploy
 from aws_cdk import aws_ses as ses
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subs
@@ -41,6 +44,7 @@ from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
 APP_CODE = Path(__file__).resolve().parents[2] / "services" / "app"
+SAMPLES_DIR = Path(__file__).resolve().parents[2] / "samples"
 PILLOW_LAYER = Path(__file__).resolve().parents[2] / "build" / "layers" / "pillow"
 SWITCH_PARAM = "/yardviz/designs-enabled"
 # The Stripe Payment Link for the Project Pass (ADR-0012). Not created here: set it
@@ -49,6 +53,10 @@ PASS_LINK_PARAM = "/yardviz/pass-payment-link"
 # A restricted Stripe key (Checkout Sessions: read) as a SecureString, so the API
 # can confirm a payment when the buyer comes back from checkout. Optional.
 STRIPE_KEY_PARAM = "/yardviz/stripe-secret-key"
+# Design emails (ADR-0017): "off", "ready" (ready emails only) or "all" (plus the
+# day 2 / day 6 follow-ups, which also need the postal address). Change without a deploy.
+EMAILS_MODE_PARAM = "/yardviz/design-emails"
+MAILING_ADDRESS_PARAM = "/yardviz/mailing-address"
 
 
 class Backend(Construct):
@@ -129,11 +137,25 @@ class Backend(Construct):
             description="YardViz kill switch: 'true' allows new designs, anything else pauses them",
         )
 
+        # CDK only creates these; your later `aws ssm put-parameter --overwrite` values
+        # stay, because CloudFormation doesn't touch a value it didn't change.
+        emails_mode = ssm.StringParameter(
+            self, "DesignEmailsMode", parameter_name=EMAILS_MODE_PARAM, string_value="off",
+            description="YardViz design emails: off | ready | all",
+        )
+        mailing_address = ssm.StringParameter(
+            self, "MailingAddress", parameter_name=MAILING_ADDRESS_PARAM, string_value="none",
+            description="Postal address shown in YardViz marketing emails (CAN-SPAM); 'none' until set",
+        )
+
         common_env = {
             "TABLE_NAME": table.table_name,
             "MEDIA_BUCKET": media.bucket_name,
             "SENDER_EMAIL": sender_email,
             "SITE_URL": f"https://{domain_name}",
+            "EMAILS_MODE_PARAM": EMAILS_MODE_PARAM,
+            "MAILING_ADDRESS_PARAM": MAILING_ADDRESS_PARAM,
+            "DAILY_DESIGNS_PER_USER": str(config["dailyDesignsPerUser"]),
         }
 
         # Pillow: the worker lines up before/after images; the API draws share previews.
@@ -166,8 +188,9 @@ class Backend(Construct):
                 **common_env,
                 "QUEUE_URL": queue.queue_url,
                 "NOTIFY_EMAIL": config["notifyEmail"],
-                "DAILY_DESIGNS_PER_USER": str(config["dailyDesignsPerUser"]),
                 "DAILY_DESIGNS_TOTAL": str(config["dailyDesignsTotal"]),
+                "DAILY_DESIGNS_PER_GUEST": str(config["dailyDesignsPerGuest"]),
+                "DAILY_GUEST_DESIGNS_TOTAL": str(config["dailyGuestDesignsTotal"]),
                 "DESIGNS_SWITCH_PARAM": SWITCH_PARAM,
                 "DAILY_PHOTO_CHECKS_PER_USER": str(config["dailyPhotoChecksPerUser"]),
                 "DAILY_PHOTO_CHECKS_TOTAL": str(config["dailyPhotoChecksTotal"]),
@@ -189,8 +212,11 @@ class Backend(Construct):
         media.grant_delete(api_fn, "uploads/*")      # ...and deletes it after cleaning
         media.grant_read_write(api_fn, "clean/*")    # cleaned photo; presigned GET; quote attachments
         media.grant_read(api_fn, "designs/*")
+        media.grant_read(api_fn, "samples/*")        # the sample yard, copied to clean/ per visitor
         queue.grant_send_messages(api_fn)
         switch.grant_read(api_fn)
+        emails_mode.grant_read(api_fn)
+        mailing_address.grant_read(api_fn)
         api_fn.add_to_role_policy(iam.PolicyStatement(
             actions=["ssm:GetParameter"],
             resources=[
@@ -238,9 +264,13 @@ class Backend(Construct):
         worker_fn.add_event_source(event_sources.SqsEventSource(
             queue, batch_size=1, max_concurrency=2, report_batch_item_failures=True,
         ))
-        table.grant(worker_fn, "dynamodb:GetItem", "dynamodb:UpdateItem")
+        table.grant(worker_fn, "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:PutItem")
         media.grant_read(worker_fn, "clean/*")
         media.grant_put(worker_fn, "designs/*")
+        # The "your design is ready" email and the start of the follow-ups (ADR-0017).
+        emails_mode.grant_read(worker_fn)
+        mailing_address.grant_read(worker_fn)
+        self._allow_send_email(worker_fn, stack, sender_email)
         # Gemini API key: a SecureString you create once with the AWS CLI (CDK
         # can't create SecureStrings). Only this one parameter, decrypted only
         # through SSM with the AWS-managed key.
@@ -299,9 +329,43 @@ class Backend(Construct):
             # Project Pass extras and funnel counts (ADR-0016).
             ("/api/designs/{id}/plan", apigwv2.HttpMethod.GET),
             ("/api/event", apigwv2.HttpMethod.POST),
+            # Guests, sample yard and design emails (ADR-0017).
+            ("/api/sample", apigwv2.HttpMethod.POST),
+            ("/api/unsubscribe", apigwv2.HttpMethod.GET),
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)
+
+        # ---------- sample yard and follow-up mailer (ADR-0017) ----------
+        s3deploy.BucketDeployment(
+            self, "SampleYard",
+            sources=[s3deploy.Source.asset(str(SAMPLES_DIR), exclude=["README.md"])],
+            destination_bucket=media,
+            destination_key_prefix="samples/",
+            prune=True,
+        )
+        mailer_fn = lambda_.Function(
+            self, "MailerFn",
+            description="YardViz follow-up emails (day 2 and day 6), hourly",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            architecture=lambda_.Architecture.ARM_64,
+            handler="mailer.handler",
+            code=lambda_.Code.from_asset(str(APP_CODE), exclude=["__pycache__", "*.pyc"]),
+            memory_size=256,
+            timeout=Duration.minutes(2),
+            log_group=logs.LogGroup(self, "MailerFnLogs", retention=logs.RetentionDays.ONE_MONTH,
+                                    removal_policy=RemovalPolicy.DESTROY),
+            environment=common_env,
+        )
+        table.grant(mailer_fn, "dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem")
+        emails_mode.grant_read(mailer_fn)
+        mailing_address.grant_read(mailer_fn)
+        self._allow_send_email(mailer_fn, stack, sender_email)
+        events.Rule(
+            self, "MailerHourly", description="Send YardViz follow-up emails that are due",
+            schedule=events.Schedule.rate(Duration.hours(1)),
+            targets=[targets.LambdaFunction(mailer_fn)],
+        )
 
         # ---------- admin portal (ADR-0014) ----------
         # An admin-only user pool: no public sign-up, authenticator-app MFA required.
@@ -461,6 +525,8 @@ class Backend(Construct):
         CfnOutput(stack, "WorkerFunctionName", value=worker_fn.function_name)
         CfnOutput(stack, "KillSwitchParameter", value=SWITCH_PARAM)
         CfnOutput(stack, "PassLinkParameter", value=PASS_LINK_PARAM)
+        CfnOutput(stack, "DesignEmailsParameter", value=EMAILS_MODE_PARAM)
+        CfnOutput(stack, "MailingAddressParameter", value=MAILING_ADDRESS_PARAM)
 
     @staticmethod
     def _allow_send_email(fn, stack, sender_email):

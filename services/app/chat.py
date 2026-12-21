@@ -22,7 +22,7 @@ from botocore.exceptions import ClientError
 
 import emails
 import passes
-from common import client, log, now, sha256, table, today
+from common import client, log, now, sha256, table, today, viewer_ip
 
 CONV_RE = re.compile(r"^[A-Za-z0-9_-]{16,48}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
@@ -57,10 +57,7 @@ def _bump(pk, limit):
 
 
 def client_address(event):
-    headers = event.get("headers") or {}
-    forwarded = headers.get("x-forwarded-for") or headers.get("X-Forwarded-For") or ""
-    first = forwarded.split(",")[0].strip()
-    return first or ((event.get("requestContext") or {}).get("http") or {}).get("sourceIp", "")
+    return viewer_ip(event)
 
 
 # ---------------- account facts ----------------

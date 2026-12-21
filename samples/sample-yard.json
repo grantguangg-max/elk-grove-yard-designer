@@ -1,0 +1,21 @@
+{
+  "verdict": "ok",
+  "warnings": [],
+  "privacy": [],
+  "summary": "A two-story house with a wide driveway, a planted bed by the porch and a groundcover strip along the sidewalk.",
+  "tip": "",
+  "size": "1126x844",
+  "prefill": {
+    "area": "front",
+    "sun": "full_sun",
+    "sqft_low": 450,
+    "sqft_high": 650,
+    "sqft_confidence": "medium",
+    "sqft_basis": "the two-car driveway",
+    "has_lawn": false,
+    "keep_candidates": [
+      "Young trees by the sidewalk",
+      "Shrubs by the porch"
+    ]
+  }
+}

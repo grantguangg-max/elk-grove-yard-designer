@@ -24,6 +24,7 @@ from botocore.exceptions import ClientError
 import ai
 import align
 import estimate
+import followups
 import gemini
 from common import client, log, now, table
 from options import CHANGE, COLORS, FEATURES, LAWN, PET_TOXIC_WORDS, STYLES, USES, describe
@@ -105,6 +106,7 @@ def process(design_id):
             },
         )
         log("design_done", design=design_id, renders=quality["renders"], passed=quality["passed"])
+        followups.design_done({**design, "status": "done", "estimate": cost})
     except (Rejected, gemini.GeminiBlocked) as err:
         message = str(err) if isinstance(err, Rejected) else \
             "We couldn't create a design from this photo. Please try a different photo."
@@ -161,6 +163,9 @@ def make_plan(photo, prefs, cost, photo_summary):
         f"Our ballpark for this plan is ${cost['low']:,}-${cost['high']:,}; the homeowner's budget is "
         f"{cost['budget']}." + (" That is over budget: suggest what to do first (phase 1) and what can wait."
                                 if cost["over_budget"] else "")
+        + (" The homeowner asked for a version that fits this budget: favor mulch, groundcovers and "
+           "smaller container sizes over hardscape, keep focal elements modest, and plant the main beds first."
+           if prefs.get("budget_fit") else "")
     )
     question = (
         "Homeowner's preferences:\n" + describe(prefs) + "\n"

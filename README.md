@@ -42,8 +42,8 @@ Image generation is the only meaningful per-request cost (~$0.08 per design), so
 
 - WAF rate limiting and CAPTCHA at the edge
 - API Gateway route throttling
-- Verified email required before upload
-- Per-email daily quota and a global daily cap (DynamoDB conditional writes)
+- A first "trial" design without an email: 1 per visitor a day, a shared pool of 10 a day for all trial designs, and per-network caps on a hashed IP ([ADR-0017](docs/adr/0017-guest-designs-sample-yard-and-design-emails.md))
+- Per-account daily quota (verified email) and a global daily cap (DynamoDB conditional writes)
 - SQS event-source maximum concurrency of 2 workers
 - AWS Budgets alerts, plus a budget action that blocks Bedrock calls (kill switch)
 
@@ -146,6 +146,16 @@ read -s -p "Restricted key (rk_...): " KEY && echo && aws ssm put-parameter --re
    The help chat (Questions? button) answers from `services/app/chat_knowledge.md`; update that file when prices, terms or the rebate change ([ADR-0015](docs/adr/0015-help-chat-with-claude.md)). Read conversations in the admin portal's Chats tab.
 
    Homeowners can share designs as link-only pages at `/s/<id>` ([ADR-0013](docs/adr/0013-share-links-for-designs.md)).
+
+9. Design emails ([ADR-0017](docs/adr/0017-guest-designs-sample-yard-and-design-emails.md)) are off until you turn them on. Once SES production access is approved:
+
+   ```bash
+   aws ssm put-parameter --name /yardviz/design-emails --value ready --overwrite   # "design ready" emails only
+   aws ssm put-parameter --name /yardviz/mailing-address --value "PO Box 123, Elk Grove, CA 95759" --overwrite
+   aws ssm put-parameter --name /yardviz/design-emails --value all --overwrite     # plus the day 2 / day 6 follow-ups
+   ```
+
+   The sample yard visitors can try lives in [`samples/`](samples/); replace it with `scripts/make_sample_yard.py`.
 
 ## Tests
 

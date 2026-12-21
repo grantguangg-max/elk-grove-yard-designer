@@ -17,17 +17,22 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 4. Get quotes, if you want: send the design to up to three licensed local landscapers you choose, or ask YardViz to match you with up to three. No obligation.
 - Styles: California native, Modern low-maintenance, Pollinator cottage, Family lawn-lite.
 - "Try another version" makes a new take on the same photo and choices; it counts as one design.
-- Sign-in is by email link, no password: enter your email on the design page and click the link that arrives. Links can take a minute; check spam. Sessions last 7 days.
+- No email is needed for a first design: open the design page and choose a photo, or "Try the sample yard" if you don't have one handy. That's 1 free trial design a day. Trial designs are kept 7 days.
+- To keep a trial design, use "Save this design" on its page: enter your email and click the link that arrives. That saves it for 90 days, signs you in, and gives 2 more designs that day (3 a day after that). Sharing, quotes and the Project Pass need a saved account.
+- Sign-in is by email link, no password: choose "Sign in" on the design page and click the link that arrives. Links can take a minute; check spam. Sessions last 7 days.
+- Emails: a note when a design is ready. People who ticked "Send me occasional YardViz updates" also get two tips about their design (after 2 and 6 days). Every email has an unsubscribe link.
 - Photos: the browser resizes the photo and removes location and camera data before upload. Good photos are taken in daylight, show the whole yard, and avoid people and house numbers.
 
 ## Pricing and limits
-- Free: up to 3 designs a day, all four styles, the plant plan and ballpark cost for every design, and quote requests to landscapers.
+- Free: 1 trial design a day without an email; with a saved account, up to 3 designs a day, all four styles, the plant plan and ballpark cost for every design, and quote requests to landscapers.
 - Project Pass: $29 one time, for 30 days. It adds a printable plan (save as PDF) for every design, a DIY shopping list with quantities and pot sizes, a lawn rebate pack (grass area replaced, possible rebate, plant coverage at maturity, the City's steps), full-size downloads of the before and after, and up to 10 designs a day. No subscription; it simply ends after 30 days.
+- A public sample plan is at yardviz.com/plan.html#sample.
+- If a design's ballpark is over budget, "Redesign this to fit my budget" makes a new version with lighter choices; it uses one of the day's designs.
 - Free designs show the plant names, a cost range with a breakdown, and the rebate estimate line; quantities, the printable plan and the rebate pack come with the Pass.
-- Pass holders open the plan from their design page: "Open the printable plan", then "Print or save as PDF". The first time takes about 15 seconds while the shopping list is written.
+- Pass holders open the plan from their design page: "Open my project plan", then "Print or save as PDF". The first time takes about 15 seconds while the shopping list is written.
 - Shopping-list quantities and rebate figures are planning estimates; check them before buying or applying.
 - Refunds: email grant@yardviz.com within 7 days of buying the Pass for a full refund, no questions asked. The chat cannot issue refunds; Grant does.
-- Buying: you sign in first, then pay on Stripe's secure checkout. YardViz never sees card numbers. After paying, you come back to yardviz.com and the Pass turns on once Stripe confirms the payment; you also get an email. If it shows "payment received" but not active, Grant turns it on by hand; message him.
+- Buying: you save your design or sign in first, then pay on Stripe's secure checkout. YardViz never sees card numbers. After paying, you come back to yardviz.com and the Pass turns on once Stripe confirms the payment; you also get an email. If it shows "payment received" but not active, Grant turns it on by hand; message him.
 - The whole site also has a daily limit on new designs. If it's reached, try again the next day.
 
 ## Sharing a design
@@ -46,6 +51,8 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 - Applications are accepted September 1, 2026 through February 28, 2027.
 - You must be approved and pre-inspected BEFORE any work starts; work started earlier doesn't count. The grass must be present and maintained at the pre-inspection.
 - Artificial turf doesn't qualify. A smart irrigation controller is required unless you hand-water. You may keep some lawn with a barrier.
+- Project rules: non-invasive plants with very low or low water use only; at least 5 plants; at least 60% plant coverage at maturity for each converted area (plants outside the converted area don't count).
+- The application needs lawn photos, a landscape plan and a plant coverage worksheet listing each plant's botanical name, quantity and mature spread. The Project Pass rebate pack checks a design against these rules and drafts the worksheet.
 - After approval you have 120 days to finish, then submit receipts and a photo. The rebate is paid against receipts, usually about 12 weeks later.
 - The application asks for lawn photos, a plant coverage worksheet and a landscape plan; a YardViz design can help with the plan.
 - Only City of Sacramento water customers qualify; many Elk Grove homes are served by other water agencies. Your water bill shows your provider.

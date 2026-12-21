@@ -170,7 +170,7 @@ def pass_active(to, until_label, designs_per_day):
     text = (
         "Hi,\n\nThanks for buying the YardViz Project Pass. It's active now, until "
         f"{until_label}: you can create up to {designs_per_day} designs a day, and every design now has a printable plan, "
-        "a DIY shopping list with quantities and a lawn rebate pack. Open any design and choose \"Open the printable plan\".\n\n"
+        "a DIY shopping list with quantities and a lawn rebate pack. Open any design and choose \"Open my project plan\".\n\n"
         f"Start a design: {start}\n\n"
         "If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.\n\n"
         f"Grant, YardViz\n{site()}\n"
@@ -179,9 +179,105 @@ def pass_active(to, until_label, designs_per_day):
         "<p>Hi,</p><p>Thanks for buying the YardViz Project Pass. It's active now, until "
         f"<strong>{esc(until_label)}</strong>: you can create up to {int(designs_per_day)} designs a day, and every design "
         "now has a printable plan, a DIY shopping list with quantities and a lawn rebate pack. Open any design and choose "
-        "<em>Open the printable plan</em>.</p>"
+        "<em>Open my project plan</em>.</p>"
         f'<p><a href="{esc(start)}">Start a design</a></p>'
         "<p>If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.</p>"
         f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>'
     )
     send_simple(to, "Your YardViz Project Pass is active", text, html, reply_to=sender())
+
+
+# ---------------- design emails (followups.py, ADR-0017) ----------------
+
+def _footer(unsubscribe_url, address=None, marketing=False):
+    why = ("You're getting this because you asked for YardViz updates."
+           if marketing else "You're getting this because you made a design on YardViz.")
+    stop = "Unsubscribe" if marketing else "Stop design emails"
+    text = f"\n--\n{why} {stop}: {unsubscribe_url}\n" + (f"YardViz, {address}\n" if address else "")
+    html = (
+        '<hr style="border:0;border-top:1px solid #ddd;margin:24px 0 8px">'
+        f'<p style="font-size:12px;color:#666">{esc(why)} <a href="{esc(unsubscribe_url)}">{esc(stop)}</a>.'
+        + (f"<br>YardViz, {esc(address)}" if address else "") + "</p>"
+    )
+    return text, html
+
+
+def _money(n):
+    return f"${int(n):,}"
+
+
+def design_ready(to, facts, unsubscribe_url):
+    """Service email: the design someone started has finished."""
+    cost = f"Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.\n" if facts.get("high") else ""
+    rebate = (f"Replacing your lawn? City of Sacramento water customers may get up to {_money(facts['rebate'])} back: "
+              f"{site()}/rebate.html\n") if facts.get("rebate") else ""
+    foot_t, foot_h = _footer(unsubscribe_url)
+    text = (
+        f"Hi,\n\nYour {facts['style']} design for your {facts['area']} is ready:\n\n{facts['url']}\n\n"
+        f"{cost}{rebate}\nWe keep it until {facts['kept_until']}. Try another style any time; you get 3 free designs a day.\n\n"
+        f"Grant, YardViz\n{site()}\n{foot_t}"
+    )
+    html = (
+        f"<p>Hi,</p><p>Your <strong>{esc(facts['style'])}</strong> design for your {esc(facts['area'])} is ready.</p>"
+        f'<p><a href="{esc(facts["url"])}">See your design</a></p>'
+        + (f"<p>Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.</p>" if facts.get("high") else "")
+        + (f'<p>Replacing your lawn? City of Sacramento water customers may get up to {_money(facts["rebate"])} back. '
+           f'<a href="{esc(site())}/rebate.html">See if you qualify</a>.</p>' if facts.get("rebate") else "")
+        + f"<p>We keep it until {esc(facts['kept_until'])}. Try another style any time; you get 3 free designs a day.</p>"
+        f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>{foot_h}'
+    )
+    send_simple(to, "Your YardViz design is ready", text, html, reply_to=sender())
+
+
+def followup_plan(to, facts, unsubscribe_url, address):
+    """Day 2: from a picture to a plan you can build (and the rebate)."""
+    sample = f"{site()}/plan.html#sample"
+    rebate_t = (f"Your design replaces lawn that could earn up to {_money(facts['rebate'])} from the City's rebate, "
+                "if you apply before you start work.\n\n") if facts.get("rebate") else ""
+    rebate_h = (f"<p>Your design replaces lawn that could earn up to <strong>{_money(facts['rebate'])}</strong> from the "
+                "City's rebate, if you apply before you start work.</p>") if facts.get("rebate") else ""
+    foot_t, foot_h = _footer(unsubscribe_url, address, marketing=True)
+    text = (
+        f"Hi,\n\nA picture is the start. To build your {facts['style']} {facts['area']}, you also need to know what to buy, "
+        "how much, and what the City's rebate asks for.\n\n" + rebate_t +
+        "The Project Pass ($29 once, 7-day refund) adds a printable plan, a DIY shopping list with quantities and a lawn "
+        f"rebate pack to every design.\n\nSee a sample plan: {sample}\nYour design: {facts['url']}\n\n"
+        f"Grant, YardViz\n{site()}\n{foot_t}"
+    )
+    html = (
+        f"<p>Hi,</p><p>A picture is the start. To build your {esc(facts['style'])} {esc(facts['area'])}, you also need to "
+        "know what to buy, how much, and what the City's rebate asks for.</p>" + rebate_h +
+        "<p>The Project Pass ($29 once, 7-day refund) adds a printable plan, a DIY shopping list with quantities and a "
+        "lawn rebate pack to every design.</p>"
+        f'<p><a href="{esc(sample)}">See a sample plan</a> · <a href="{esc(facts["url"])}">Open your design</a></p>'
+        f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>{foot_h}'
+    )
+    send_simple(to, "From yard design to a plan you can build", text, html, reply_to=sender())
+
+
+def followup_last(to, facts, unsubscribe_url, address, deadline_label=None):
+    """Day 6: the last one. Rebate timing, and other ways to use the design."""
+    deadline_t = (f"The City's lawn rebate takes applications until {deadline_label}, and approval has to come "
+                  "before any work starts.\n\n") if deadline_label else ""
+    deadline_h = (f"<p>The City's lawn rebate takes applications until <strong>{esc(deadline_label)}</strong>, and "
+                  "approval has to come before any work starts.</p>") if deadline_label else ""
+    foot_t, foot_h = _footer(unsubscribe_url, address, marketing=True)
+    text = (
+        f"Hi,\n\nThis is my last note about your {facts['style']} {facts['area']} design.\n\n" + deadline_t +
+        "Three ways to keep going:\n"
+        "- Try another style or a budget version: 3 free designs a day.\n"
+        "- Get the Project Pass for the plan, shopping list and rebate pack ($29 once).\n"
+        "- Ask a local landscaper for a quote from your design page.\n\n"
+        f"Your design: {facts['url']} (kept until {facts['kept_until']})\n\n"
+        f"Grant, YardViz\n{site()}\n{foot_t}"
+    )
+    html = (
+        f"<p>Hi,</p><p>This is my last note about your {esc(facts['style'])} {esc(facts['area'])} design.</p>" + deadline_h +
+        "<p>Three ways to keep going:</p><ul>"
+        "<li>Try another style or a budget version: 3 free designs a day.</li>"
+        "<li>Get the Project Pass for the plan, shopping list and rebate pack ($29 once).</li>"
+        "<li>Ask a local landscaper for a quote from your design page.</li></ul>"
+        f'<p><a href="{esc(facts["url"])}">Open your design</a> (kept until {esc(facts["kept_until"])})</p>'
+        f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>{foot_h}'
+    )
+    send_simple(to, "Your yard design: next steps", text, html, reply_to=sender())

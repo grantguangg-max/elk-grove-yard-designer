@@ -51,3 +51,20 @@ design, and nothing showed where people dropped off between signing in and payin
 - Page-reported steps undercount when blockers stop `fetch` to `/api/event`.
 - The rebate steps on the plan mention the February 28, 2027 deadline; update
   `plan.js` and `chat_knowledge.md` when the City's program changes.
+
+## Addendum (v15.1, December 21, 2026)
+
+- **City rules in the rebate pack.** The plan now checks each design against the
+  City's project rules (checked December 21, 2026 on cityofsacramento.gov): at
+  least 60% plant coverage at maturity in the converted area, at least 5 plants,
+  only very low or low water plants, no artificial turf. Coverage counts only
+  eligible plants. The shopping list asks for botanical names (list version 2;
+  older saved lists are regenerated once) and the plan drafts the City's plant
+  coverage worksheet from them.
+- **Fit my budget.** `POST /api/designs/{id}/variant` with `{"fitBudget": true}`
+  makes a new version priced to the visitor's budget: same change level with the
+  costliest features dropped first, then lighter change levels. It uses one of
+  the day's designs, and the worker prompt favors mulch and groundcovers.
+- **Public sample plan** at `/plan.html#sample`, from the static file
+  `web/examples/sample-plan.json`, so visitors see what the Pass gives before they
+  pay. It is generated with the same `plan.rebate()` code as real plans.

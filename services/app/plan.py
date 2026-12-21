@@ -15,6 +15,8 @@ import estimate
 from common import client, log, now, table
 
 CONTAINERS = {"4-inch", "1 gallon", "5 gallon", "15 gallon", "24-inch box", "flat", "seed"}
+LIST_VERSION = 2  # 2: adds botanical names for the City's plant coverage worksheet
+COVERAGE_TARGET = 60  # City of Sacramento: 60% plant coverage at maturity, 5+ plants, very low/low water
 REBATE_RATE = 2.50
 REBATE_CAP = 5000
 
@@ -32,7 +34,8 @@ def _question(design):
     }
     return ("Design plan:\n" + json.dumps(plan, default=str) + "\n\n"
             "Return one JSON object with exactly these keys:\n"
-            '"plants": one object per plant in the plan {"name": exactly as in the plan, "quantity": a whole number '
+            '"plants": one object per plant in the plan {"name": exactly as in the plan, "botanical_name": its '
+            'botanical name including the cultivar if named (e.g. "Arctostaphylos \'Howard McMinn\'"), "quantity": a whole number '
             'consistent with the zones (drifts of 5 to 9 are common), "container": one of "4-inch", "1 gallon", "5 gallon", '
             '"15 gallon", "24-inch box", "flat", "seed", "mature_width_ft": typical mature width in feet, '
             '"where": the zone it goes in, a few words}.\n'
@@ -56,7 +59,8 @@ def _clean(raw, allowed_names):
         except (TypeError, ValueError):
             continue
         container = str(p.get("container", "1 gallon"))
-        plants.append({"name": name, "quantity": qty, "container": container if container in CONTAINERS else "1 gallon",
+        plants.append({"name": name, "botanical_name": str(p.get("botanical_name", ""))[:80], "quantity": qty,
+                       "container": container if container in CONTAINERS else "1 gallon",
                        "mature_width_ft": round(width, 1), "where": str(p.get("where", ""))[:80]})
     materials = []
     for m in (raw.get("materials") or [])[:6]:
@@ -74,7 +78,7 @@ def _clean(raw, allowed_names):
 
 def shopping(design):
     """The design's shopping list, made on first use and saved."""
-    if design.get("shopping"):
+    if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
         return design["shopping"]
     names = [p.get("name") for p in (design.get("analysis") or {}).get("plants") or [] if p.get("name")]
     if not names:
@@ -82,6 +86,7 @@ def shopping(design):
     raw = ai.ask_json([], SYSTEM, _question(design), max_tokens=1200, temperature=0.2)
     result = _clean(raw, names)
     result["generated_at"] = now()
+    result["version"] = LIST_VERSION
     table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET shopping = :s",
                         ExpressionAttributeValues={":s": json.loads(json.dumps(result), parse_float=Decimal)})
     log("shopping_list_made", design=design["pk"][7:], plants=len(result["plants"]))
@@ -96,16 +101,46 @@ def _num(v):
 
 
 def rebate(design, shop):
-    """Rough City of Sacramento rebate figures for this design (the City decides)."""
+    """Rough City of Sacramento rebate figures and the City's project checks (the City decides)."""
     prefs = design.get("prefs") or {}
     grass = estimate.grass_sqft(prefs) if prefs.get("sqft") else 0
-    coverage = sum(int(_num(p.get("quantity"))) * math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2
-                   for p in shop.get("plants") or [])
+    water = {p.get("name"): p.get("water", "") for p in (design.get("analysis") or {}).get("plants") or []}
+    rows, coverage, count, thirsty = [], 0.0, 0, []
+    for p in shop.get("plants") or []:
+        qty = int(_num(p.get("quantity")))
+        each = math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2
+        w = water.get(p.get("name"), "")
+        eligible = w != "moderate"
+        if eligible:
+            coverage += qty * each
+            count += qty
+        else:
+            thirsty.append(p.get("name"))
+        rows.append({"name": p.get("name"), "botanical_name": p.get("botanical_name", ""), "water": w,
+                     "each_sqft": int(round(each)), "quantity": qty, "total_sqft": int(round(qty * each)), "eligible": eligible})
+    pct = int(round(100 * coverage / grass)) if grass else None
+    checks = []
+    if grass:
+        checks = [
+            {"label": f"At least {COVERAGE_TARGET}% plant coverage at maturity", "ok": pct >= COVERAGE_TARGET,
+             "detail": f"About {pct}% of the {grass:,} sq ft converted, counting only very low and low water plants."
+                       + ("" if pct >= COVERAGE_TARGET else " Add plants or choose wider-growing ones before you apply.")},
+            {"label": "At least 5 plants", "ok": count >= 5, "detail": f"{count} eligible plants on the list."},
+            {"label": "Only very low or low water plants", "ok": not thirsty,
+             "detail": "All plants on the list are very low or low water." if not thirsty else
+                       "Swap these moderate-water plants, which aren't eligible: " + ", ".join(thirsty) + "."},
+            {"label": "No artificial turf", "ok": "synthetic_turf" not in (prefs.get("features") or []),
+             "detail": "Artificial turf doesn't qualify." if "synthetic_turf" in (prefs.get("features") or [])
+                       else "This design has none."},
+        ]
     return {
         "grass_sqft": grass,
         "estimate": int(min(REBATE_CAP, grass * REBATE_RATE)),
         "coverage_sqft": int(round(coverage)),
-        "coverage_pct": int(round(100 * coverage / grass)) if grass else None,
+        "coverage_pct": pct,
+        "coverage_target": COVERAGE_TARGET,
+        "checks": checks,
+        "worksheet": rows,
         "lawn_choice": ((prefs.get("labels") or {}).get("lawn") or prefs.get("lawn") or ""),
     }
 

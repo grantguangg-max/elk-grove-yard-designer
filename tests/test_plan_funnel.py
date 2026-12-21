@@ -70,4 +70,46 @@ def test_funnel_counts_once_per_person_and_shows_in_admin(sent, model):
     status, s = call_admin("GET /api/admin/summary")
     f = s["funnel"]["7d"]
     assert f["signin_requested"] == 1 and f["signed_in"] == 1 and f["first_design"] == 1 and f["pass_offer_seen"] == 1
-    assert [st["name"] for st in s["funnel"]["steps"]][0] == "signin_requested"
+    assert [st["name"] for st in s["funnel"]["steps"]][:3] == ["guest_started", "guest_design", "signin_requested"]
+
+
+def test_fit_budget_drops_costly_extras_first_then_lightens():
+    prefs = {"sqft": 900, "change": "makeover", "style": "modern_low_maintenance", "lawn": "replace_all", "budget": "5k_15k",
+             "features": ["patio_seating", "fire_pit", "path_walkway"]}
+    assert estimate.compute(prefs)["over_budget"]
+    new, changes, fits = estimate.fit_budget(prefs)
+    assert fits and estimate.compute(new)["low"] <= 15000
+    assert new["budget"] == "5k_15k" and new["sqft"] == 900 and new["style"] == prefs["style"]
+    assert changes and all(isinstance(c, str) for c in changes)
+    assert estimate.fit_budget({**prefs, "budget": "not_sure"}) is None  # no ceiling, nothing to fit
+
+
+def test_budget_variant_endpoint(sent, model):
+    cookies = sign_in(sent)
+    design_id = json.loads(new_design(cookies, budget="under_5k", sqft=1200, change="makeover", features=["patio_seating"])["body"])["id"]
+    _done(design_id)
+    r = call(api, "POST /api/designs/{id}/variant", {"fitBudget": True}, cookies=cookies, path={"id": design_id})
+    body = json.loads(r["body"])
+    assert r["statusCode"] == 200 and body["changes"]
+    item = boto3.resource("dynamodb", region_name=REGION).Table("yardviz").get_item(Key={"pk": f"DESIGN#{body['id']}"})["Item"]
+    assert item["prefs"]["budget_fit"] is True and item["variant_of"] == design_id
+
+
+def test_rebate_checks_follow_city_rules(sent, model):
+    cookies, design_id = _design(sent)
+    table = boto3.resource("dynamodb", region_name=REGION).Table("yardviz")
+    table.update_item(Key={"pk": f"DESIGN#{design_id}"}, UpdateExpression="SET analysis.plants = :p",
+                      ExpressionAttributeValues={":p": [{"name": "Manzanita", "water": "moderate"}]})
+    passes.grant(user_pk=email_id("owner@example.com"), pass_days=30)
+    body = json.loads(call(api, "GET /api/designs/{id}/plan", cookies=cookies, path={"id": design_id})["body"])
+    checks = {c["label"]: c for c in body["rebate"]["checks"]}
+    assert checks["Only very low or low water plants"]["ok"] is False and "Manzanita" in checks["Only very low or low water plants"]["detail"]
+    assert checks["At least 5 plants"]["ok"] is False  # moderate plants don't count
+    assert body["rebate"]["worksheet"][0]["eligible"] is False and body["rebate"]["coverage_target"] == 60
+
+
+def test_sample_plan_is_valid_and_passes_the_city_checks():
+    import pathlib
+    sample = json.loads((pathlib.Path(__file__).resolve().parents[1] / "web/examples/sample-plan.json").read_text())
+    assert all(c["ok"] for c in sample["rebate"]["checks"])
+    assert all(p["botanical_name"] for p in sample["shopping"]["plants"])

@@ -94,6 +94,35 @@ def parts(prefs):
     return out
 
 
+CHANGE_ORDER = ["makeover", "balanced", "refresh"]
+
+
+def fit_budget(prefs):
+    """The smallest change to these choices whose ballpark low end fits the budget.
+
+    Tries the same change level with the costliest features dropped first, then
+    lighter change levels. Returns (new_prefs, changes, fits) or None when the
+    design already fits or has no budget ceiling.
+    """
+    ceiling = BUDGETS[prefs["budget"]]["max"]
+    if ceiling is None or compute(prefs)["low"] <= ceiling:
+        return None
+    features = sorted(prefs.get("features") or [], key=lambda f: -FEATURE_ADDERS.get(f, (0, 0))[0])
+    start = CHANGE_ORDER.index(prefs["change"]) if prefs["change"] in CHANGE_ORDER else 0
+    best = None
+    for level in CHANGE_ORDER[start:]:
+        for drop in range(len(features) + 1):
+            trial = {**prefs, "change": level, "features": [f for f in prefs.get("features") or [] if f not in features[:drop]]}
+            low = compute(trial)["low"]
+            changes = ([f"{CHANGE[prefs['change']]['label']} to {CHANGE[level]['label'].lower()}"] if level != prefs["change"] else []) \
+                + [f"Dropped {FEATURE_LABELS.get(f, f).lower()}" for f in features[:drop]]
+            if low <= ceiling:
+                return trial, changes, True
+            if best is None or low < best[0]:
+                best = (low, trial, changes)
+    return best[1], best[2], False
+
+
 def grass_sqft(prefs):
     """Grass this design replaces, by the same share the estimate assumes."""
     return int(int(prefs["sqft"]) * LAWN_SHARE.get(prefs.get("lawn"), 0))

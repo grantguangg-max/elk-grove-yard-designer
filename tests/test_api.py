@@ -92,14 +92,17 @@ def test_returning_user_gets_a_new_link_after_cooldown(sent, monkeypatch):
 
 
 def test_requests_without_a_session_are_rejected(sent):
-    assert call(api, "GET /api/me")["statusCode"] == 401
+    # No session: /api/me answers as a visitor (ADR-0017); actions still need one.
+    assert json.loads(call(api, "GET /api/me")["body"])["guest"] is True
     assert call(api, "POST /api/uploads", cookies=["yv_session=" + "a" * 43])["statusCode"] == 401
+    assert call(api, "POST /api/pass/checkout", {})["statusCode"] == 401
 
 
 def test_logout_ends_the_session(sent):
     cookies = sign_in(sent)
     call(api, "POST /api/auth/logout", cookies=cookies)
-    assert call(api, "GET /api/me", cookies=cookies)["statusCode"] == 401
+    assert json.loads(call(api, "GET /api/me", cookies=cookies)["body"])["email"] is None
+    assert call(api, "POST /api/uploads", cookies=cookies)["statusCode"] == 401
 
 
 # ---------- photo check ----------

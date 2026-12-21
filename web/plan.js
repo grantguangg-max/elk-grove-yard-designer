@@ -4,6 +4,7 @@
   "use strict";
   var $ = function (sel) { return document.querySelector(sel); };
   var m = /^#d=([0-9a-f]{32})$/.exec(window.location.hash);
+  var sample = window.location.hash === "#sample";
 
   function el(tag, text, cls) {
     var n = document.createElement(tag);
@@ -29,7 +30,17 @@
     if (href) { $("#pl-locked-btn").href = href; }
   }
 
-  if (!m) { return fail("Open a design first, then choose “Open the printable plan”."); }
+  if (sample) {
+    // A public sample of what the Pass delivers, for an example yard (no sign-in).
+    $("#pl-back").href = "/#pricing";
+    $("#pl-back").textContent = "← Back to pricing";
+    $("#pl-sample").hidden = false;
+    $(".pl-brand").textContent = "YardViz · Sample yard plan";
+    fetch("/examples/sample-plan.json").then(function (r) { return r.json(); }).then(render)
+      .catch(function () { fail("The sample plan didn't load. Please try again."); });
+    return;
+  }
+  if (!m) { return fail("Open a design first, then choose “Open my project plan”."); }
   var id = m[1];
   $("#pl-back").href = "/design.html#d=" + id;
 
@@ -43,7 +54,7 @@
   }).then(render).catch(function () { /* shown above */ });
 
   function render(p) {
-    track("plan_opened");
+    if (!sample) { track("plan_opened"); }
     var lab = (p.prefs && p.prefs.labels) || {}, a = p.analysis || {}, e = p.estimate || {}, shop = p.shopping || {}, reb = p.rebate || {};
     document.title = (lab.area || "Yard") + " plan: " + (lab.style || "") + " — YardViz";
     $("#pl-title").textContent = (lab.area || "Yard") + ": " + (lab.style || "");
@@ -53,6 +64,7 @@
     $("#pl-after").src = p.after_url;
     $("#pl-dl-before").href = p.download_before;
     $("#pl-dl-after").href = p.download_after;
+    $("#pl-dl-before").hidden = $("#pl-dl-after").hidden = sample;
     $("#pl-summary").textContent = a.design_summary || "";
     var zones = $("#pl-zones");
     (a.zones || []).forEach(function (z) {
@@ -69,7 +81,10 @@
     var water = {};
     (a.plants || []).forEach(function (pl) { water[pl.name] = pl.water; });
     (shop.plants || []).forEach(function (pl) {
-      $("#pl-plants").appendChild(row([pl.name, num(pl.quantity), pl.container, num(pl.mature_width_ft) + " ft wide", water[pl.name] || "", pl.where || ""]));
+      var nm = document.createElement("span");
+      nm.appendChild(document.createTextNode(pl.name));
+      if (pl.botanical_name) { nm.appendChild(el("span", pl.botanical_name, "pl-bot")); }
+      $("#pl-plants").appendChild(row([nm, num(pl.quantity), pl.container, num(pl.mature_width_ft) + " ft wide", water[pl.name] || "", pl.where || ""]));
     });
     if (!(shop.plants || []).length) { $("#pl-plants").appendChild(row(["No plants listed for this design.", "", "", "", "", ""])); }
     (shop.materials || []).forEach(function (mt) { $("#pl-mats").appendChild(row([mt.item, num(mt.quantity) + " " + (mt.unit || "")])); });
@@ -81,9 +96,43 @@
       var t = el("table", null, "pl-table pl-rebate-table"), body = el("tbody");
       body.appendChild(row(["Grass this design replaces (estimate)", "about " + Number(reb.grass_sqft).toLocaleString() + " sq ft"]));
       body.appendChild(row(["Possible City of Sacramento rebate", "up to " + money(reb.estimate) + " ($2.50 per sq ft, $5,000 cap)"]));
-      body.appendChild(row(["Plant coverage at maturity (estimate)", "about " + Number(reb.coverage_sqft).toLocaleString() + " sq ft" +
-        (reb.coverage_pct !== null && reb.coverage_pct !== undefined ? " (about " + reb.coverage_pct + "% of the grass area)" : "")]));
       t.appendChild(body); box.appendChild(t);
+
+      if ((reb.checks || []).length) {
+        box.appendChild(el("h3", "The City's project rules: how this design measures up"));
+        var checks = el("ul", null, "pl-checks");
+        reb.checks.forEach(function (c) {
+          var li = el("li", null, c.ok ? "ok" : "fix");
+          li.appendChild(el("span", c.ok ? "Meets" : "Fix first", "pl-check-tag"));
+          var txt = el("span");
+          txt.appendChild(el("strong", c.label + ". "));
+          txt.appendChild(document.createTextNode(c.detail));
+          li.appendChild(txt);
+          checks.appendChild(li);
+        });
+        box.appendChild(checks);
+      }
+
+      if ((reb.worksheet || []).length) {
+        box.appendChild(el("h3", "Plant coverage worksheet (draft)"));
+        var ws = el("table", null, "pl-table pl-worksheet"), head = el("thead"), wb = el("tbody");
+        head.appendChild(row(["Plant (botanical name)", "Coverage each", "Qty", "Total coverage"]));
+        head.querySelectorAll("td").forEach(function (td) { var th = el("th", td.textContent); td.replaceWith(th); });
+        ws.appendChild(head);
+        reb.worksheet.forEach(function (w) {
+          var nm = document.createElement("span");
+          nm.appendChild(document.createTextNode(w.botanical_name || w.name));
+          if (w.botanical_name) { nm.appendChild(el("span", w.name, "pl-bot")); }
+          if (!w.eligible) { nm.appendChild(el("span", "moderate water: not eligible", "pl-warn")); }
+          wb.appendChild(row([nm, w.each_sqft + " sq ft", String(w.quantity), w.eligible ? w.total_sqft + " sq ft" : "(not counted)"]));
+        });
+        wb.appendChild(row(["Total plant coverage", "", "", Number(reb.coverage_sqft).toLocaleString() + " sq ft"]));
+        wb.appendChild(row(["Grass (lawn) conversion area", "", "", Number(reb.grass_sqft).toLocaleString() + " sq ft"]));
+        wb.appendChild(row(["Coverage of the converted area", "", "", (reb.coverage_pct === null ? "—" : reb.coverage_pct + "%") + " (City minimum " + (reb.coverage_target || 60) + "%)"]));
+        ws.appendChild(wb);
+        box.appendChild(ws);
+        box.appendChild(el("p", "Coverage each = the area a plant covers at its mature width. The City's worksheet asks for a source for each plant's water use and spread, such as the City's River Friendly plant list; check our widths against it. It can pass 100% because mature plants overlap. Separate areas are judged separately.", "pl-fine"));
+      }
       box.appendChild(el("h3", "Steps, in order"));
       var ol = el("ol", null, "pl-steps");
       ["Check your water bill: only City of Sacramento water customers qualify.",

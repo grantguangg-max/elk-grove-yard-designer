@@ -24,6 +24,8 @@
   var input = document.getElementById("rb-sqft");
   var amount = document.getElementById("rb-amount");
   var note = document.getElementById("rb-note");
+  var cost = document.getElementById("rb-cost");
+  var net = document.getElementById("rb-net");
   function money(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
   function update() {
     var sqft = Math.max(0, Math.floor(Number(input.value) || 0));
@@ -32,9 +34,16 @@
     note.textContent = raw > CAP
       ? "Capped at $5,000 for a single-family home."
       : sqft.toLocaleString("en-US") + " sq ft × $2.50 per square foot";
+    if (cost && net) {
+      var spend = Math.max(0, Number(cost.value) || 0);
+      var back = Math.min(raw, CAP, spend);  // paid against receipts: never more than you spend
+      net.textContent = money(spend - back);
+      if (spend > 0 && spend < Math.min(raw, CAP)) { note.textContent = "Limited to what you spend: the rebate is paid against receipts."; amount.textContent = money(back); }
+    }
   }
   if (input) {
     input.addEventListener("input", update);
+    if (cost) { cost.addEventListener("input", update); }
     update();
   }
 

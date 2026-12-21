@@ -1,0 +1,301 @@
+{
+ "id": "sample",
+ "created_at": 1797811200,
+ "prefs": {
+  "area": "front",
+  "sqft": 700,
+  "style": "california_native",
+  "budget": "5k_15k",
+  "change": "makeover",
+  "lawn": "replace_all",
+  "features": [
+   "path_walkway"
+  ],
+  "uses": [
+   "curb_appeal"
+  ],
+  "sun": "full_sun",
+  "upkeep": "minimal",
+  "colors": "cool",
+  "avoid": [],
+  "notes": "",
+  "keep": [],
+  "labels": {
+   "area": "Front yard",
+   "style": "California native",
+   "budget": "$5,000-$15,000",
+   "uses": [
+    "Curb appeal"
+   ],
+   "features": [
+    "Path or walkway"
+   ],
+   "lawn": "Replace all of the lawn",
+   "sun": "Full sun (6+ hours)",
+   "upkeep": "Almost never",
+   "colors": "Cool purples and blues",
+   "avoid": [],
+   "change": "Full makeover"
+  }
+ },
+ "analysis": {
+  "design_summary": "The front lawn becomes a layered California native garden: a low manzanita border along the driveway, drifts of Cleveland sage and deer grass in the main bed, a western redbud for spring color near the porch, and a flagstone path from the driveway to the front walk. Shredded bark mulch ties the beds together.",
+  "zones": [
+   {
+    "where": "strip along the driveway",
+    "design": "a low border of 'Emerald Carpet' manzanita, with California poppies seeded between them for spring color"
+   },
+   {
+    "where": "main bed in front of the windows",
+    "design": "drifts of Cleveland sage in front and deer grass behind, kept below the window sills"
+   },
+   {
+    "where": "corner by the porch",
+    "design": "one western redbud as the focal tree, underplanted with California fuchsia"
+   },
+   {
+    "where": "across the old lawn",
+    "design": "a flagstone stepping path from the driveway to the front walk, set in bark mulch"
+   }
+  ],
+  "materials": [
+   "Flagstone stepping path",
+   "Shredded bark mulch, 3 inches deep",
+   "Drip irrigation with a smart controller"
+  ],
+  "care": "Water new plants deeply once a week for the first summer, then every two to three weeks. Cut back sage and fuchsia lightly in late fall; leave the manzanita and redbud unpruned except for dead wood.",
+  "phasing": "",
+  "plants": [
+   {
+    "name": "Manzanita 'Emerald Carpet'",
+    "water": "low",
+    "why": "Evergreen groundcover that stays low along the driveway"
+   },
+   {
+    "name": "Cleveland sage",
+    "water": "very low",
+    "why": "Fragrant purple flowers that bees love"
+   },
+   {
+    "name": "Deer grass",
+    "water": "low",
+    "why": "Fine texture and movement behind the sage"
+   },
+   {
+    "name": "Western redbud",
+    "water": "very low",
+    "why": "Magenta spring flowers on a small native tree"
+   },
+   {
+    "name": "California fuchsia",
+    "water": "very low",
+    "why": "Red-orange late-summer flowers for hummingbirds"
+   },
+   {
+    "name": "California poppy",
+    "water": "very low",
+    "why": "Reseeds for orange spring color"
+   }
+  ]
+ },
+ "estimate": {
+  "low": 10000,
+  "high": 23000,
+  "sqft": 700,
+  "budget": "$5,000-$15,000",
+  "over_budget": false,
+  "basis": "$12-$25 per sq ft for this style, lawn removal, plus your features",
+  "note": "Planning estimate only, not a bid. Real quotes depend on site conditions, demolition, irrigation, materials and labor."
+ },
+ "estimate_parts": [
+  {
+   "label": "Planting, mulch and materials",
+   "low": 8500,
+   "high": 17500
+  },
+  {
+   "label": "Lawn removal (about 420 sq ft of grass)",
+   "low": 500,
+   "high": 1500
+  },
+  {
+   "label": "Path or walkway",
+   "low": 1200,
+   "high": 4000
+  }
+ ],
+ "image_size": [
+  1126,
+  844
+ ],
+ "before_url": "/examples/before.jpg",
+ "after_url": "/examples/after-california_native.jpg",
+ "download_before": "/examples/before.jpg",
+ "download_after": "/examples/after-california_native.jpg",
+ "shopping": {
+  "version": 2,
+  "plants": [
+   {
+    "name": "Manzanita 'Emerald Carpet'",
+    "botanical_name": "Arctostaphylos 'Emerald Carpet'",
+    "quantity": 9,
+    "container": "1 gallon",
+    "mature_width_ft": 5,
+    "where": "driveway strip"
+   },
+   {
+    "name": "Cleveland sage",
+    "botanical_name": "Salvia clevelandii",
+    "quantity": 7,
+    "container": "5 gallon",
+    "mature_width_ft": 5,
+    "where": "main bed, front"
+   },
+   {
+    "name": "Deer grass",
+    "botanical_name": "Muhlenbergia rigens",
+    "quantity": 6,
+    "container": "1 gallon",
+    "mature_width_ft": 4,
+    "where": "main bed, back"
+   },
+   {
+    "name": "Western redbud",
+    "botanical_name": "Cercis occidentalis",
+    "quantity": 1,
+    "container": "15 gallon",
+    "mature_width_ft": 12,
+    "where": "corner by the porch"
+   },
+   {
+    "name": "California fuchsia",
+    "botanical_name": "Epilobium canum",
+    "quantity": 5,
+    "container": "1 gallon",
+    "mature_width_ft": 3,
+    "where": "under the redbud"
+   },
+   {
+    "name": "California poppy",
+    "botanical_name": "Eschscholzia californica",
+    "quantity": 1,
+    "container": "seed",
+    "mature_width_ft": 1,
+    "where": "driveway strip, scattered"
+   }
+  ],
+  "materials": [
+   {
+    "item": "Shredded bark mulch, 3 inches deep",
+    "quantity": 5,
+    "unit": "cubic yards"
+   },
+   {
+    "item": "Flagstone, 1.5-inch, for stepping stones",
+    "quantity": 1,
+    "unit": "ton"
+   },
+   {
+    "item": "Drip irrigation kit with smart controller",
+    "quantity": 1,
+    "unit": "kit"
+   },
+   {
+    "item": "Landscape edging",
+    "quantity": 60,
+    "unit": "linear feet"
+   }
+  ],
+  "tips": [
+   "Plant in October or November so roots settle in with the winter rain.",
+   "Buy one or two extra 1-gallon plants to fill gaps after the first summer.",
+   "Scatter poppy seed in fall on bare mulch; it won't germinate under thick mulch."
+  ]
+ },
+ "rebate": {
+  "grass_sqft": 420,
+  "estimate": 1050,
+  "coverage_sqft": 539,
+  "coverage_pct": 128,
+  "coverage_target": 60,
+  "checks": [
+   {
+    "label": "At least 60% plant coverage at maturity",
+    "ok": true,
+    "detail": "About 128% of the 420 sq ft converted, counting only very low and low water plants."
+   },
+   {
+    "label": "At least 5 plants",
+    "ok": true,
+    "detail": "29 eligible plants on the list."
+   },
+   {
+    "label": "Only very low or low water plants",
+    "ok": true,
+    "detail": "All plants on the list are very low or low water."
+   },
+   {
+    "label": "No artificial turf",
+    "ok": true,
+    "detail": "This design has none."
+   }
+  ],
+  "worksheet": [
+   {
+    "name": "Manzanita 'Emerald Carpet'",
+    "botanical_name": "Arctostaphylos 'Emerald Carpet'",
+    "water": "low",
+    "each_sqft": 20,
+    "quantity": 9,
+    "total_sqft": 177,
+    "eligible": true
+   },
+   {
+    "name": "Cleveland sage",
+    "botanical_name": "Salvia clevelandii",
+    "water": "very low",
+    "each_sqft": 20,
+    "quantity": 7,
+    "total_sqft": 137,
+    "eligible": true
+   },
+   {
+    "name": "Deer grass",
+    "botanical_name": "Muhlenbergia rigens",
+    "water": "low",
+    "each_sqft": 13,
+    "quantity": 6,
+    "total_sqft": 75,
+    "eligible": true
+   },
+   {
+    "name": "Western redbud",
+    "botanical_name": "Cercis occidentalis",
+    "water": "very low",
+    "each_sqft": 113,
+    "quantity": 1,
+    "total_sqft": 113,
+    "eligible": true
+   },
+   {
+    "name": "California fuchsia",
+    "botanical_name": "Epilobium canum",
+    "water": "very low",
+    "each_sqft": 7,
+    "quantity": 5,
+    "total_sqft": 35,
+    "eligible": true
+   },
+   {
+    "name": "California poppy",
+    "botanical_name": "Eschscholzia californica",
+    "water": "very low",
+    "each_sqft": 1,
+    "quantity": 1,
+    "total_sqft": 1,
+    "eligible": true
+   }
+  ],
+  "lawn_choice": "Replace all of the lawn"
+ }
+}

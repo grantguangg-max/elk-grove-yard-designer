@@ -37,7 +37,7 @@
         <a href="#how">How it works</a>
         <a href="#plan">What you get</a>
         <a href="#pros">For landscapers</a>
-        <a class="pill" href="/design.html">Sign in</a>
+        <a class="pill" href="/design.html#signin">Sign in</a>
       </nav>
     </div>
   </header>
@@ -75,22 +75,12 @@
 
         <div class="start-card" id="start">
           <h2>Try it on your own yard. It's free.</h2>
-          <p class="muted">We'll email you a sign-in link. No password, no credit card.</p>
-          <form class="signin-form" novalidate>
-            <div class="signin-row">
-              <label class="sr-only" for="home-email">Email</label>
-              <input id="home-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@email.com">
-              <button type="submit">Design my yard free</button>
-            </div>
-            <!-- Honeypot: hidden from people, often filled in by bots. -->
-            <div class="hp" aria-hidden="true">
-              <label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
-            </div>
-            <label class="consent"><input name="agree" type="checkbox" required> <span>I agree to the <a href="/terms.html">Terms of Use</a> and <a href="/privacy.html">Privacy Policy</a>.</span></label>
-            <label class="consent"><input name="updates" type="checkbox"> <span>Send me occasional YardViz updates (optional). I can unsubscribe at any time.</span></label>
-            <p class="form-status" role="status" aria-live="polite"></p>
-          </form>
-          <p class="fine">3 free designs a day · Location data removed from your photo</p>
+          <p class="muted">No email, password or credit card needed for your first design.</p>
+          <div class="start-actions">
+            <a class="button" href="/design.html">Design my yard free</a>
+            <a class="button secondary" href="/design.html#sample">Try the sample yard</a>
+          </div>
+          <p class="fine">1 free design right away, 3 a day once you add your email · Location data removed from your photo · Already have an account? <a href="/design.html#signin">Sign in</a></p>
         </div>
       </div>
     </section>
@@ -162,7 +152,8 @@
               <li>Lawn rebate pack: grass area, rebate estimate, plant coverage</li>
               <li>Full-size downloads, and up to 10 designs a day for 30 days</li>
             </ul>
-            <a class="button" href="/design.html#pass">Get the Project Pass</a>
+            <a class="button" href="/design.html#pass">Unlock my project plan — $29</a>
+            <p class="fine"><a href="/plan.html#sample">See a sample plan</a> for an example yard.</p>
             <ul class="rp-trust">
               <li>Full refund within 7 days</li>
               <li>Secure checkout by Stripe</li>

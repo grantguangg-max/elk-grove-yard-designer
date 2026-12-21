@@ -106,3 +106,21 @@ def esc(value):
         str(value).replace("&", "&amp;").replace("<", "&lt;")
         .replace(">", "&gt;").replace('"', "&quot;")
     )
+
+
+def viewer_ip(event):
+    """The visitor's IP address, as CloudFront saw it.
+
+    Requests come through CloudFront, which appends the viewer's address to
+    X-Forwarded-For; API Gateway may append CloudFront's own address after it.
+    Anything before the viewer's entry was typed by the client and can't be
+    trusted, so read from the right-hand end."""
+    headers = {str(k).lower(): str(v) for k, v in (event.get("headers") or {}).items()}
+    viewer = headers.get("cloudfront-viewer-address", "")
+    if viewer:
+        return viewer.rsplit(":", 1)[0].strip("[]")
+    source = ((event.get("requestContext") or {}).get("http") or {}).get("sourceIp", "")
+    chain = [part.strip() for part in headers.get("x-forwarded-for", "").split(",") if part.strip()]
+    if len(chain) > 1 and (not source or chain[-1] == source):
+        chain.pop()
+    return chain[-1] if chain else source

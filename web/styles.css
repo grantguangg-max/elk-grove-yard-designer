@@ -730,3 +730,46 @@ button.adm-danger:hover { background: #FBE7E1; }
   .pl-foot { margin-top: 10px; }
 }
 @media print { .pl-end { break-inside: avoid; } .pl-table { margin: 4px 0 8px; } }
+.pl-bot { display: block; font-size: 0.78rem; font-style: italic; color: var(--muted); }
+.pl-warn { display: block; font-size: 0.76rem; font-weight: 700; color: var(--clay); }
+.pl-checks { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 6px; font-size: 0.88rem; }
+.pl-checks li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.pl-check-tag { flex: none; font-size: 0.72rem; font-weight: 800; border-radius: 999px; padding: 2px 8px; margin-top: 1px; }
+.pl-checks .ok .pl-check-tag { background: var(--green-soft); color: var(--green-dark); }
+.pl-checks .fix .pl-check-tag { background: #FBE7E1; color: var(--clay); }
+.pl-worksheet td:not(:first-child), .pl-worksheet th:not(:first-child) { white-space: nowrap; text-align: right; }
+.pl-worksheet tbody tr:nth-last-child(-n+3) td { font-weight: 700; background: var(--soft); }
+.pl-sample-note { max-width: 900px; margin: 0 auto 14px; background: var(--sun-soft); border-radius: 12px; padding: 12px 16px; font-size: 0.92rem; }
+@media print { .pl-sample-note { display: none !important; } }
+.rb-calc-help { font-size: 0.85rem !important; color: #A9BDAF !important; margin-top: -4px !important; }
+.rb-calc-result .rb-net { font-size: 2.1rem; font-weight: 800; line-height: 1; color: var(--ink); margin: 0; }
+.rp-sample { font-weight: 700; color: var(--green-dark); }
+.budget-note { margin: 10px 0 0; font-size: 0.88rem; background: var(--green-soft); border-radius: 10px; padding: 8px 10px; }
+.fit-budget { margin-top: 12px; }
+.fit-budget .hint { margin: 6px 0 0; }
+.rb-calc-help { font-size: 0.85rem !important; color: #A9BDAF !important; margin-top: -4px !important; }
+.rb-calc-result .rb-net { font-size: 2.1rem; font-weight: 800; line-height: 1; color: var(--ink); margin: 0; }
+.rp-sample { font-weight: 700; color: var(--green-dark); }
+.budget-note { margin: 10px 0 0; font-size: 0.88rem; background: var(--green-soft); border-radius: 10px; padding: 8px 10px; }
+.fit-budget { margin-top: 12px; }
+.fit-budget .hint { margin: 6px 0 0; }
+@media print {
+  html:has(body.pl) { font-size: 13.5px; }
+  .pl-images img { max-height: 2.9in; object-fit: cover; }
+  .pl-checks { gap: 3px; margin: 4px 0 6px; }
+}
+@media print { .pl-worksheet .pl-bot { display: none; } .pl-worksheet td, .pl-worksheet th { padding-top: 3px; padding-bottom: 3px; } }
+
+/* ---------- v16: guests, sample yard, save card ---------- */
+.start-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0 8px; }
+.start-actions .button { min-width: 220px; text-align: center; }
+.button.secondary { background: #fff; color: var(--green-dark); border: 1.5px solid var(--green); }
+.button.secondary:hover { background: var(--green-soft); color: var(--green-dark); }
+.guest-note { margin: -6px 0 14px; font-size: 0.92rem; color: var(--muted); }
+.photo-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.sample-btn { font-weight: 700; }
+.guest-terms { margin-top: 8px; }
+.save-card { border: 2px solid var(--green); background: var(--green-soft); }
+.save-card h2 { margin-top: 0; }
+.save-card form { display: grid; gap: 10px; margin-top: 10px; }
+.save-card .signin-row input { background: #fff; }

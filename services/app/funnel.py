@@ -11,9 +11,12 @@ from common import log, now, sha256, table, today
 
 # Steps, in funnel order. Browser-reported steps are marked.
 STEPS = [
+    ("guest_started", "Tried it without an email"),
+    ("guest_design", "Made a trial design"),
     ("signin_requested", "Asked for a sign-in link"),
     ("signed_in", "Signed in"),
-    ("first_design", "Made a first design"),
+    ("guest_saved", "Saved a trial design"),
+    ("first_design", "Made a first design (signed in)"),
     ("result_viewed", "Viewed a result"),            # browser
     ("pass_offer_seen", "Saw the Pass offer"),        # browser
     ("pass_offer_clicked", "Clicked the Pass offer"),  # browser
@@ -51,6 +54,7 @@ def totals(items, days_back):
     cutoff = time.strftime("%Y-%m-%d", time.gmtime(now() - 8 * 3600 - (days_back - 1) * 86400))
     sums = {name: 0 for name, _ in STEPS}
     sums["plan_opened"] = 0
+    sums["sample_started"] = 0
     for item in items:
         pk = item.get("pk", "")
         if not pk.startswith("EVENT#"):
