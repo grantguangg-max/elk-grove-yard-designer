@@ -134,6 +134,17 @@ class Backend(Construct):
             "SITE_URL": f"https://{domain_name}",
         }
 
+        # Pillow: the worker lines up before/after images; the API draws share previews.
+        if not (PILLOW_LAYER / "python" / "PIL").is_dir():
+            raise SystemExit("Pillow layer not built. From the repo root run: ./scripts/build_layer.sh")
+        pillow = lambda_.LayerVersion(
+            self, "PillowLayer",
+            code=lambda_.Code.from_asset(str(PILLOW_LAYER)),
+            compatible_runtimes=[lambda_.Runtime.PYTHON_3_12],
+            compatible_architectures=[lambda_.Architecture.ARM_64],
+            description="Pillow 12 for lining up before/after images (scripts/build_layer.sh)",
+        )
+
         # ---------- API function ----------
         api_fn = lambda_.Function(
             self, "ApiFn",
@@ -142,6 +153,7 @@ class Backend(Construct):
             architecture=lambda_.Architecture.ARM_64,
             handler="api.handler",
             code=lambda_.Code.from_asset(str(APP_CODE), exclude=["__pycache__", "*.pyc"]),
+            layers=[pillow],  # share preview images (share_images.py)
             memory_size=1024,
             # The photo check calls Claude synchronously (~3-6 s); stay under
             # API Gateway's 30-second limit.
@@ -199,15 +211,6 @@ class Backend(Construct):
         ))
 
         # ---------- worker function ----------
-        if not (PILLOW_LAYER / "python" / "PIL").is_dir():
-            raise SystemExit("Pillow layer not built. From the repo root run: ./scripts/build_layer.sh")
-        pillow = lambda_.LayerVersion(
-            self, "PillowLayer",
-            code=lambda_.Code.from_asset(str(PILLOW_LAYER)),
-            compatible_runtimes=[lambda_.Runtime.PYTHON_3_12],
-            compatible_architectures=[lambda_.Architecture.ARM_64],
-            description="Pillow 12 for lining up before/after images (scripts/build_layer.sh)",
-        )
         worker_fn = lambda_.Function(
             self, "WorkerFn",
             description="YardViz design worker: Claude plan and review, Gemini image edit",
@@ -281,6 +284,11 @@ class Backend(Construct):
             ("/api/designs/{id}/quote", apigwv2.HttpMethod.POST),
             ("/api/pass/checkout", apigwv2.HttpMethod.POST),
             ("/api/pass/confirm", apigwv2.HttpMethod.POST),
+            ("/api/designs/{id}/share", apigwv2.HttpMethod.POST),
+            ("/api/designs/{id}/unshare", apigwv2.HttpMethod.POST),
+            # Public share pages (ADR-0013); CloudFront sends /s/* here and caches.
+            ("/s/{id}", apigwv2.HttpMethod.GET),
+            ("/s/{id}/{file}", apigwv2.HttpMethod.GET),
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)

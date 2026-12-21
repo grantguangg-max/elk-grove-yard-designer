@@ -16,6 +16,10 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/designs/{id}/quote     send a quote request
   POST /api/pass/checkout          start buying the Project Pass (returns the Stripe link)
   POST /api/pass/confirm           back from Stripe: check the payment, turn the pass on
+  POST /api/designs/{id}/share     owner: make a share link (after a privacy confirmation)
+  POST /api/designs/{id}/unshare   owner: stop sharing
+  GET  /s/{id}                     public share page (HTML, noindex; CloudFront caches it)
+  GET  /s/{id}/{file}              its images: before.jpg, after.jpg, pin.jpg, card.jpg
 
 Data lives in one DynamoDB table (single-table design):
   <sha256(email)>              user
@@ -25,6 +29,7 @@ Data lives in one DynamoDB table (single-table design):
   QUOTA#<day>#<user|ALL>       daily design counters, 2-day TTL
   QUOTA#<day>#CHECK#<user|ALL> daily photo-check counters, 2-day TTL
   ORDER#<id>                   Project Pass purchase (see passes.py)
+  SHARE#<id>                   share link, same expiry as its design (see sharing.py)
 
 Error codes avoid 403/404: CloudFront replaces those with the site's 404 page.
 """
@@ -43,6 +48,7 @@ from botocore.exceptions import ClientError
 import emails
 import passes
 import photo_check
+import sharing
 from common import client, email_id, json_response, log, now, redirect, sha256, table, today
 from options import InvalidPrefs, validate_prefs
 
@@ -87,6 +93,10 @@ def handler(event, context):
         "POST /api/designs/{id}/quote": request_quote,
         "POST /api/pass/checkout": start_pass_checkout,
         "POST /api/pass/confirm": confirm_pass,
+        "POST /api/designs/{id}/share": share_design,
+        "POST /api/designs/{id}/unshare": unshare_design,
+        "GET /s/{id}": share_page,
+        "GET /s/{id}/{file}": share_file,
     }
     fn = routes.get(route)
     if not fn:
@@ -479,6 +489,8 @@ def get_design(event):
         "photo_id": design.get("photo_id"),
         "created_at": design["created_at"],
         "quote_requested": "quote_at" in design,
+        "share": sharing.summary(design),
+        "shareable": design["status"] == "done" and bool(design.get("before_key")),
     }
     if design["status"] == "done":
         out.update({
@@ -492,6 +504,32 @@ def get_design(event):
             "image_size": design.get("image_size"),
         })
     return json_response(200, out)
+
+
+def share_design(event):
+    user = _require_user(event)
+    design = _owned(event, user, "DESIGN", "Design")
+    try:
+        share = sharing.create(user, design, _body(event).get("confirm"))
+    except sharing.ShareError as err:
+        raise BadRequest(str(err))
+    return json_response(200, {"share": share})
+
+
+def unshare_design(event):
+    user = _require_user(event)
+    design = _owned(event, user, "DESIGN", "Design")
+    sharing.remove(design)
+    return json_response(200, {"share": None})
+
+
+def share_page(event):
+    return sharing.page((event.get("pathParameters") or {}).get("id", ""))
+
+
+def share_file(event):
+    params = event.get("pathParameters") or {}
+    return sharing.image(params.get("id", ""), params.get("file", ""))
 
 
 def request_quote(event):

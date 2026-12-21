@@ -635,6 +635,8 @@
     $("#variant-pass").hidden = left > 0 || !passOffer();
     $("#edit-btn").disabled = !d.photo_id;
 
+    renderShare(d);
+
     var done = !!d.quote_requested;
     $("#quote-done").hidden = !done;
     $("#quote-form").hidden = done;
@@ -658,6 +660,67 @@
     $("#edit-btn").addEventListener("click", function () {
       state.editPrefs = state.design.prefs;
       window.location.hash = "p=" + state.design.photo_id;
+    });
+  }
+
+  // ---------- share link (ADR-0013) ----------
+  function renderShare(d) {
+    var card = $("#share-card"), share = d.share;
+    card.hidden = !d.shareable;
+    $("#share-status").textContent = "";
+    $("#share-status").className = "form-status";
+    $("#share-off").hidden = !!share;
+    $("#share-on").hidden = !share;
+    $("#share-confirm").checked = false;
+    if (!share) { return; }
+    var url = share.url;
+    var text = d.prefs.labels.area + " makeover: " + d.prefs.labels.style + " style, Greater Sacramento. Made with YardViz.";
+    $("#share-url").value = url;
+    $("#share-until").textContent = new Date(share.expires_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    $("#share-fb").href = "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url);
+    $("#share-pin").href = "https://www.pinterest.com/pin/create/button/?url=" + encodeURIComponent(url) +
+      "&media=" + encodeURIComponent(url + "/pin.jpg") + "&description=" + encodeURIComponent(text);
+    $("#share-open").href = url;
+    $("#share-native").hidden = !navigator.share;
+  }
+
+  function shareStatus(text, ok) {
+    var el = $("#share-status");
+    el.textContent = text;
+    el.className = "form-status " + (ok ? "ok" : "error");
+  }
+
+  function wireShare() {
+    $("#share-create").addEventListener("click", function () {
+      var button = this;
+      if (!$("#share-confirm").checked) { shareStatus("Please tick the box to confirm your photo is OK to share.", false); return; }
+      button.disabled = true;
+      api("/api/designs/" + state.design.id + "/share", { method: "POST", body: { confirm: true } }).then(function (r) {
+        state.design.share = r.share;
+        renderShare(state.design);
+        shareStatus("Your link is ready.", true);
+      }).catch(function (err) { shareStatus(err.message, false); }).then(function () { button.disabled = false; });
+    });
+    $("#share-copy").addEventListener("click", function () {
+      var input = $("#share-url");
+      var done = function () { shareStatus("Link copied.", true); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(done, function () { input.select(); shareStatus("Press Ctrl+C (or Cmd+C) to copy.", true); });
+      } else { input.select(); shareStatus("Press Ctrl+C (or Cmd+C) to copy.", true); }
+    });
+    $("#share-url").addEventListener("focus", function () { this.select(); });
+    $("#share-native").addEventListener("click", function () {
+      navigator.share({ title: "My yard makeover", text: "See my yard's before and after, made with YardViz.", url: $("#share-url").value })
+        .catch(function () {});
+    });
+    $("#share-stop").addEventListener("click", function () {
+      var button = this;
+      button.disabled = true;
+      api("/api/designs/" + state.design.id + "/unshare", { method: "POST" }).then(function () {
+        state.design.share = null;
+        renderShare(state.design);
+        shareStatus("Sharing is off. The link stops working within 10 minutes.", true);
+      }).catch(function (err) { shareStatus(err.message, false); }).then(function () { button.disabled = false; });
     });
   }
 
@@ -761,6 +824,7 @@
   wireCover();
   wireDesignForm();
   wireResultActions();
+  wireShare();
   wireQuoteForm();
   wirePass();
   loadPartners();

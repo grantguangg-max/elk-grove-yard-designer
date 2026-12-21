@@ -326,6 +326,30 @@
           <button type="button" class="link" id="variant-pass" hidden>Get the Project Pass</button>
         </div>
 
+        <div class="card share-card" id="share-card" hidden>
+          <h2>Share your before &amp; after</h2>
+          <div id="share-off">
+            <p>Get a link to show friends, family or your neighborhood group. Anyone with the link sees the before and after, the plants and the ballpark cost, never your email or address. The page is hidden from Google, and the link stops working when this design is deleted, 90 days after you made it.</p>
+            <label class="consent"><input type="checkbox" id="share-confirm"> <span>My photo doesn't show my house number, license plates or people's faces, and anyone with the link may see this before and after.</span></label>
+            <div class="button-row"><button type="button" class="primary" id="share-create">Create share link</button></div>
+          </div>
+          <div id="share-on" hidden>
+            <p>Anyone with this link can see your before and after until <strong id="share-until"></strong>.</p>
+            <div class="share-link-row">
+              <input type="text" id="share-url" readonly aria-label="Your share link">
+              <button type="button" class="primary" id="share-copy">Copy link</button>
+            </div>
+            <div class="sh-share">
+              <button type="button" class="sh-btn" id="share-native" hidden>Share…</button>
+              <a class="sh-btn" id="share-fb" target="_blank" rel="noopener">Facebook</a>
+              <a class="sh-btn" id="share-pin" target="_blank" rel="noopener">Pinterest</a>
+              <a class="sh-btn" id="share-open" target="_blank" rel="noopener">Open the page</a>
+              <button type="button" class="link" id="share-stop">Stop sharing</button>
+            </div>
+          </div>
+          <p class="form-status" id="share-status" role="status" aria-live="polite"></p>
+        </div>
+
         <div class="result-grid">
           <div class="card">
             <h2>The idea</h2>

@@ -452,3 +452,25 @@ footer p { margin: 0 0 10px; }
   .rb-mobile-cta .button { padding: 11px 18px; white-space: nowrap; }
   body.rb { padding-bottom: 72px; }
 }
+
+
+/* ---------- Share links: owner panel (design.html) and public page (/s/<id>) ---------- */
+.share-card { margin: 22px 0 6px; }
+.share-card p { margin: 0 0 12px; color: var(--text); line-height: 1.55; }
+.share-card .button-row { margin-top: 14px; }
+.share-link-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.share-link-row input { flex: 1 1 260px; min-width: 0; font: inherit; padding: 12px 14px; border: 2px solid var(--field); border-radius: var(--radius); color: var(--ink); background: var(--soft); }
+.sh-share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 4px; }
+.sh-btn { font: inherit; font-weight: 700; font-size: 0.95rem; color: var(--ink); background: #fff; border: 2px solid var(--field); border-radius: 999px; padding: 9px 16px; cursor: pointer; text-decoration: none; }
+.sh-btn:hover { border-color: var(--green); color: var(--green); }
+.sh-status { color: var(--green); font-weight: 700; font-size: 0.92rem; }
+.sh-main { padding-top: 36px; padding-bottom: 8px; }
+.sh-main h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 800; margin: 10px 0 12px; max-width: 900px; }
+.sh-main .rb-lead { max-width: 860px; margin-bottom: 22px; }
+.sh-compare { max-width: 1000px; border-radius: 22px; box-shadow: var(--shadow); }
+.sh-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin: 26px 0 40px; }
+.sh-card ul { padding-left: 20px; margin: 0; }
+.sh-card li { margin-bottom: 8px; line-height: 1.5; }
+.sh-final { margin-bottom: 48px; }
+.sh-gone { padding-top: 80px; padding-bottom: 120px; }
+.sh-card.estimate .range { font-size: clamp(1.6rem, 6vw, 2rem); }

@@ -92,17 +92,39 @@ class SiteStack(Stack):
         # as the site, so the browser makes no cross-origin API calls.
         # The id "LeadCapture" is kept from the first release (see backend.py).
         backend = Backend(self, "LeadCapture", zone=zone, domain_name=domain_name, config=config)
+        api_origin = origins.HttpOrigin(
+            backend.api_domain, protocol_policy=cloudfront.OriginProtocolPolicy.HTTPS_ONLY
+        )
         distribution.add_behavior(
             "/api/*",
-            origins.HttpOrigin(
-                backend.api_domain, protocol_policy=cloudfront.OriginProtocolPolicy.HTTPS_ONLY
-            ),
+            api_origin,
             viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
             allowed_methods=cloudfront.AllowedMethods.ALLOW_ALL,
             # Never cache API answers; pass the query string, body and headers
             # through, except Host (API Gateway needs its own hostname).
             cache_policy=cloudfront.CachePolicy.CACHING_DISABLED,
             origin_request_policy=cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+            response_headers_policy=cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+        )
+
+        # Public share pages and their images (ADR-0013), rendered by the API Lambda.
+        # Cached a few minutes at the edge (the Lambda sets Cache-Control), keyed on
+        # the path only: no cookies, headers or query strings reach the Lambda.
+        share_cache = cloudfront.CachePolicy(
+            self, "ShareCache",
+            comment="YardViz share pages: cache by path, honor origin Cache-Control",
+            default_ttl=Duration.minutes(5), min_ttl=Duration.seconds(0), max_ttl=Duration.hours(1),
+            cookie_behavior=cloudfront.CacheCookieBehavior.none(),
+            header_behavior=cloudfront.CacheHeaderBehavior.none(),
+            query_string_behavior=cloudfront.CacheQueryStringBehavior.none(),
+            enable_accept_encoding_gzip=True, enable_accept_encoding_brotli=True,
+        )
+        distribution.add_behavior(
+            "/s/*",
+            api_origin,
+            viewer_protocol_policy=cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            allowed_methods=cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+            cache_policy=share_cache,
             response_headers_policy=cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
         )
 
