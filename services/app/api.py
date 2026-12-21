@@ -22,6 +22,8 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   GET  /s/{id}/{file}              its images: before.jpg, after.jpg, pin.jpg, card.jpg
   POST /api/chat                   help chat: answer one question (signed in or not; see chat.py)
   POST /api/chat/handoff           help chat: email Grant the conversation and the visitor's note
+  GET  /api/designs/{id}/plan      Project Pass: printable plan, shopping list, rebate pack, downloads
+  POST /api/event                  funnel step seen in the browser (counts only; see funnel.py)
 
 Data lives in one DynamoDB table (single-table design):
   <sha256(email)>              user
@@ -49,9 +51,12 @@ from pathlib import Path
 from botocore.exceptions import ClientError
 
 import emails
+import estimate
 import passes
 import chat
+import funnel
 import photo_check
+import plan
 import sharing
 from common import client, email_id, json_response, log, now, redirect, sha256, table, today
 from options import InvalidPrefs, validate_prefs
@@ -103,6 +108,8 @@ def handler(event, context):
         "GET /s/{id}/{file}": share_file,
         "POST /api/chat": chat_message,
         "POST /api/chat/handoff": chat_handoff,
+        "GET /api/designs/{id}/plan": design_plan,
+        "POST /api/event": browser_event,
     }
     fn = routes.get(route)
     if not fn:
@@ -182,6 +189,7 @@ def auth_start(event):
                             ExpressionAttributeValues={":zero": 0})
         return json_response(502, {"error": "We couldn't send the email. Please try again in a few minutes."})
     log("signin_sent", id=pk[:12], new=not existing)
+    funnel.count("signin_requested", pk)
     return json_response(200, {"ok": True, "message": CHECK_INBOX})
 
 
@@ -212,6 +220,7 @@ def auth_verify(event):
         if _code(err) == "ConditionalCheckFailedException":
             return redirect("/verified.html?status=invalid")
         raise
+    funnel.count("signed_in", pk)
     session = secrets.token_urlsafe(32)
     table().put_item(Item={
         "pk": f"SESSION#{sha256(session)}", "user": pk, "created_at": t, "expires_at": t + SESSION_TTL,
@@ -297,6 +306,8 @@ def start_pass_checkout(event):
     if until:
         raise BadRequest(f"Your Project Pass is already active until {passes.date_label(until)}.")
     url = passes.start_checkout(user)
+    if url:
+        funnel.count("checkout_started", user["pk"])
     if not url:
         return json_response(503, {"error": "The Project Pass isn't available right now. Please try again later."})
     return json_response(200, {"url": url})
@@ -429,6 +440,8 @@ def create_design(event):
         raise BadRequest(PREF_ERRORS.get(str(err), "Please check your choices."))
     _check_can_design(user)
     _consume_quota(user)
+    if not user.get("design_ids"):
+        funnel.count("first_design", user["pk"])
     design_id = _queue_design(user, photo, prefs)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
     last = {k: v for k, v in prefs.items() if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun")}
@@ -496,6 +509,9 @@ def get_design(event):
         "created_at": design["created_at"],
         "quote_requested": "quote_at" in design,
         "share": sharing.summary(design),
+        "estimate_parts": _estimate_parts(design),
+        "grass_sqft": _grass(design),
+        "shopping_ready": bool(design.get("shopping")),
         "shareable": design["status"] == "done" and bool(design.get("before_key")),
     }
     if design["status"] == "done":
@@ -527,6 +543,46 @@ def unshare_design(event):
     design = _owned(event, user, "DESIGN", "Design")
     sharing.remove(design)
     return json_response(200, {"share": None})
+
+
+def _estimate_parts(design):
+    prefs = design.get("prefs") or {}
+    try:
+        return estimate.parts(prefs) if design.get("status") == "done" else []
+    except (KeyError, ValueError, TypeError):
+        return []
+
+
+def _grass(design):
+    try:
+        return estimate.grass_sqft(design.get("prefs") or {})
+    except (KeyError, ValueError, TypeError):
+        return 0
+
+
+def design_plan(event):
+    user = _require_user(event)
+    design = _owned(event, user, "DESIGN", "Design")
+    if design.get("status") != "done":
+        raise BadRequest("Please wait until this design is finished.")
+    if not passes.active_until(user):
+        return json_response(402, {"error": "The printable plan, shopping list and rebate pack come with the Project Pass.",
+                                   "needsPass": True})
+    try:
+        return json_response(200, plan.full_plan(design))
+    except Exception as err:  # noqa: BLE001 - model or data trouble: say so, don't 500
+        log("plan_error", design=design["pk"][7:], error=type(err).__name__)
+        raise BadRequest("We couldn't build the shopping list just now. Please try again in a minute.")
+
+
+def browser_event(event):
+    name = str(_body(event).get("name", ""))
+    if name not in funnel.BROWSER_EVENTS:
+        raise BadRequest("Unknown event.")
+    user = _optional_user(event)
+    who = user["pk"] if user else "ip:" + chat.client_address(event)
+    funnel.count(name, who)
+    return json_response(200, {"ok": True})
 
 
 def _optional_user(event):

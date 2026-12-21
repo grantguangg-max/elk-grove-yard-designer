@@ -296,6 +296,9 @@ class Backend(Construct):
             # Help chat (ADR-0015): Claude Haiku answers from a fixed fact sheet.
             ("/api/chat", apigwv2.HttpMethod.POST),
             ("/api/chat/handoff", apigwv2.HttpMethod.POST),
+            # Project Pass extras and funnel counts (ADR-0016).
+            ("/api/designs/{id}/plan", apigwv2.HttpMethod.GET),
+            ("/api/event", apigwv2.HttpMethod.POST),
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)

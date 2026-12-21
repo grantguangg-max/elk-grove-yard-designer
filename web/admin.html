@@ -44,6 +44,17 @@
         <button type="button" class="secondary" id="adm-refresh">Refresh</button>
       </div>
       <div class="adm-tiles" id="adm-tiles"></div>
+      <div class="card adm-funnel">
+        <div class="adm-funnel-head">
+          <h2>From sign-in to Pass</h2>
+          <div class="adm-range" role="group" aria-label="Funnel period">
+            <button type="button" class="adm-tab" data-range="7d" aria-pressed="true">7 days</button>
+            <button type="button" class="adm-tab" data-range="30d" aria-pressed="false">30 days</button>
+          </div>
+        </div>
+        <ol class="adm-funnel-list" id="adm-funnel"></ol>
+        <p class="hint">Each person counts once a day per step. Steps marked “page” are reported by the browser and can be blocked by ad blockers. Visitor numbers are in Cloudflare Web Analytics.</p>
+      </div>
       <div class="adm-charts">
         <figure class="card adm-chart" id="chart-designs"></figure>
         <figure class="card adm-chart" id="chart-signups"></figure>

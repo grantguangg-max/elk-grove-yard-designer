@@ -33,6 +33,14 @@
     });
   }
 
+  // Funnel counts (ADR-0016): fire and forget, never blocks the page.
+  function track(name) {
+    try {
+      fetch("/api/event", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name }), keepalive: true }).catch(function () {});
+    } catch (e) { /* ignore */ }
+  }
+
   // ---------- views ----------
   function showView(name) {
     $("#loading").hidden = true;
@@ -59,7 +67,7 @@
         // checkout. Drop the #pass first, so coming back from Stripe doesn't loop.
         history.replaceState(null, "", window.location.pathname);
         var pass = state.me.pass || {};
-        if (passOffer()) { startCheckout(); }
+        if (passOffer()) { $("#pass-card").hidden = false; startCheckout($("#pass-btn"), $("#pass-status"), $("#pass-card")); }
         else {
           var note = $("#pass-note");
           note.textContent = pass.active_until
@@ -93,7 +101,9 @@
   function refreshPass() {
     var me = state.me, pass = me.pass || {};
     var offer = passOffer();
-    $("#pass-card").hidden = !offer;
+    // Ask for money only once there's a reason: today's free designs are used up.
+    // Otherwise the offer waits for the result page, right under the design.
+    $("#pass-card").hidden = !offer || me.designs_left_today > 0;
     if (offer) {
       $("#pass-price").textContent = offer.price;
       $("#pass-per-day").textContent = offer.designs_per_day;
@@ -538,7 +548,7 @@
   // ---------- design status and result ----------
   function loadDesign(id, startedAt) {
     api("/api/designs/" + id).then(function (d) {
-      if (d.status === "done") { return renderResult(d); }
+      if (d.status === "done") { state.progressStarted = null; return renderResult(d); }
       if (d.status === "rejected" || d.status === "failed") {
         $("#problem-text").textContent = d.message || "Something went wrong. Please try another photo.";
         return showView("problem");
@@ -555,7 +565,20 @@
     });
   }
 
+  var PROGRESS_NOW = [
+    "Checking sun, size and what to keep…",
+    "Choosing plants that thrive in Sacramento summers…",
+    "Placing plants in drifts and layers, tallest at the back…",
+    "Pricing the plan against your budget…",
+    "Drawing your new yard…",
+    "Checking the drawing against your photo…"
+  ];
+
   function showProgress(status) {
+    var now = $("#progress-now");
+    if (!state.progressStarted) { state.progressStarted = Date.now(); }
+    var i = Math.min(PROGRESS_NOW.length - 1, Math.floor((Date.now() - state.progressStarted) / 9000));
+    now.textContent = PROGRESS_NOW[i];
     var order = ["queued", "processing", "done"];
     var reached = order.indexOf(status);
     $$(".progress-steps li").forEach(function (li, i) {
@@ -608,7 +631,13 @@
     $("#care-title").hidden = !a.care;
     fillList($("#plants"), a.plants, function (li, plant) {
       var strong = document.createElement("strong");
-      strong.textContent = plant.name;
+      var look = document.createElement("a");
+      look.href = "https://www.google.com/search?q=" + encodeURIComponent("site:calscape.org " + plant.name);
+      look.target = "_blank";
+      look.rel = "noopener";
+      look.title = "Look up " + plant.name + " on Calscape (California Native Plant Society)";
+      look.textContent = plant.name;
+      strong.appendChild(look);
       li.appendChild(strong);
       if (plant.water) {
         var badge = document.createElement("span");
@@ -621,6 +650,26 @@
     });
     $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
     $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";
+    fillList($("#estimate-parts"), d.estimate_parts, function (li, part) {
+      var label = document.createElement("span");
+      label.textContent = part.label;
+      var val = document.createElement("span");
+      val.textContent = money(part.low) + " – " + money(part.high);
+      li.appendChild(label);
+      li.appendChild(val);
+    });
+    var rebate = $("#rebate-line");
+    rebate.hidden = !(d.grass_sqft > 0);
+    if (d.grass_sqft > 0) {
+      rebate.textContent = "";
+      rebate.appendChild(document.createTextNode("Replacing about " + Number(d.grass_sqft).toLocaleString() +
+        " sq ft of grass? City of Sacramento water customers may get up to " +
+        money(Math.min(5000, Math.round(d.grass_sqft * 2.5))) + " back. "));
+      var link = document.createElement("a");
+      link.href = "/rebate.html";
+      link.textContent = "See if you qualify";
+      rebate.appendChild(link);
+    }
     $("#estimate-note").textContent = e.note || "";
     var budgetLine = $("#budget-line");
     budgetLine.textContent = e.budget && p.budget !== "not_sure"
@@ -635,11 +684,17 @@
     $("#variant-pass").hidden = left > 0 || !passOffer();
     $("#edit-btn").disabled = !d.photo_id;
 
+    state.shareOpen = false;
     renderShare(d);
+    renderPassOffer(d);
+    track("result_viewed");
 
     var done = !!d.quote_requested;
     $("#quote-done").hidden = !done;
-    $("#quote-form").hidden = done;
+    $("#quote-form").hidden = true;
+    $("#quote-open").hidden = done;
+    $("#quote-open").setAttribute("aria-expanded", "false");
+    $("#quote-intro").hidden = done;
     $("#quote-form").dataset.designId = d.id;
     showView("result");
   }
@@ -665,8 +720,10 @@
 
   // ---------- share link (ADR-0013) ----------
   function renderShare(d) {
-    var card = $("#share-card"), share = d.share;
-    card.hidden = !d.shareable;
+    var card = $("#share-card"), share = d.share, toggle = $("#share-toggle");
+    toggle.hidden = !d.shareable;
+    toggle.textContent = share ? "Shared · manage link" : "Share";
+    if (!state.shareOpen || !d.shareable) { card.hidden = true; toggle.setAttribute("aria-expanded", "false"); }
     $("#share-status").textContent = "";
     $("#share-status").className = "form-status";
     $("#share-off").hidden = !!share;
@@ -724,13 +781,62 @@
     });
   }
 
+  // ---------- Project Pass on the result ----------
+  var offerSeen = null;
+  function renderPassOffer(d) {
+    var pass = (state.me && state.me.pass) || {};
+    var offer = passOffer(), card = $("#result-pass"), owned = $("#result-plan");
+    card.hidden = !offer;
+    owned.hidden = !pass.active_until;
+    $("#rp-open").href = "/plan.html#d=" + d.id;
+    if (!offer) { return; }
+    $(".rp-price").textContent = offer.price;
+    $(".rp-per-day").textContent = offer.designs_per_day;
+    $(".rp-days").textContent = offer.days;
+    var rows = $("#rp-rows");
+    rows.innerHTML = "";
+    var plants = ((d.analysis || {}).plants || []).slice(0, 3);
+    plants.forEach(function (p) {
+      var tr = document.createElement("tr");
+      var name = document.createElement("td");
+      name.textContent = p.name;
+      tr.appendChild(name);
+      tr.appendChild(lockedCell());
+      tr.appendChild(lockedCell());
+      rows.appendChild(tr);
+    });
+    for (var i = 0; i < 3; i++) {
+      var tr = document.createElement("tr");
+      tr.className = "rp-ghost";
+      tr.appendChild(lockedCell(true));
+      tr.appendChild(lockedCell());
+      tr.appendChild(lockedCell());
+      rows.appendChild(tr);
+    }
+    if ("IntersectionObserver" in window) {
+      if (offerSeen) { offerSeen.disconnect(); }
+      offerSeen = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) { track("pass_offer_seen"); offerSeen.disconnect(); }
+      }, { threshold: 0.4 });
+      offerSeen.observe(card);
+    } else { track("pass_offer_seen"); }
+  }
+
+  function lockedCell(wide) {
+    var td = document.createElement("td");
+    var bar = document.createElement("span");
+    bar.className = "rp-bar" + (wide ? " rp-bar-wide" : "");
+    bar.setAttribute("aria-label", "Unlocks with the Project Pass");
+    td.appendChild(bar);
+    return td;
+  }
+
   // ---------- Project Pass ----------
   // The button asks the API for a Stripe Payment Link tied to a new order, then
   // goes to Stripe. After paying, Stripe sends the homeowner to /pass.html.
-  function startCheckout() {
-    var button = $("#pass-btn"), status = $("#pass-status");
+  function startCheckout(button, status, card) {
     button.disabled = true;
-    $("#pass-card").scrollIntoView({ block: "center" });
+    if (card) { card.scrollIntoView({ block: "center" }); }
     setStatus(status, "Opening secure checkout…");
     api("/api/pass/checkout", { method: "POST" }).then(function (r) {
       window.location.href = r.url;
@@ -741,13 +847,32 @@
   }
 
   function wirePass() {
-    $("#pass-btn").addEventListener("click", startCheckout);
+    $("#pass-btn").addEventListener("click", function () { startCheckout($("#pass-btn"), $("#pass-status"), $("#pass-card")); });
+    $("#rp-btn").addEventListener("click", function () {
+      track("pass_offer_clicked");
+      startCheckout($("#rp-btn"), $("#rp-status"), null);
+    });
+    $("#share-toggle").addEventListener("click", function () {
+      state.shareOpen = $("#share-card").hidden;
+      $("#share-card").hidden = !state.shareOpen;
+      this.setAttribute("aria-expanded", String(state.shareOpen));
+      if (state.shareOpen) { $("#share-card").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    });
+    $("#quote-open").addEventListener("click", function () {
+      var form = $("#quote-form"), open = form.hidden;
+      form.hidden = !open;
+      this.setAttribute("aria-expanded", String(open));
+      this.textContent = open ? "Hide" : "Get quotes";
+      if (open) { form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    });
     // Coming back from Stripe with the browser's Back button can restore this page
     // from memory, with the button still disabled; reset it.
     window.addEventListener("pageshow", function (event) {
       if (event.persisted) {
         $("#pass-btn").disabled = false;
         setStatus($("#pass-status"), "");
+        $("#rp-btn").disabled = false;
+        setStatus($("#rp-status"), "");
       }
     });
   }
@@ -812,6 +937,8 @@
       api("/api/designs/" + form.dataset.designId + "/quote", { method: "POST", body: body }).then(function () {
         form.hidden = true;
         $("#quote-done").hidden = false;
+        $("#quote-open").hidden = true;
+        $("#quote-intro").hidden = true;
       }).catch(function (err) {
         setStatus(statusEl, err.message, "error");
       }).then(function () { button.disabled = false; });

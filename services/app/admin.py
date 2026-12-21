@@ -21,6 +21,7 @@ import re
 import time
 
 import chat
+import funnel
 import passes
 import sharing
 from common import client, email_id, json_response, log, now, table, today
@@ -102,6 +103,7 @@ def summary(event, admin):
     t = now()
     items = _scan("pk", "status", "email", "created_at", "verified_at", "paid_at", "quote_at", "share_id",
                   "pass_until", "owner", "style_label", "area_label", "message", "count", "expires_at")
+    funnel_rows = {label: funnel.totals(items, days) for label, days in (("7d", 7), ("30d", 30))}
     users = {i["pk"]: i for i in items if _kind(i["pk"]) == "USER"}
     designs = [i for i in items if _kind(i["pk"]) == "DESIGN"]
     orders = [i for i in items if _kind(i["pk"]) == "ORDER" and i.get("status") == "paid"]
@@ -140,6 +142,7 @@ def summary(event, admin):
             "live_shares": sum(1 for s in shares if int(s.get("expires_at", t + 1)) > t),
         },
         "today": {"designs_used": used_today, "designs_cap": int(os.environ.get("DAILY_DESIGNS_TOTAL", "20"))},
+        "funnel": {"steps": [{"name": n, "label": l} for n, l in funnel.STEPS], **funnel_rows},
         "recent": [{
             "id": d["pk"][7:], "created_at": d.get("created_at"), "status": d.get("status"),
             "style": d.get("style_label"), "area": d.get("area_label"), "message": d.get("message"),

@@ -62,11 +62,11 @@
           </div>
         </div>
 
-        <!-- Project Pass (shown when it's on sale and the user doesn't have one) -->
+        <!-- Project Pass (shown when today's free designs are used up, or from a #pass link) -->
         <div class="pass-card" id="pass-card" hidden>
           <div class="pass-copy">
             <h2>Project Pass <span class="pass-price"><span id="pass-price">$29</span> one time</span></h2>
-            <p>Up to <span id="pass-per-day">10</span> designs a day for <span id="pass-days">30</span> days, instead of 3. Try every style and as many versions of your yard as you like.</p>
+            <p>The plan you can build: a printable plan, a DIY shopping list with quantities and a lawn rebate pack for every design, plus up to <span id="pass-per-day">10</span> designs a day for <span id="pass-days">30</span> days.</p>
             <p class="hint">No subscription. Full refund within 7 days. Secure checkout by Stripe.</p>
           </div>
           <div class="pass-action">
@@ -284,6 +284,7 @@
           <div class="spinner" aria-hidden="true"></div>
           <h1>Designing your yard…</h1>
           <p class="muted" id="progress-text">This usually takes about a minute. You can leave this page open.</p>
+          <p class="progress-now" id="progress-now" aria-live="polite">Checking sun, size and what to keep…</p>
           <ol class="progress-steps">
             <li data-step="queued">Photo received</li>
             <li data-step="processing">Looking at your yard and planning the design</li>
@@ -322,8 +323,50 @@
         <div class="button-row result-actions">
           <button type="button" class="secondary" id="variant-btn">Try another version</button>
           <button type="button" class="secondary" id="edit-btn">Change my choices</button>
+          <button type="button" class="secondary" id="share-toggle" aria-expanded="false" aria-controls="share-card">Share</button>
           <span class="hint" id="variant-hint"></span>
           <button type="button" class="link" id="variant-pass" hidden>Get the Project Pass</button>
+        </div>
+
+        <!-- Project Pass offer, right where people see their design -->
+        <div class="card result-pass" id="result-pass" hidden>
+          <div class="rp-copy">
+            <p class="rp-kicker">Project Pass · <span class="rp-price">$29</span> one time</p>
+            <h2>Love it? Get the plan you can build.</h2>
+            <ul class="rp-list">
+              <li><strong>Printable plan</strong> for this design (save it as a PDF)</li>
+              <li><strong>DIY shopping list</strong> with quantities and pot sizes</li>
+              <li><strong>Lawn rebate pack:</strong> grass area, rebate estimate and plant coverage</li>
+              <li><strong>Full-size downloads</strong> of the before and after</li>
+              <li>Up to <span class="rp-per-day">10</span> designs a day for <span class="rp-days">30</span> days</li>
+            </ul>
+            <div class="rp-cta">
+              <button type="button" class="primary" id="rp-btn">Get the Project Pass</button>
+              <p class="form-status" id="rp-status" role="status" aria-live="polite"></p>
+            </div>
+            <ul class="rp-trust">
+              <li>Full refund within 7 days</li>
+              <li>Secure checkout by Stripe</li>
+              <li>No subscription</li>
+            </ul>
+          </div>
+          <div class="rp-preview">
+            <p class="rp-preview-title"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Your shopping list</p>
+            <table>
+              <thead><tr><th>Plant</th><th>Qty</th><th>Size</th></tr></thead>
+              <tbody id="rp-rows"></tbody>
+            </table>
+            <p class="rp-preview-note">Quantities, sizes, materials and the rebate pack unlock with the Pass.</p>
+          </div>
+        </div>
+
+        <div class="card result-pass result-plan" id="result-plan" hidden>
+          <div class="rp-copy">
+            <p class="rp-kicker">Project Pass</p>
+            <h2>Your plan is ready to build</h2>
+            <p>Printable plan, DIY shopping list, lawn rebate pack and full-size downloads for this design.</p>
+          </div>
+          <div class="rp-cta"><a class="button" id="rp-open" href="/plan.html">Open the printable plan</a></div>
         </div>
 
         <div class="card share-card" id="share-card" hidden>
@@ -368,7 +411,9 @@
           <div class="card estimate">
             <h2>Ballpark cost</h2>
             <p class="range" id="estimate-range"></p>
+            <ul class="estimate-parts" id="estimate-parts"></ul>
             <p class="hint" id="estimate-basis"></p>
+            <p class="rebate-line" id="rebate-line" hidden></p>
             <p class="hint" id="estimate-note"></p>
             <p class="budget-line" id="budget-line"></p>
             <p id="phasing" class="phasing" hidden></p>
@@ -376,7 +421,11 @@
         </div>
 
         <div class="card" id="quote-card">
-          <h2>Get quotes from licensed local landscapers</h2>
+          <div class="quote-head">
+            <h2>Get quotes from licensed local landscapers</h2>
+            <button type="button" class="secondary" id="quote-open" aria-expanded="false" aria-controls="quote-form">Get quotes</button>
+          </div>
+          <p class="hint" id="quote-intro">Free and no obligation: send this design to up to three licensed landscapers who serve your area.</p>
           <div id="quote-done" hidden>
             <p class="ok-text">Your quote request was sent. Check your email for a confirmation.</p>
           </div>

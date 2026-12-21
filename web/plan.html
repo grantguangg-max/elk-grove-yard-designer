@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your yard plan — YardViz</title>
+  <meta name="robots" content="noindex">
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="pl">
+  <div class="pl-toolbar">
+    <div class="wrap pl-toolbar-in">
+      <a href="/design.html" id="pl-back">← Back to my design</a>
+      <div class="pl-actions" id="pl-actions" hidden>
+        <a class="sh-btn" id="pl-dl-before" download>Download before</a>
+        <a class="sh-btn" id="pl-dl-after" download>Download design</a>
+        <button type="button" class="primary" id="pl-print">Print or save as PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap pl-main">
+    <p id="pl-loading" class="hint">Building your plan… The first time takes about 15 seconds while we write your shopping list.</p>
+
+    <section id="pl-locked" class="card narrow center" hidden>
+      <h1>This plan comes with the Project Pass</h1>
+      <p id="pl-locked-text">The printable plan, DIY shopping list and lawn rebate pack are part of the Project Pass.</p>
+      <p><a class="button" id="pl-locked-btn" href="/design.html">Back to my design</a></p>
+    </section>
+
+    <article id="pl-doc" hidden>
+      <!-- Page 1 -->
+      <section class="pl-page">
+        <header class="pl-head">
+          <div>
+            <p class="pl-brand">YardViz · Yard plan</p>
+            <h1 id="pl-title">Your yard plan</h1>
+            <p class="pl-meta" id="pl-meta"></p>
+          </div>
+        </header>
+        <div class="pl-images">
+          <figure><img id="pl-before" alt="The yard before"><figcaption>Before</figcaption></figure>
+          <figure><img id="pl-after" alt="AI design concept for the yard"><figcaption>Design concept</figcaption></figure>
+        </div>
+        <p class="pl-summary" id="pl-summary"></p>
+        <div class="pl-two">
+          <div>
+            <h2>Where things go</h2>
+            <ul class="pl-zones" id="pl-zones"></ul>
+            <h2>Materials</h2>
+            <ul id="pl-materials-plan"></ul>
+          </div>
+          <div>
+            <h2>Ballpark cost</h2>
+            <p class="pl-range" id="pl-range"></p>
+            <table class="pl-table pl-parts"><tbody id="pl-parts"></tbody></table>
+            <p class="pl-fine" id="pl-cost-note"></p>
+            <h2>Care</h2>
+            <p id="pl-care"></p>
+            <p id="pl-phasing" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page 2 -->
+      <section class="pl-page pl-break">
+        <h2 class="pl-h2-big">DIY shopping list</h2>
+        <table class="pl-table">
+          <thead><tr><th>Plant</th><th>Qty</th><th>Pot size</th><th>Grows to</th><th>Water</th><th>Where</th></tr></thead>
+          <tbody id="pl-plants"></tbody>
+        </table>
+        <table class="pl-table pl-mats" id="pl-mats-table">
+          <thead><tr><th>Material</th><th>Amount</th></tr></thead>
+          <tbody id="pl-mats"></tbody>
+        </table>
+        <ul class="pl-tips" id="pl-tips"></ul>
+
+        <h2 class="pl-h2-big">Lawn rebate pack</h2>
+        <div id="pl-rebate"></div>
+        <div class="pl-end">
+        <p class="pl-fine">The City of Sacramento decides who qualifies and how much it pays. Figures here are YardViz estimates from your photo and choices; check the City's current rules and worksheet before you apply. Rebate facts checked December 20, 2026.</p>
+        <footer class="pl-foot">AI-generated design concept to help you plan, not a construction plan. Cost ranges and quantities are planning estimates, not bids. YardViz is not a contractor · yardviz.com</footer>
+        </div>
+      </section>
+    </article>
+  </main>
+  <script src="/plan.js" defer></script>
+</body>
+</html>

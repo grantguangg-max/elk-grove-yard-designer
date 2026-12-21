@@ -244,6 +244,9 @@ def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
     table().update_item(Key={"pk": user_pk}, UpdateExpression=update + " REMOVE pass_pending_at",
                         ExpressionAttributeValues=values)
     log("pass_granted", id=user_pk[:12], order=order_id or "", days=pass_days)
+    if order:  # paid through Stripe; manual grants from the admin portal aren't sales
+        import funnel
+        funnel.count("pass_paid")
     return {"email": user["email"], "pass_until": until, "already": False}
 
 

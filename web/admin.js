@@ -11,6 +11,7 @@
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var KEY = "yv_admin";
   var config = null;
+  var state = { range: "7d", funnel: null };
   var current = null; // the homeowner being looked at
 
   // ---------- helpers ----------
@@ -142,7 +143,7 @@
     $("#adm-loading").hidden = true;
     $("#adm-signin").hidden = true;
     $("#adm-nav").hidden = false;
-    $$(".adm-tab").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tab === name)); });
+    $$("#adm-nav .adm-tab").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tab === name)); });
     $$(".adm-tabpanel").forEach(function (p) { p.hidden = p.id !== "tab-" + name; });
     if (name === "dashboard") { loadSummary(); }
     if (name === "chats") { loadChats(); }
@@ -181,6 +182,8 @@
       totals.appendChild(el("span", { className: "adm-tile-sub" }, "accounts · " + s.totals.active_passes + " active passes · " + s.totals.live_shares + " live shares"));
       tiles.appendChild(totals);
 
+      state.funnel = s.funnel;
+      renderFunnel();
       barChart($("#chart-designs"), "Designs per day", s.chart, "designs");
       barChart($("#chart-signups"), "Sign-ups per day", s.chart, "signups");
 
@@ -214,6 +217,34 @@
       });
       $("#adm-updated").textContent = "Updated " + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     }).catch(function (err) { $("#adm-updated").textContent = err.message; });
+  }
+
+  // Funnel: one bar per step, as wide as its count against the first step's,
+  // with the share that carried on from the step before.
+  var BROWSER_STEPS = { result_viewed: 1, pass_offer_seen: 1, pass_offer_clicked: 1 };
+  function renderFunnel() {
+    var f = state.funnel, list = $("#adm-funnel");
+    if (!f) { return; }
+    var counts = f[state.range] || {};
+    var first = Math.max(1, counts[f.steps[0].name] || 0);
+    list.textContent = "";
+    var prev = null;
+    f.steps.forEach(function (step) {
+      var n = counts[step.name] || 0;
+      var li = el("li");
+      var label = el("span", { className: "adm-f-label" }, step.label);
+      if (BROWSER_STEPS[step.name]) { label.appendChild(el("span", { className: "adm-tag" }, "page")); }
+      li.appendChild(label);
+      var track = el("span", { className: "adm-f-track" });
+      var bar = el("span", { className: "adm-f-bar" });
+      bar.style.width = (n ? Math.max(2, 100 * n / first) : 0) + "%";
+      track.appendChild(bar);
+      li.appendChild(track);
+      li.appendChild(el("strong", { className: "adm-f-n" }, String(n)));
+      li.appendChild(el("span", { className: "adm-f-pct" }, prev === null ? "" : (prev ? Math.round(100 * n / prev) + "% of previous" : "—")));
+      list.appendChild(li);
+      prev = n;
+    });
   }
 
   function statusBadge(state) {
@@ -416,7 +447,14 @@
     $("#adm-signout").addEventListener("click", signOut);
     $("#adm-refresh").addEventListener("click", loadSummary);
     $("#adm-chats-refresh").addEventListener("click", loadChats);
-    $$(".adm-tab").forEach(function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
+    $$(".adm-range .adm-tab").forEach(function (b) {
+      b.addEventListener("click", function () {
+        state.range = b.dataset.range;
+        $$(".adm-range .adm-tab").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        renderFunnel();
+      });
+    });
+    $$("#adm-nav .adm-tab").forEach(function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
     $("#adm-lookup").addEventListener("submit", function (e) {
       e.preventDefault();
       var email = this.email.value.trim();

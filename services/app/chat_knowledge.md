@@ -21,7 +21,10 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 
 ## Pricing and limits
 - Free: up to 3 designs a day, all four styles, the plant plan and ballpark cost for every design, and quote requests to landscapers.
-- Project Pass: $29 one time. Up to 10 designs a day for 30 days, plus everything in Free. No subscription; it simply ends after 30 days.
+- Project Pass: $29 one time, for 30 days. It adds a printable plan (save as PDF) for every design, a DIY shopping list with quantities and pot sizes, a lawn rebate pack (grass area replaced, possible rebate, plant coverage at maturity, the City's steps), full-size downloads of the before and after, and up to 10 designs a day. No subscription; it simply ends after 30 days.
+- Free designs show the plant names, a cost range with a breakdown, and the rebate estimate line; quantities, the printable plan and the rebate pack come with the Pass.
+- Pass holders open the plan from their design page: "Open the printable plan", then "Print or save as PDF". The first time takes about 15 seconds while the shopping list is written.
+- Shopping-list quantities and rebate figures are planning estimates; check them before buying or applying.
 - Refunds: email grant@yardviz.com within 7 days of buying the Pass for a full refund, no questions asked. The chat cannot issue refunds; Grant does.
 - Buying: you sign in first, then pay on Stripe's secure checkout. YardViz never sees card numbers. After paying, you come back to yardviz.com and the Pass turns on once Stripe confirms the payment; you also get an email. If it shows "payment received" but not active, Grant turns it on by hand; message him.
 - The whole site also has a daily limit on new designs. If it's reached, try again the next day.

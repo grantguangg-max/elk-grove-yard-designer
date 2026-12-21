@@ -69,5 +69,35 @@ def compute(prefs):
     }
 
 
+FEATURE_LABELS = {
+    "patio_seating": "Patio or seating", "path_walkway": "Path or walkway", "shade_tree": "Shade tree",
+    "vegetable_beds": "Vegetable beds", "lighting": "Lighting", "fire_pit": "Fire pit",
+    "synthetic_turf": "Synthetic turf", "drip_irrigation": "Drip irrigation",
+}
+
+
+def parts(prefs):
+    """How the range is built, for the result page. Same rates as compute()."""
+    sqft = int(prefs["sqft"])
+    factor = CHANGE[prefs["change"]]["cost_factor"]
+    low_rate, high_rate = STYLE_RATES[prefs["style"]]
+    out = [{"label": "Planting, mulch and materials", "low": _round(sqft * low_rate * factor),
+            "high": _round(sqft * high_rate * factor)}]
+    share = LAWN_SHARE.get(prefs.get("lawn"), 0)
+    if share:
+        out.append({"label": f"Lawn removal (about {int(sqft * share):,} sq ft of grass)",
+                    "low": _round(sqft * share * LAWN_REMOVAL_RATE[0]), "high": _round(sqft * share * LAWN_REMOVAL_RATE[1])})
+    for item in prefs.get("features") or []:
+        if item in FEATURE_ADDERS:
+            out.append({"label": FEATURE_LABELS.get(item, item.replace("_", " ").capitalize()),
+                        "low": FEATURE_ADDERS[item][0], "high": FEATURE_ADDERS[item][1]})
+    return out
+
+
+def grass_sqft(prefs):
+    """Grass this design replaces, by the same share the estimate assumes."""
+    return int(int(prefs["sqft"]) * LAWN_SHARE.get(prefs.get("lawn"), 0))
+
+
 def _round(value):
     return int(round(value / ROUND_TO) * ROUND_TO)
