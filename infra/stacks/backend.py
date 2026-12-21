@@ -175,6 +175,8 @@ class Backend(Construct):
                 "TEXT_MODEL_REGION": config["textModelRegion"],
                 "PASS_LINK_PARAM": PASS_LINK_PARAM,
                 "STRIPE_KEY_PARAM": STRIPE_KEY_PARAM,
+                "CHAT_DAILY_TOTAL": str(config["chatDailyTotal"]),
+                "CHAT_PER_IP": str(config["chatPerIp"]),
                 "PASS_DAYS": str(config["passDays"]),
                 "PASS_DESIGNS_PER_DAY": str(config["passDesignsPerDay"]),
                 "PASS_PRICE_LABEL": config["passPriceLabel"],
@@ -291,6 +293,9 @@ class Backend(Construct):
             # Public share pages (ADR-0013); CloudFront sends /s/* here and caches.
             ("/s/{id}", apigwv2.HttpMethod.GET),
             ("/s/{id}/{file}", apigwv2.HttpMethod.GET),
+            # Help chat (ADR-0015): Claude Haiku answers from a fixed fact sheet.
+            ("/api/chat", apigwv2.HttpMethod.POST),
+            ("/api/chat/handoff", apigwv2.HttpMethod.POST),
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)
@@ -389,6 +394,7 @@ class Backend(Construct):
             ("/api/admin/user", apigwv2.HttpMethod.GET),
             ("/api/admin/pass", apigwv2.HttpMethod.POST),
             ("/api/admin/share/remove", apigwv2.HttpMethod.POST),
+            ("/api/admin/chats", apigwv2.HttpMethod.GET),
         ]:
             api.add_routes(path=path, methods=[method], integration=admin_integration, authorizer=admin_auth)
 

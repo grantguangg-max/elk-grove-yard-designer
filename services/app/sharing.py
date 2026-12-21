@@ -279,7 +279,7 @@ def render(share_id, design):
 
 
 # Cloudflare Web Analytics (cookieless visit counts); the token is public by design.
-CF_TAG = ("  <script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" "
+CF_TAG = ("  <script type=\"module\" src=\"https://static.cloudflareinsights.com/beacon.min.js\" "
           "data-cf-beacon='{\"token\": \"%s\"}'></script>\n" % "d9de8f88e9864820b44b82a3a07962fb")
 
 LOGO = ('<svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" '

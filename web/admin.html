@@ -19,6 +19,7 @@
       <nav class="nav adm-nav" aria-label="Admin" id="adm-nav" hidden>
         <button type="button" class="adm-tab" data-tab="dashboard" aria-pressed="true">Dashboard</button>
         <button type="button" class="adm-tab" data-tab="lookup" aria-pressed="false">Look up a homeowner</button>
+        <button type="button" class="adm-tab" data-tab="chats" aria-pressed="false">Chats</button>
         <span class="adm-who" id="adm-who"></span>
         <button type="button" class="link" id="adm-signout">Sign out</button>
       </nav>
@@ -92,6 +93,16 @@
         <h2 class="adm-subhead">Designs</h2>
         <div class="adm-designs" id="adm-designs"></div>
       </div>
+    </section>
+
+    <!-- Help chat conversations -->
+    <section id="tab-chats" class="adm-tabpanel" hidden>
+      <div class="adm-head">
+        <h1>Help chats</h1>
+        <span class="hint" id="adm-chats-note">Last 30 days, newest first.</span>
+        <button type="button" class="secondary" id="adm-chats-refresh">Refresh</button>
+      </div>
+      <div id="adm-chats"></div>
     </section>
   </main>
 

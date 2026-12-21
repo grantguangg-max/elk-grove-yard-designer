@@ -9,6 +9,7 @@ Routes:
   GET  /api/admin/user?email=...     one homeowner: account, Pass, orders, designs, quotes, shares
   POST /api/admin/pass               {"email", "action": "grant"|"revoke", "days", "sendEmail"}
   POST /api/admin/share/remove       {"shareId"}: turn off a reported share link
+  GET  /api/admin/chats              help chat conversations from the last 30 days
 
 Payments themselves live in Stripe; this shows YardViz's side of them.
 The summary scans the table: fine at this size (a few thousand items).
@@ -19,6 +20,7 @@ import os
 import re
 import time
 
+import chat
 import passes
 import sharing
 from common import client, email_id, json_response, log, now, table, today
@@ -38,6 +40,7 @@ def handler(event, context):
         "GET /api/admin/user": user_detail,
         "POST /api/admin/pass": change_pass,
         "POST /api/admin/share/remove": remove_share,
+        "GET /api/admin/chats": chats,
     }
     admin = _admin(event)
     if not admin:
@@ -255,6 +258,11 @@ def change_pass(event, admin):
     except passes.PassError as err:
         raise BadRequest(str(err))
     raise BadRequest("Choose grant or revoke.")
+
+
+def chats(event, admin):
+    log("admin_chats_viewed", admin=admin)
+    return json_response(200, {"chats": chat.recent()})
 
 
 def remove_share(event, admin):

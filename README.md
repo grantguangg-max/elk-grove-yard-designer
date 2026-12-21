@@ -143,6 +143,8 @@ read -s -p "Restricted key (rk_...): " KEY && echo && aws ssm put-parameter --re
 ./scripts/create_admin.sh grant@yardviz.com
 ```
 
+   The help chat (Questions? button) answers from `services/app/chat_knowledge.md`; update that file when prices, terms or the rebate change ([ADR-0015](docs/adr/0015-help-chat-with-claude.md)). Read conversations in the admin portal's Chats tab.
+
    Homeowners can share designs as link-only pages at `/s/<id>` ([ADR-0013](docs/adr/0013-share-links-for-designs.md)).
 
 ## Tests

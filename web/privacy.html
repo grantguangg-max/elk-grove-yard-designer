@@ -32,12 +32,14 @@
         <li><strong>Project Pass purchases:</strong> an order number, when you paid, and when your pass ends. Your card details go directly to Stripe, our payment processor; we never see or store them.</li>
         <li><strong>A sign-in cookie</strong> that keeps you signed in for up to 7 days. We don't use advertising or tracking cookies, and no advertising trackers.</li>
         <li><strong>Technical data:</strong> our hosting provider keeps standard logs (such as IP address and browser type) for security and troubleshooting.</li>
+        <li><strong>Help chat:</strong> the questions you type into the chat and its answers. If you're signed in, the chat can read your own Pass status and recent designs to answer you; it can't change anything. If you ask it to send your message to us, we also get the email address you give.</li>
         <li><strong>Visit statistics:</strong> we use Cloudflare Web Analytics to count page views, which pages are visited and which sites send visitors to us. It doesn't use cookies or fingerprinting and doesn't track you across sites. It isn't used on pages you see after signing in as a YardViz admin.</li>
       </ul>
 
       <h2>How we use it</h2>
       <ul>
         <li>To create your design: your photo is analyzed by Anthropic's Claude model on Amazon Web Services' Bedrock service, and the redesigned image is created by Google's Gemini image model through Google's paid Gemini API. We use these services under terms that don't allow them to use your photo to train their models.</li>
+        <li>To answer help chat questions: your question, the chat so far and, if you're signed in, your Pass and design status are sent to Anthropic's Claude model on Amazon Web Services' Bedrock, which can't use them to train its models.</li>
         <li>To send your quote request to the landscapers you choose, or, if you ask, to up to three licensed landscapers we match you with.</li>
         <li>To send you service emails and, only if you opted in, occasional updates.</li>
       </ul>
@@ -56,6 +58,7 @@
       <h2>How long we keep it</h2>
       <ul>
         <li>Yard photos: deleted after 30 days. Designs: deleted after 90 days.</li>
+        <li>Help chat conversations: deleted after 30 days.</li>
         <li>Share links: removed when you stop sharing, or when the design is deleted, whichever comes first.</li>
         <li>Unconfirmed sign-ups: deleted within 7 days.</li>
         <li>Your account email and quote requests: kept until you ask us to delete them.</li>
@@ -79,6 +82,7 @@
     </div>
   </main>
   <!-- Cloudflare Web Analytics: cookieless visit counts (privacy policy, "Visit statistics") -->
-  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d9de8f88e9864820b44b82a3a07962fb"}'></script>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d9de8f88e9864820b44b82a3a07962fb"}'></script>
+  <script src="/chat.js" defer></script>
 </body>
 </html>

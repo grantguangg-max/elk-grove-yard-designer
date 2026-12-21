@@ -145,6 +145,7 @@
     $$(".adm-tab").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tab === name)); });
     $$(".adm-tabpanel").forEach(function (p) { p.hidden = p.id !== "tab-" + name; });
     if (name === "dashboard") { loadSummary(); }
+    if (name === "chats") { loadChats(); }
   }
 
   // ---------- dashboard ----------
@@ -272,6 +273,37 @@
   }
   function hideTip() { $("#adm-tip").hidden = true; }
 
+  // ---------- help chats ----------
+  function loadChats() {
+    var box = $("#adm-chats");
+    $("#adm-chats-note").textContent = "Loading…";
+    api("/api/admin/chats").then(function (r) {
+      box.textContent = "";
+      var handoffs = r.chats.filter(function (c) { return c.handoff_at; }).length;
+      $("#adm-chats-note").textContent = r.chats.length + " conversations in the last 30 days · " + handoffs + " sent to you";
+      if (!r.chats.length) { box.appendChild(el("p", { className: "hint" }, "No chats yet.")); }
+      r.chats.forEach(function (c) {
+        var d = el("details", { className: "card adm-chat" });
+        var s = el("summary");
+        var first = (c.turns.filter(function (t) { return t.role === "user"; })[0] || {}).text || "(no question)";
+        s.appendChild(el("span", { className: "adm-chat-q" }, first.length > 110 ? first.slice(0, 110) + "…" : first));
+        s.appendChild(el("span", { className: "hint" }, when(c.updated_at, true) + " · " + (c.page || "") + " · " + (function (n) { return n + (n === 1 ? " question" : " questions"); })(c.turns.filter(function (t) { return t.role === "user"; }).length)));
+        if (c.email) {
+          var who = el("button", { type: "button", className: "link" }, c.email);
+          who.addEventListener("click", function (e) { e.preventDefault(); lookup(c.email); });
+          s.appendChild(who);
+        } else { s.appendChild(el("span", { className: "adm-tag" }, "visitor")); }
+        if (c.handoff_at) { s.appendChild(el("span", { className: "adm-status adm-status-wait" }, "Sent to you")); }
+        else if (c.handoff_suggested) { s.appendChild(el("span", { className: "adm-tag" }, "offered handoff")); }
+        d.appendChild(s);
+        c.turns.forEach(function (t) {
+          d.appendChild(el("p", { className: "adm-chat-turn adm-chat-" + t.role }, (t.role === "user" ? "Visitor: " : "Assistant: ") + t.text));
+        });
+        box.appendChild(d);
+      });
+    }).catch(function (err) { $("#adm-chats-note").textContent = err.message; });
+  }
+
   // ---------- one homeowner ----------
   function lookup(email) {
     showTab("lookup");
@@ -383,6 +415,7 @@
     $("#adm-signin-btn").addEventListener("click", signIn);
     $("#adm-signout").addEventListener("click", signOut);
     $("#adm-refresh").addEventListener("click", loadSummary);
+    $("#adm-chats-refresh").addEventListener("click", loadChats);
     $$(".adm-tab").forEach(function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
     $("#adm-lookup").addEventListener("submit", function (e) {
       e.preventDefault();

@@ -50,6 +50,9 @@ config = {
     "dailyPhotoChecksTotal": int(app.node.try_get_context("dailyPhotoChecksTotal") or 300),
     # Project Pass (ADR-0012). The price label must match the Stripe Payment Link.
     "passDays": int(app.node.try_get_context("passDays") or 30),
+    # Help chat (ADR-0015): site-wide questions a day, and per network address.
+    "chatDailyTotal": int(app.node.try_get_context("chatDailyTotal") or 400),
+    "chatPerIp": int(app.node.try_get_context("chatPerIp") or 60),
     "passDesignsPerDay": int(app.node.try_get_context("passDesignsPerDay") or 10),
     "passPriceLabel": app.node.try_get_context("passPriceLabel") or "$29",
 }

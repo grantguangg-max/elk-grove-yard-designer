@@ -20,6 +20,8 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/designs/{id}/unshare   owner: stop sharing
   GET  /s/{id}                     public share page (HTML, noindex; CloudFront caches it)
   GET  /s/{id}/{file}              its images: before.jpg, after.jpg, pin.jpg, card.jpg
+  POST /api/chat                   help chat: answer one question (signed in or not; see chat.py)
+  POST /api/chat/handoff           help chat: email Grant the conversation and the visitor's note
 
 Data lives in one DynamoDB table (single-table design):
   <sha256(email)>              user
@@ -30,6 +32,7 @@ Data lives in one DynamoDB table (single-table design):
   QUOTA#<day>#CHECK#<user|ALL> daily photo-check counters, 2-day TTL
   ORDER#<id>                   Project Pass purchase (see passes.py)
   SHARE#<id>                   share link, same expiry as its design (see sharing.py)
+  CHATLOG#<id>                 help chat conversation, 30-day TTL (see chat.py)
 
 Error codes avoid 403/404: CloudFront replaces those with the site's 404 page.
 """
@@ -47,6 +50,7 @@ from botocore.exceptions import ClientError
 
 import emails
 import passes
+import chat
 import photo_check
 import sharing
 from common import client, email_id, json_response, log, now, redirect, sha256, table, today
@@ -97,6 +101,8 @@ def handler(event, context):
         "POST /api/designs/{id}/unshare": unshare_design,
         "GET /s/{id}": share_page,
         "GET /s/{id}/{file}": share_file,
+        "POST /api/chat": chat_message,
+        "POST /api/chat/handoff": chat_handoff,
     }
     fn = routes.get(route)
     if not fn:
@@ -521,6 +527,35 @@ def unshare_design(event):
     design = _owned(event, user, "DESIGN", "Design")
     sharing.remove(design)
     return json_response(200, {"share": None})
+
+
+def _optional_user(event):
+    try:
+        return _require_user(event)
+    except Unauthorized:
+        return None
+
+
+def chat_message(event):
+    user = _optional_user(event)
+    try:
+        if user:
+            result = chat.message(event, _body(event), user, _daily_limit(user), _quota_used(user["pk"]))
+        else:
+            result = chat.message(event, _body(event), None)
+    except chat.ChatError as err:
+        raise BadRequest(str(err))
+    return json_response(200, result)
+
+
+def chat_handoff(event):
+    try:
+        return json_response(200, chat.handoff(event, _body(event), _optional_user(event)))
+    except chat.ChatError as err:
+        raise BadRequest(str(err))
+    except ClientError as err:
+        log("chat_handoff_error", code=_code(err))
+        raise BadRequest("That didn't send. Please email grant@yardviz.com directly.")
 
 
 def share_page(event):
