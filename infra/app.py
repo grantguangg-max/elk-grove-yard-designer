@@ -48,6 +48,7 @@ config = {
     "dailyDesignsTotal": int(app.node.try_get_context("dailyDesignsTotal") or 20),
     "dailyDesignsPerGuest": int(app.node.try_get_context("dailyDesignsPerGuest") or 1),
     "dailyGuestDesignsTotal": int(app.node.try_get_context("dailyGuestDesignsTotal") or 10),
+    "segmentModel": app.node.try_get_context("segmentModel") or "gemini-3.8-flash",
     "dailyPhotoChecksPerUser": int(app.node.try_get_context("dailyPhotoChecksPerUser") or 15),
     "dailyPhotoChecksTotal": int(app.node.try_get_context("dailyPhotoChecksTotal") or 300),
     # Project Pass (ADR-0012). The price label must match the Stripe Payment Link.

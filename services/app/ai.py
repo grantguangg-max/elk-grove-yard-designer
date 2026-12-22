@@ -5,12 +5,12 @@ import os
 from common import client
 
 
-def ask_json(images, system, question, max_tokens=1500, temperature=0.3):
-    """Send JPEG images plus a question to the text model; return its JSON answer."""
+def ask_json(images, system, question, max_tokens=1500, temperature=0.3, model_id=None):
+    """Send JPEG images plus a question to the text model (or model_id); return its JSON answer."""
     content = [{"image": {"format": image_format(img), "source": {"bytes": img}}} for img in images]
     content.append({"text": question})
     response = client("bedrock-runtime", os.environ["TEXT_MODEL_REGION"]).converse(
-        modelId=os.environ["TEXT_MODEL_ID"],
+        modelId=model_id or os.environ["TEXT_MODEL_ID"],
         system=[{"text": system}],
         messages=[{"role": "user", "content": content}],
         inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},

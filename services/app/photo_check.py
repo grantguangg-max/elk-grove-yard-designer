@@ -54,6 +54,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "lighting": "good", "dim" or "harsh".
 "framing": "good" (whole area visible), "partial" (some of it cut off) or "poor".
 "obstruction": short phrase if something big blocks the view (a car, a trash bin, a person), else "".
+"garage_open": true if a garage door is open.
 "sun_guess": "full_sun", "part_shade", "shade" or "unsure", judged from shadows, trees and structures.
 "sqft_low", "sqft_high": whole numbers, a realistic range for the landscapable area visible in the photo, in square feet.
 "sqft_confidence": "low", "medium" or "high".
@@ -97,6 +98,9 @@ def decide(answer):
         warnings.append("Strong shadows can confuse the design. Morning or late-afternoon light works best.")
     if answer.get("framing") in ("partial", "poor"):
         warnings.append("Part of the yard looks cut off. Stand farther back to fit the whole area.")
+    if answer.get("garage_open"):
+        warnings.append("Your garage door is open. Close it and retake the photo: designs come out better, "
+                        "and your photo won't show what's inside.")
     if str(answer.get("obstruction") or "").strip():
         warnings.append(f"Something blocks part of the view ({str(answer['obstruction'])[:60]}).")
 

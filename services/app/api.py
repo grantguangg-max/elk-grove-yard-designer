@@ -26,6 +26,7 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   GET  /api/designs/{id}/plan      Project Pass: printable plan, shopping list, rebate pack, downloads
   POST /api/event                  funnel step seen in the browser (counts only; see funnel.py)
   POST /api/sample                 start from the sample yard photo (no upload needed)
+  POST /api/photos/{id}/area       suggest the area to redesign (Gemini segmentation; ADR-0018)
   GET  /api/unsubscribe            stop design follow-ups and update emails (link in each email)
 
 Guests (ADR-0017): visitors can make a first design before giving an email. Choosing
@@ -50,6 +51,8 @@ Data lives in one DynamoDB table (single-table design):
 Error codes avoid 403/404: CloudFront replaces those with the site's 404 page.
 """
 import base64
+import hashlib
+import io
 import hmac
 import json
 import os
@@ -57,6 +60,7 @@ import re
 import secrets
 import time
 import uuid
+from decimal import Decimal
 from pathlib import Path
 
 from botocore.exceptions import ClientError
@@ -126,6 +130,7 @@ def handler(event, context):
         "GET /api/designs/{id}/plan": design_plan,
         "POST /api/event": browser_event,
         "POST /api/sample": start_sample,
+        "POST /api/photos/{id}/area": suggest_area,
         "GET /api/unsubscribe": unsubscribe,
     }
     fn = routes.get(route)
@@ -619,6 +624,58 @@ def start_sample(event):
                          cookies=cookies)
 
 
+def _store_mask(photo, data):
+    """Save the marked area that came with a design (ADR-0018). Returns the design's mask fields."""
+    try:
+        import area  # Pillow: only loaded when a mask arrives
+        mask, png, covered = area.decode_mask(data)
+    except ValueError:
+        raise BadRequest("We couldn't read the area you marked. Please mark it again.")
+    if covered < area.MIN_COVERAGE:
+        raise BadRequest("Please mark at least one area to redesign.")
+    bucket = os.environ["MEDIA_BUCKET"]
+    stem = f"clean/masks/{photo['pk'][6:]}-{hashlib.sha256(png).hexdigest()[:12]}"
+    s3 = client("s3")
+    s3.put_object(Bucket=bucket, Key=f"{stem}.png", Body=png, ContentType="image/png")
+    s3.put_object(Bucket=bucket, Key=f"{stem}-view.png", Body=area.display_png(mask), ContentType="image/png")
+    return {"mask_key": f"{stem}.png", "mask_view_key": f"{stem}-view.png",
+            "mask_coverage": Decimal(str(round(covered, 4)))}
+
+
+def suggest_area(event):
+    """The automatic "mark the lawn and beds for me" (ADR-0018). Never fails hard:
+    with no suggestion, the homeowner paints the area."""
+    user = _require_actor(event)
+    photo = _owned(event, user, "PHOTO", "Photo")
+    saved = photo.get("area") if photo.get("area") is not None else (photo.get("check") or {}).get("area_suggestion")
+    if saved is not None:
+        return json_response(200, {"areas": saved})
+    day = today()
+    if not _within(f"QUOTA#{day}#AREA#{user['pk']}", int(os.environ.get("DAILY_AREA_SUGGESTIONS_PER_USER", "10"))) \
+            or not _within(f"QUOTA#{day}#AREA#ALL", int(os.environ.get("DAILY_AREA_SUGGESTIONS_TOTAL", "300"))):
+        return json_response(200, {"areas": [], "message": "Please paint the areas you want redesigned."})
+    try:
+        import area
+        import gemini
+        jpeg = client("s3").get_object(Bucket=os.environ["MEDIA_BUCKET"], Key=photo["clean_key"])["Body"].read()
+        areas = area.clean_polygons(gemini.segment_yard(_shrink(jpeg)))
+    except Exception as err:  # noqa: BLE001 - any failure falls back to painting by hand
+        log("area_suggest_error", error=type(err).__name__, detail=str(err)[:200])
+        return json_response(200, {"areas": [], "message": "We couldn't mark it automatically. Please paint the areas you want redesigned."})
+    table().update_item(Key={"pk": photo["pk"]}, UpdateExpression="SET area = :a", ExpressionAttributeValues={":a": areas})
+    log("area_suggested", areas=len(areas))
+    return json_response(200, {"areas": areas})
+
+
+def _shrink(jpeg, side=1024):
+    from PIL import Image
+    image = Image.open(io.BytesIO(jpeg)).convert("RGB")
+    image.thumbnail((side, side))
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=85)
+    return buffer.getvalue()
+
+
 def unsubscribe(event):
     params = event.get("queryStringParameters") or {}
     pk, token = params.get("id", ""), params.get("t", "")
@@ -664,7 +721,8 @@ def create_design(event):
         funnel.count("guest_design", user["pk"])
     elif not user.get("design_ids"):
         funnel.count("first_design", user["pk"])
-    design_id = _queue_design(user, photo, prefs)
+    marked = _store_mask(photo, form.get("mask")) if form.get("mask") else None
+    design_id = _queue_design(user, photo, prefs, mask=marked)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
     last = {k: v for k, v in prefs.items() if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun")}
     table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET last_prefs = :p",
@@ -699,13 +757,14 @@ def create_variant(event):
         prefs["labels"] = options.labels(prefs)
     _check_can_design(user)
     _consume_quota(user, event)
-    new_id = _queue_design(user, photo, prefs, variant_of=design["pk"][7:])
+    marked = {k: design[k] for k in ("mask_key", "mask_view_key", "mask_coverage") if k in design} or None
+    new_id = _queue_design(user, photo, prefs, variant_of=design["pk"][7:], mask=marked)
     if changes:
         log("budget_fit_variant", design=new_id, fits=fits, changes=len(changes))
     return json_response(200, {"id": new_id, "changes": changes, "fits": fits})
 
 
-def _queue_design(user, photo, prefs, variant_of=None):
+def _queue_design(user, photo, prefs, variant_of=None, mask=None):
     design_id = uuid.uuid4().hex
     t = now()
     item = {
@@ -719,6 +778,8 @@ def _queue_design(user, photo, prefs, variant_of=None):
         item["guest"] = True
     if variant_of:
         item["variant_of"] = variant_of
+    if mask:
+        item.update(mask)
     table().put_item(Item=item)
     table().update_item(Key={"pk": photo["pk"]}, UpdateExpression="SET used = :t",
                         ExpressionAttributeValues={":t": True})
@@ -728,7 +789,7 @@ def _queue_design(user, photo, prefs, variant_of=None):
         ExpressionAttributeValues={":empty": [], ":id": [design_id]},
     )
     client("sqs").send_message(QueueUrl=os.environ["QUEUE_URL"], MessageBody=json.dumps({"id": design_id}))
-    log("design_queued", design=design_id, style=prefs["style"], variant=bool(variant_of))
+    log("design_queued", design=design_id, style=prefs["style"], variant=bool(variant_of), marked=bool(mask))
     return design_id
 
 
@@ -749,6 +810,7 @@ def get_design(event):
         "shopping_ready": bool(design.get("shopping")),
         "shareable": design["status"] == "done" and bool(design.get("before_key")),
         "guest": bool(design.get("guest")),
+        "mask_url": _presign_get(design["mask_view_key"]) if design.get("mask_view_key") else None,
         "expires_at": int(design.get("expires_at", 0)),
     }
     if design["status"] == "done":

@@ -105,7 +105,8 @@ class Backend(Construct):
             removal_policy=RemovalPolicy.DESTROY,
             auto_delete_objects=True,
             cors=[s3.CorsRule(
-                allowed_methods=[s3.HttpMethods.POST],
+                # GET: the design page reads a saved marked area back into its paint tool (ADR-0018).
+                allowed_methods=[s3.HttpMethods.POST, s3.HttpMethods.GET],
                 allowed_origins=site_origins,
                 allowed_headers=["*"],
                 max_age=3000,
@@ -283,6 +284,14 @@ class Backend(Construct):
             actions=["kms:Decrypt"], resources=["*"],
             conditions={"StringEquals": {"kms:ViaService": f"ssm.{stack.region}.amazonaws.com"}},
         ))
+        # The API's "mark the lawn and beds for me" asks Gemini too (ADR-0018). It
+        # already decrypts the Stripe key through SSM; this adds the Gemini key.
+        api_fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameter"],
+            resources=[f"arn:aws:ssm:{stack.region}:{stack.account}:parameter{key_param}"],
+        ))
+        api_fn.add_environment("GEMINI_KEY_PARAM", key_param)
+        api_fn.add_environment("SEGMENT_MODEL", config["segmentModel"])
         # Cross-region inference profiles ("us." ids) route to several US
         # regions, so the foundation-model ARNs use a region wildcard.
         worker_fn.add_to_role_policy(iam.PolicyStatement(
@@ -331,6 +340,7 @@ class Backend(Construct):
             ("/api/event", apigwv2.HttpMethod.POST),
             # Guests, sample yard and design emails (ADR-0017).
             ("/api/sample", apigwv2.HttpMethod.POST),
+            ("/api/photos/{id}/area", apigwv2.HttpMethod.POST),
             ("/api/unsubscribe", apigwv2.HttpMethod.GET),
         ]
         for path, method in routes:

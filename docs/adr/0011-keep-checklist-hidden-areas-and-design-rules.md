@@ -31,3 +31,22 @@ Until now, the brief depended on Claude remembering what to keep, and the review
 - **Good:** fewer quiet changes; no invented house parts; results closer to what the home page shows; plants homeowners can actually buy.
 - **Bad / trade-offs:** longer prompts (a little more cost per call); the stricter review may trigger the retry more often (about $0.05 extra when it does); focal points add hardscape that the estimate does not price yet.
 - **Still prompt-level:** Gemini can still ignore instructions. The only guarantee is pixel-level protection (copying the original outside the yard area), which is planned separately.
+
+## Addendum (v16.1, December 21, 2026): garages
+
+A design on a photo with an **open** garage (car inside) came back with a raised planter
+and trees built across the garage opening, plus shutters and a reshaped second floor, and
+the review passed it. The brief protected "the garage door with its panels", which an open
+garage doesn't have, and listed vehicles only under "outside this lot".
+
+- The brief now protects the garage as a garage: its door, or the open doorway and
+  everything inside it, with the driveway still running into it and nothing in front of
+  it. Vehicles are protected wherever they are. The house item now names floors and
+  forbids added shutters, awnings or trim.
+- The review first writes an inventory of the house in each image (floors, windows per
+  floor, doors, garage open or closed, shutters), then compares. A new
+  `garage_preserved` key must be true to pass, and the retry names the garage.
+- The photo check warns when a garage door is open and asks for a retake.
+- `scripts/review_design.py DESIGN_ID [--model ...]` re-runs the review on a finished
+  design (read-only), to check the reviewer against real failures. The worker can use a
+  separate review model through `REVIEW_MODEL_ID` (unset: the text model).

@@ -15,6 +15,7 @@ The photo was already cleaned, screened and checked when it was uploaded
 The SQS event source runs at most 2 copies at once (cost control) and retries a
 message once for temporary AWS errors; after that it goes to the dead-letter queue.
 """
+import io
 import json
 import os
 from decimal import Decimal
@@ -23,6 +24,7 @@ from botocore.exceptions import ClientError
 
 import ai
 import align
+import area
 import estimate
 import followups
 import gemini
@@ -89,7 +91,8 @@ def process(design_id):
         plan = make_plan(base_jpeg, prefs, cost, design.get("photo_summary", ""))
         if plan.get("is_yard") is False:
             raise Rejected("This photo doesn't look like a yard. Please upload a photo of your front or back yard.")
-        image, quality = render_with_review(base_jpeg, prefs, plan, base=base)
+        marked = _load_mask(s3, bucket, design.get("mask_key"))
+        image, quality = render_with_review(base_jpeg, prefs, plan, base=base, mask=marked)
         before_key = f"designs/{design_id}-before.jpg"
         design_key = f"designs/{design_id}.jpg"
         cache = "private, max-age=86400"
@@ -130,6 +133,19 @@ def process(design_id):
         log("design_error", design=design_id, code=type(err).__name__, detail=str(err)[:300])
 
 
+def _load_mask(s3, bucket, key):
+    """The marked area (ADR-0018), or None for designs made before area selection."""
+    if not key:
+        return None
+    from PIL import Image
+    try:
+        raw = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+        return Image.open(io.BytesIO(raw)).convert("L")
+    except (ClientError, OSError) as err:
+        log("mask_missing", key=key[-40:], error=type(err).__name__)
+        return None
+
+
 # ---------- 2. plan ----------
 
 PLAN_SYSTEM = (
@@ -145,7 +161,7 @@ PLAN_SYSTEM = (
 DESIGN_RULES = (
     "Design it like an award-winning landscape designer, not a builder's basic install:\n"
     "- One focal point that the eye goes to first. Ideas for this style: {focal}. Put it where it doesn't "
-    "block windows, doors, the driveway or the walk, and size it to the budget and change level (under "
+    "block windows, doors, the garage, the driveway or the walk, and size it to the budget and change level (under "
     "$5,000 or 'refresh': plants, boulders and mulch only; no new walls or structures).\n"
     "- Layers: taller plants at the back, medium in the middle, low plants at the front spilling slightly "
     "over edges (never onto the sidewalk, driveway or street). Nothing taller than the window sills in "
@@ -233,13 +249,17 @@ def public_plan(plan, prefs):
 # Always in the brief, whatever the plan says: the things image models most
 # often change quietly (ADR-0011).
 STANDARD_KEEP = [
-    "the house: every wall, roof line, roof tile, gutter and downspout; every window and door at its exact "
-    "size, position, frame and number of panes; shutters, trim, porch, columns, steps, the garage door with "
-    "its panels and windows, lights, cameras and house numbers; no color changes",
+    "the house: every wall, roof line, roof tile, gutter and downspout; the number of floors and the shape "
+    "of each; every window and door at its exact size, position, frame and number of panes; trim, porch, "
+    "columns, steps, lights, cameras and house numbers; no added shutters, awnings or trim; no color changes",
+    "the garage: its door, or if it is open, the open doorway with everything inside it, at exactly the same "
+    "size and place. The driveway still runs straight into it, with nothing planted, built or placed in "
+    "front of it",
+    "any vehicles, wherever they are: inside the garage, on the driveway or on the street",
     "paving: the driveway's exact shape and edges, every sidewalk panel and joint line, curbs including any "
     "cracks, gutters and the street",
     "everything outside this lot: neighboring houses and yards, fences and walls, street trees with their "
-    "stakes and ties, utility boxes and meters, any vehicles",
+    "stakes and ties, utility boxes and meters",
     "the camera: same position, angle, framing and aspect ratio with no crop or zoom; the same sky, "
     "daylight, sun direction and shadows",
 ]
@@ -253,7 +273,15 @@ HIDDEN_RULE_GENERIC = (
 )
 
 
-def gemini_instruction(prefs, plan, emphasis=""):
+AREA_RULE = (
+    "The SECOND image is the same photo with the areas to redesign shaded green and outlined in white. "
+    "Change only those shaded areas; everything outside them must stay exactly as in the photo. "
+    "Keep new plants inside the shaded areas, low enough that they don't cover the house, garage, "
+    "driveway or walks."
+)
+
+
+def gemini_instruction(prefs, plan, emphasis="", marked=False):
     """A designer's brief for Gemini: exactly what to change, and what must not."""
     area = prefs["labels"]["area"].lower()
     preserve = list(STANDARD_KEEP)
@@ -273,8 +301,10 @@ def gemini_instruction(prefs, plan, emphasis=""):
         "- " + (HIDDEN_RULE.format(plants="; ".join(screening)) if screening else HIDDEN_RULE_GENERIC),
         "",
         "CHANGE ONLY the landscaped ground areas of this lot, as follows. New planting stays inside them and "
-        "must not cover the sidewalk, driveway, curb or street:",
+        "must not cover the sidewalk, driveway, curb, street, or the space in front of the garage or any door:",
     ]
+    if marked:
+        lines.insert(-1, AREA_RULE)
     if zones:
         lines += [f"- {z['where']}: {z['design']}" for z in zones[:5]]
     else:
@@ -313,10 +343,17 @@ def review(photo, image, prefs, plan=None):
     question = (
         f"Requested style: {prefs['labels']['style']}. Things to keep: {keep}. "
         f"Plants that hide part of the house in the original: {screening}.\n"
-        "Compare the two images carefully, area by area. Return one JSON object with exactly these keys:\n"
-        '"house_preserved": true only if every window and door has the same size, position and number of '
-        'panes; the garage door has the same panels and windows; and the roofline, walls, porch, columns, '
-        'trim and colors all match the original.\n'
+        "First count what you see on the house in each image, then compare area by area. Return one JSON "
+        "object with exactly these keys:\n"
+        '"original_house": short inventory of the original: floors, windows per floor, doors, garage (door '
+        'closed, door open, or none) and anything inside an open garage, shutters, porch.\n'
+        '"redesign_house": the same inventory for the redesign.\n'
+        '"house_preserved": true only if the two inventories match and every window and door has the same '
+        'size, position and number of panes, and the roofline, walls, porch, columns, trim and colors match. '
+        'Added shutters, a changed floor or a moved window means false.\n'
+        '"garage_preserved": true if the garage (its door, or the open doorway and what is inside it) is in the '
+        'same place and size, and the driveway still runs into it with nothing planted, built or placed in front '
+        'of it. True if there is no garage in the original.\n'
         '"hidden_revealed": true if a plant that hid part of the house was removed or cut down, so the image '
         'now shows parts of the house that the original never showed.\n'
         '"paving_preserved": true if the driveway shape and edges, sidewalk panels and joints, curb and street '
@@ -328,7 +365,8 @@ def review(photo, image, prefs, plan=None):
         '"style_match": 1-5, how well the yard matches the requested style.\n'
         '"issues": short phrase describing the main problem, or "".'
     )
-    return ai.ask_json([photo, image], REVIEW_SYSTEM, question, max_tokens=400, temperature=0.0)
+    return ai.ask_json([photo, image], REVIEW_SYSTEM, question, max_tokens=700, temperature=0.0,
+                       model_id=os.environ.get("REVIEW_MODEL_ID") or None)
 
 
 def _ok(r, key):
@@ -339,14 +377,15 @@ def _ok(r, key):
 def score(r):
     if not r:
         return 0
-    return (3 if r.get("house_preserved") else 0) + (2 if not r.get("hidden_revealed") else 0) \
+    return (3 if r.get("house_preserved") else 0) + (3 if _ok(r, "garage_preserved") else 0) \
+        + (2 if not r.get("hidden_revealed") else 0) \
         + (2 if _ok(r, "paving_preserved") else 0) + (1 if _ok(r, "outside_preserved") else 0) \
         + (1 if _ok(r, "kept_items_present") else 0) + (2 if r.get("realistic") else 0) \
         + min(5, max(0, int(r.get("style_match") or 0))) / 5
 
 
 def passed(r):
-    return bool(r and r.get("house_preserved") and not r.get("hidden_revealed")
+    return bool(r and r.get("house_preserved") and _ok(r, "garage_preserved") and not r.get("hidden_revealed")
                 and _ok(r, "paving_preserved") and _ok(r, "outside_preserved")
                 and r.get("realistic") and _ok(r, "kept_items_present")
                 and int(r.get("style_match") or 0) >= 3)
@@ -356,6 +395,8 @@ def friendly_note(r):
     """Plain words for the homeowner; the model's raw wording stays in the logs."""
     if not r or passed(r):
         return ""
+    if not _ok(r, "garage_preserved"):
+        return "The garage or the way into it looks different from your photo."
     if not r.get("house_preserved") or r.get("hidden_revealed"):
         return "Parts of the house look different from your photo."
     if not _ok(r, "paving_preserved"):
@@ -376,6 +417,10 @@ def retry_emphasis(r, prefs):
     if r.get("hidden_revealed"):
         return ("IMPORTANT: a previous attempt removed plants that hide part of the house and invented what was "
                 f"behind them{named}. Keep those plants exactly where they are, at full height.")
+    if not _ok(r, "garage_preserved"):
+        return ("IMPORTANT: a previous attempt covered or changed the garage" + named + ". The garage door, or "
+                "the open garage and everything inside it, must stay exactly as in the photo, and the driveway "
+                "must still lead straight into it. Plant nothing in front of the garage.")
     if not r.get("house_preserved"):
         return ("IMPORTANT: a previous attempt changed the house" + named + ". Every window, door, the garage "
                 "door, the roof and all colors must stay exactly as in the photo; edit only the ground-level "
@@ -391,7 +436,7 @@ def retry_emphasis(r, prefs):
             "design clearly visible across all the planting areas described above.")
 
 
-def render_with_review(photo, prefs, plan=None, base=None):
+def render_with_review(photo, prefs, plan=None, base=None, mask=None):
     """photo: the base JPEG. Every Gemini result is fitted and lined up to it
     (align.match_to) before the review, so what Claude checks is what the
     homeowner sees."""
@@ -401,12 +446,17 @@ def render_with_review(photo, prefs, plan=None, base=None):
     emphasis = ""
     best = None
     renders = 0
+    area_map = [area.overlay(base, mask)] if mask is not None else []
     for _ in range(MAX_RENDERS):
-        raw, _mime = gemini.edit_image(photo, gemini_instruction(prefs, plan, emphasis))
+        raw, _mime = gemini.edit_image(photo, gemini_instruction(prefs, plan, emphasis, marked=bool(area_map)),
+                                       extra_images=area_map)
         try:
             image, fit = align.match_to(base, raw)
         except (OSError, ValueError) as err:
             raise gemini.GeminiError(f"unreadable image from Gemini: {err}") from err
+        if mask is not None:
+            # The original photo outside the marked area: the house can't change.
+            image = area.composite(base, image, mask)
         log("design_aligned", **{k: v for k, v in fit.items() if k != "gemini_size"},
             gemini_size="x".join(str(n) for n in fit["gemini_size"]))
         settings = "gemini" + (" (firmer)" if emphasis else "")
@@ -434,6 +484,7 @@ def render_with_review(photo, prefs, plan=None, base=None):
         "issues": "" if not r else str(r.get("issues", ""))[:300],
         "settings": best["settings"],
         "method": "gemini",
+        "marked": mask is not None,
         # DynamoDB stores numbers as Decimal, never float.
         "aligned": {"scale": Decimal(str(best["fit"]["scale"])), "dx": Decimal(str(best["fit"]["dx"])),
                     "dy": Decimal(str(best["fit"]["dy"])), "cropped": best["fit"]["cropped"]},

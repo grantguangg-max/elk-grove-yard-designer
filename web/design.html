@@ -128,10 +128,33 @@
           <p class="form-status" id="photo-status" role="status" aria-live="polite"></p>
         </div>
 
+        <!-- Step 2: mark the area to redesign (ADR-0018) -->
+        <div class="card step" id="step-area" hidden>
+          <h2><span class="num">2</span> Mark what to redesign</h2>
+          <p class="muted area-intro">Paint over the lawn and beds you want changed. Anything you don't paint stays exactly as in your photo.</p>
+          <div class="area-wrap" id="area-wrap">
+            <img class="area-photo" id="area-photo" alt="Your yard photo">
+            <canvas class="area-canvas" id="area-canvas" aria-label="Paint the areas to redesign"></canvas>
+            <span class="area-badge" id="area-badge" hidden></span>
+          </div>
+          <p class="area-kept"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span><strong>Always kept:</strong> house, garage, driveway, cars</span></p>
+          <div class="area-tools">
+            <div class="area-seg" role="group" aria-label="Tool">
+              <button type="button" class="area-tool" data-tool="paint" aria-pressed="true">Paint</button>
+              <button type="button" class="area-tool" data-tool="erase" aria-pressed="false">Erase</button>
+            </div>
+            <label class="area-size">Brush size <input type="range" id="area-size" min="1" max="5" value="3"></label>
+            <button type="button" class="secondary area-undo" id="area-undo" aria-label="Undo">Undo</button>
+          </div>
+          <button type="button" class="secondary area-auto" id="area-auto">Mark the lawn and beds for me</button>
+          <p class="hint area-status" id="area-status" role="status" aria-live="polite"></p>
+          <button type="button" class="primary area-next" id="area-next">Continue to my choices</button>
+        </div>
+
         <form id="design-form" novalidate hidden>
           <!-- Step 2: the yard -->
           <div class="card step">
-            <h2><span class="num">2</span> About this yard</h2>
+            <h2><span class="num">3</span> About this yard</h2>
             <fieldset>
               <legend>Which yard is this?</legend>
               <div class="choice-row">
@@ -163,7 +186,7 @@
 
           <!-- Step 3: style and budget -->
           <div class="card step">
-            <h2><span class="num">3</span> Style and budget</h2>
+            <h2><span class="num">4</span> Style and budget</h2>
             <fieldset>
               <legend>Pick a style</legend>
               <div class="style-grid">
@@ -195,7 +218,7 @@
 
           <!-- Step 4: quick picks -->
           <div class="card step">
-            <h2><span class="num">4</span> Quick picks <span class="optional">(optional)</span></h2>
+            <h2><span class="num">5</span> Quick picks <span class="optional">(optional)</span></h2>
             <details class="fine-tune">
               <summary>Fine-tune: uses, features, sun, upkeep and more <span class="optional">(optional)</span></summary>
               <fieldset>
@@ -321,9 +344,11 @@
             <div class="compare-handle"></div>
             <span class="compare-tag compare-tag-before">Today</span>
             <span class="compare-tag compare-tag-after">Concept</span>
+            <img class="compare-mask" id="compare-mask" alt="" hidden>
           </div>
         </div>
         <p class="hint">Drag the line to compare. Plants are shown about three years after planting. This is a YardViz design concept to help you picture options, not a construction plan.</p>
+        <label class="mask-toggle" id="mask-toggle" hidden><input type="checkbox" id="mask-show"> Show the areas I marked</label>
         <p class="notice" id="quality-note" hidden></p>
         <div class="button-row result-actions">
           <button type="button" class="secondary" id="variant-btn">Try another version</button>

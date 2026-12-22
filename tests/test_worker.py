@@ -63,8 +63,8 @@ def design(aws, monkeypatch):
         answers = calls["review_answers"]
         return answers.pop(0) if len(answers) > 1 else answers[0]
 
-    def fake_gemini(photo, instruction):
-        calls["renders"].append({"instruction": instruction})
+    def fake_gemini(photo, instruction, extra_images=()):
+        calls["renders"].append({"instruction": instruction, "extra": list(extra_images)})
         if calls.get("gemini_error"):
             raise calls["gemini_error"]
         return fake_png(len(calls["renders"])), "image/png"
@@ -147,7 +147,8 @@ def test_gemini_follows_the_designers_brief_and_uses_preferences(design, monkeyp
     d = item(design)
     assert d["status"] == "done" and d["quality"]["method"] == "gemini"
     brief = design["calls"]["renders"][0]["instruction"]
-    assert "KEEP EXACTLY AS THEY ARE" in brief and "garage door" in brief
+    assert "KEEP EXACTLY AS THEY ARE" in brief and "the open doorway with everything inside it" in brief
+    assert "nothing planted, built or placed in front of it" in brief and "no added shutters" in brief
     assert "white SUV in the garage" in brief and "the large oak tree" in brief  # plan + homeowner keep items
     assert "- strip between the driveway and the front walk: 3 lavender, 5 salvia" in brief
     assert d["design_key"] == f"designs/{DESIGN_ID}.jpg"
@@ -301,3 +302,24 @@ def test_every_style_has_a_palette_and_a_focal_point():
     for key, style in STYLES.items():
         assert style["palette"] and style["focal"], key
     assert "lantana" not in STYLES["family_lawn_lite"]["palette"].lower()  # toxic to pets
+
+
+
+def test_a_covered_garage_fails_the_review_and_retries_with_a_garage_warning():
+    good = {"house_preserved": True, "garage_preserved": True, "hidden_revealed": False, "realistic": True,
+            "style_match": 4}
+    covered = {**good, "garage_preserved": False, "issues": "planter built across the open garage"}
+    assert worker.passed(good) and not worker.passed(covered)
+    assert worker.score(good) > worker.score(covered)
+    assert "garage" in worker.friendly_note(covered)
+    emphasis = worker.retry_emphasis(covered, {"labels": {"style": "Modern low-maintenance"}})
+    assert "garage" in emphasis and "Plant nothing in front of the garage" in emphasis
+    # Reviews from before the garage key existed still pass.
+    assert worker.passed({k: v for k, v in good.items() if k != "garage_preserved"})
+
+
+def test_photo_check_warns_about_an_open_garage():
+    import photo_check
+    result = photo_check.decide({"is_yard": True, "yard_fraction": 0.6, "garage_open": True, "lighting": "good",
+                                 "framing": "good", "obstruction": ""})
+    assert result["verdict"] == "warn" and "garage door is open" in result["warnings"][0]

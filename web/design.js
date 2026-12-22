@@ -198,6 +198,7 @@
     $(".photo-row").hidden = true;
     $("#cover-tool").hidden = true;
     $("#design-form").hidden = true;
+    $("#step-area").hidden = true;
     $(".file-name").textContent = "No photo chosen";
     $("#step-photo input[type=file]").value = "";
     setStatus($("#photo-status"), "");
@@ -319,7 +320,7 @@
     if (state.me.guest) { state.me.guest_started = true; }
     showCheck(result);
     if (result.verdict === "ok" || (result.verdict === "warn" && !(result.privacy || []).length)) {
-      openPreferences(result, null);
+      openArea(result, null, null);
     }
   }
 
@@ -469,11 +470,265 @@
     $("#open-cover").addEventListener("click", openCover);
     $("#privacy-ok").addEventListener("click", function () {
       $(".privacy-box").hidden = true;
-      openPreferences(state.check, null);
+      openArea(state.check, null, null);
     });
   }
 
-  // ---------- steps 2-4: preferences ----------
+  // ---------- step 2: mark the area to redesign (ADR-0018) ----------
+  // The mask lives on an offscreen canvas at the photo's shape (long side at
+  // most 1024 px): opaque = redesign. The visible canvas shows it tinted green.
+  var areaTool = (function () {
+    var tool = { ready: false, mode: "paint", size: 3, undo: [], drawing: false, last: null, cursor: null };
+    var view, vctx, mask, mctx, tint, tctx;
+    var SIZES = [0.012, 0.022, 0.035, 0.055, 0.085];
+    var GREEN = "rgba(52, 168, 103, 0.45)";
+
+    function setup(width, height) {
+      var scale = Math.min(1, 1024 / Math.max(width, height));
+      mask = mask || document.createElement("canvas");
+      mask.width = Math.max(1, Math.round(width * scale));
+      mask.height = Math.max(1, Math.round(height * scale));
+      mctx = mask.getContext("2d");
+      mctx.clearRect(0, 0, mask.width, mask.height);
+      tint = tint || document.createElement("canvas");
+      tint.width = mask.width; tint.height = mask.height;
+      tctx = tint.getContext("2d");
+      tool.undo = [];
+      tool.ready = true;
+      resize();
+    }
+
+    function resize() {
+      if (!tool.ready) { return; }
+      var box = view.getBoundingClientRect();
+      var ratio = window.devicePixelRatio || 1;
+      view.width = Math.max(1, Math.round(box.width * ratio));
+      view.height = Math.max(1, Math.round(box.height * ratio));
+      draw();
+    }
+
+    function draw() {
+      if (!tool.ready) { return; }
+      tctx.globalCompositeOperation = "source-over";
+      tctx.clearRect(0, 0, tint.width, tint.height);
+      tctx.drawImage(mask, 0, 0);
+      tctx.globalCompositeOperation = "source-in";
+      tctx.fillStyle = GREEN;
+      tctx.fillRect(0, 0, tint.width, tint.height);
+      vctx.clearRect(0, 0, view.width, view.height);
+      vctx.drawImage(tint, 0, 0, view.width, view.height);
+      if (tool.cursor) {
+        var r = radius() * view.width / mask.width;
+        vctx.beginPath();
+        vctx.arc(tool.cursor.x * view.width, tool.cursor.y * view.height, r, 0, Math.PI * 2);
+        vctx.lineWidth = 3; vctx.strokeStyle = "#ffffff"; vctx.stroke();
+        vctx.lineWidth = 1.5; vctx.strokeStyle = "#15231B"; vctx.stroke();
+      }
+    }
+
+    function radius() { return SIZES[tool.size - 1] * Math.max(mask.width, mask.height); }
+
+    function point(event) {
+      var box = view.getBoundingClientRect();
+      return { x: Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)),
+               y: Math.min(1, Math.max(0, (event.clientY - box.top) / box.height)) };
+    }
+
+    function snapshot() {
+      tool.undo.push(mctx.getImageData(0, 0, mask.width, mask.height));
+      if (tool.undo.length > 12) { tool.undo.shift(); }
+    }
+
+    function stroke(from, to) {
+      mctx.globalCompositeOperation = tool.mode === "erase" ? "destination-out" : "source-over";
+      mctx.strokeStyle = "#ffffff"; mctx.fillStyle = "#ffffff";
+      mctx.lineCap = "round"; mctx.lineJoin = "round";
+      mctx.lineWidth = radius() * 2;
+      mctx.beginPath();
+      mctx.moveTo(from.x * mask.width, from.y * mask.height);
+      mctx.lineTo(to.x * mask.width + 0.01, to.y * mask.height);
+      mctx.stroke();
+      mctx.globalCompositeOperation = "source-over";
+    }
+
+    function fillPolygons(areas) {
+      mctx.globalCompositeOperation = "source-over";
+      mctx.fillStyle = "#ffffff";
+      (areas || []).forEach(function (a) {
+        var pts = a.points || [];
+        if (pts.length < 3) { return; }
+        mctx.beginPath();
+        pts.forEach(function (p, i) {
+          var x = p[0] / 1000 * mask.width, y = p[1] / 1000 * mask.height;
+          if (i) { mctx.lineTo(x, y); } else { mctx.moveTo(x, y); }
+        });
+        mctx.closePath();
+        mctx.fill();
+      });
+      draw();
+    }
+
+    function coverage() {
+      if (!tool.ready) { return 0; }
+      var data = mctx.getImageData(0, 0, mask.width, mask.height).data, on = 0, n = 0;
+      for (var i = 3; i < data.length; i += 16) { n++; if (data[i] > 127) { on++; } }
+      return n ? on / n : 0;
+    }
+
+    function exportMask() { return mask.toDataURL("image/png"); }
+
+    function loadMaskUrl(url) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = function () {
+          // The saved view is a see-through green PNG: any visible pixel was marked.
+          var tmp = document.createElement("canvas");
+          tmp.width = mask.width; tmp.height = mask.height;
+          var t = tmp.getContext("2d");
+          t.drawImage(img, 0, 0, mask.width, mask.height);
+          var px = t.getImageData(0, 0, mask.width, mask.height);
+          for (var i = 3; i < px.data.length; i += 4) {
+            var on = px.data[i] > 20;
+            px.data[i - 3] = 255; px.data[i - 2] = 255; px.data[i - 1] = 255; px.data[i] = on ? 255 : 0;
+          }
+          mctx.putImageData(px, 0, 0);
+          draw();
+          resolve(true);
+        };
+        img.onerror = function () { resolve(false); };
+        img.src = url;
+      });
+    }
+
+    function wire() {
+      view = $("#area-canvas");
+      vctx = view.getContext("2d");
+      view.addEventListener("pointerdown", function (event) {
+        if (!tool.ready) { return; }
+        event.preventDefault();
+        view.setPointerCapture(event.pointerId);
+        snapshot();
+        tool.drawing = true;
+        tool.last = point(event);
+        stroke(tool.last, tool.last);
+        tool.cursor = tool.last;
+        draw();
+      });
+      view.addEventListener("pointermove", function (event) {
+        if (!tool.ready) { return; }
+        var p = point(event);
+        if (tool.drawing) { stroke(tool.last, p); tool.last = p; }
+        tool.cursor = event.pointerType === "mouse" || tool.drawing ? p : null;
+        draw();
+      });
+      function end() {
+        if (tool.drawing) { tool.drawing = false; updateStatus(); }
+        tool.cursor = null;
+        draw();
+      }
+      view.addEventListener("pointerup", end);
+      view.addEventListener("pointercancel", end);
+      view.addEventListener("pointerleave", function () { if (!tool.drawing) { tool.cursor = null; draw(); } });
+      $$(".area-tool").forEach(function (b) {
+        b.addEventListener("click", function () {
+          tool.mode = b.getAttribute("data-tool");
+          $$(".area-tool").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+          badge();
+        });
+      });
+      $("#area-size").addEventListener("input", function () { tool.size = parseInt(this.value, 10) || 3; });
+      $("#area-undo").addEventListener("click", function () {
+        var last = tool.undo.pop();
+        if (last) { mctx.putImageData(last, 0, 0); draw(); updateStatus(); }
+      });
+      window.addEventListener("resize", resize);
+    }
+
+    function badge() {
+      var b = $("#area-badge");
+      b.hidden = !tool.ready;
+      b.textContent = tool.mode === "erase" ? "Erasing" : "Painting";
+    }
+
+    tool.setup = setup; tool.resize = resize; tool.fillPolygons = fillPolygons; tool.coverage = coverage;
+    tool.exportMask = exportMask; tool.loadMaskUrl = loadMaskUrl; tool.wire = wire; tool.badge = badge;
+    tool.snapshot = function () { if (tool.ready) { snapshot(); } };
+    tool.reset = function () { tool.ready = false; tool.undo = []; };
+    return tool;
+  })();
+
+  function updateStatus() {
+    var covered = areaTool.coverage();
+    var status = $("#area-status");
+    if (covered < 0.005) {
+      status.textContent = "Nothing marked yet. Paint the areas to redesign, or let us mark them.";
+    } else {
+      status.textContent = "Marked " + Math.max(1, Math.round(covered * 100)) + "% of the photo. Paint or erase to adjust.";
+    }
+  }
+
+  function suggestArea(photoId, message) {
+    var button = $("#area-auto");
+    var status = $("#area-status");
+    if (!photoId) { return Promise.resolve(); }
+    button.disabled = true;
+    status.textContent = message || "Marking the lawn and beds…";
+    return api("/api/photos/" + photoId + "/area", { method: "POST", body: {} }).then(function (result) {
+      var areas = result.areas || [];
+      if (areas.length) {
+        areaTool.snapshot();
+        areaTool.fillPolygons(areas);
+        updateStatus();
+        status.textContent += " We marked the lawn and beds; check the edges.";
+      } else {
+        status.textContent = result.message || "Please paint the areas you want redesigned.";
+      }
+    }).catch(function () {
+      status.textContent = "We couldn't mark it automatically. Please paint the areas you want redesigned.";
+    }).then(function () { button.disabled = false; });
+  }
+
+  function openArea(check, prefs, maskUrl) {
+    var step = $("#step-area");
+    var photo = $("#area-photo");
+    areaTool.reset();
+    $("#design-form").hidden = true;
+    step.hidden = false;
+    state.areaCheck = check;
+    state.areaPrefs = prefs;
+    var src = check.photoUrl || $(".preview").src;
+    photo.onload = function () {
+      areaTool.setup(photo.naturalWidth, photo.naturalHeight);
+      areaTool.badge();
+      updateStatus();
+      if (maskUrl) {
+        areaTool.loadMaskUrl(maskUrl).then(function (ok) {
+          if (ok) { updateStatus(); } else { suggestArea(state.photo); }
+        });
+      } else {
+        suggestArea(state.photo);
+      }
+    };
+    photo.src = src;
+    if (photo.complete && photo.naturalWidth && photo.src === src) { photo.onload(); }
+  }
+
+  function wireArea() {
+    areaTool.wire();
+    $("#area-auto").addEventListener("click", function () { suggestArea(state.photo); });
+    $("#area-next").addEventListener("click", function () {
+      if (areaTool.coverage() < 0.005) {
+        $("#area-status").textContent = "Please mark at least one area to redesign.";
+        return;
+      }
+      openPreferences(state.areaCheck, state.areaPrefs);
+      $("#design-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("#mask-show").addEventListener("change", function () { $("#compare-mask").hidden = !this.checked; });
+  }
+
+  // ---------- steps 3-5: preferences ----------
   function setRadio(form, name, value) {
     var input = value && form.querySelector("input[name=" + name + "][value='" + value + "']");
     if (input) { input.checked = true; }
@@ -558,9 +813,10 @@
       $(".file-name").textContent = "Your earlier photo";
       showCheck(check);
       $(".privacy-box").hidden = true;
-      openPreferences(check, state.editPrefs);
+      openArea(check, state.editPrefs, state.editMaskUrl);
       state.editPrefs = null;
-      $("#design-form").scrollIntoView({ behavior: "smooth", block: "start" });
+      state.editMaskUrl = null;
+      $("#step-area").scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function (err) {
       showNew(true);
       setStatus($("#photo-status"), err.message, "error");
@@ -586,6 +842,13 @@
         sun: f.sun.value, upkeep: f.upkeep.value, colors: f.colors.value,
         avoid: checked("avoid"), change: f.change.value, notes: f.notes.value.trim()
       };
+      if (areaTool.ready) {
+        if (areaTool.coverage() < 0.005) {
+          $("#step-area").scrollIntoView({ behavior: "smooth", block: "start" });
+          return setStatus(statusEl, "Please mark at least one area to redesign (step 2).", "error");
+        }
+        body.mask = areaTool.exportMask();
+      }
       var button = $("button[type=submit]", form);
       button.disabled = true;
       setStatus(statusEl, "Starting your design…");
@@ -666,6 +929,11 @@
     var slider = window.YVCompare.init($("#compare"));
     slider.set(50, false);
     slider.show(d.before_url, d.after_url, d.image_size || null);
+    var maskImg = $("#compare-mask");
+    $("#mask-toggle").hidden = !d.mask_url;
+    $("#mask-show").checked = false;
+    maskImg.hidden = true;
+    if (d.mask_url) { maskImg.src = d.mask_url; }
 
     var note = $("#quality-note");
     note.hidden = !(q.checked && !q.passed);
@@ -804,6 +1072,7 @@
     });
     $("#edit-btn").addEventListener("click", function () {
       state.editPrefs = state.design.prefs;
+      state.editMaskUrl = state.design.mask_url || null;
       window.location.hash = "p=" + state.design.photo_id;
     });
   }
@@ -1084,6 +1353,7 @@
   wireQuoteForm();
   wirePass();
   wireSave();
+  wireArea();
   loadPartners();
   start();
 })();

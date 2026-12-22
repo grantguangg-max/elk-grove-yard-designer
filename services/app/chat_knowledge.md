@@ -17,6 +17,7 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 4. Get quotes, if you want: send the design to up to three licensed local landscapers you choose, or ask YardViz to match you with up to three. No obligation.
 - Styles: California native, Modern low-maintenance, Pollinator cottage, Family lawn-lite.
 - "Try another version" makes a new take on the same photo and choices; it counts as one design.
+- Making a design: choose a photo, then mark what to redesign (paint over the lawn and beds, or tap "Mark the lawn and beds for me" and adjust). Everything not painted stays exactly as in the photo, so the house, garage, driveway and cars never change. Then pick a style and budget.
 - No email is needed for a first design: open the design page and choose a photo, or "Try the sample yard" if you don't have one handy. That's 1 free trial design a day. Trial designs are kept 7 days.
 - To keep a trial design, use "Save this design" on its page: enter your email and click the link that arrives. That saves it for 90 days, signs you in, and gives 2 more designs that day (3 a day after that). Sharing, quotes and the Project Pass need a saved account.
 - Sign-in is by email link, no password: choose "Sign in" on the design page and click the link that arrives. Links can take a minute; check spam. Sessions last 7 days.
