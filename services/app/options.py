@@ -73,6 +73,11 @@ SIDE_RULE = ("This is a side yard, mainly for getting through: keep a clear path
              "keep the gate usable, no turf, and nothing tall in front of windows. Raised beds, walls, fences, paving and "
              "equipment already in the photo stay exactly where they are, at the same size: don't add, move or mirror any.")
 
+# v27: told to keep the concrete and to make a stepping-stone path, both designs of one home took out part of the concrete.
+SIDE_WALK_STAYS = ("The paved walk that is already there is the way through. All of it stays: the same material, the same width and "
+                   "the same edges, bare and uncovered. Add no second path, stepping stones or pavers, on it or beside it. Only the "
+                   "unpaved ground beside it changes: a narrow planting bed of slim upright and low plants, in mulch or gravel.")
+
 BUDGETS = {
     "under_5k": {"label": "Under $5,000", "max": 5000},
     "5k_15k": {"label": "$5,000-$15,000", "max": 15000},
@@ -207,7 +212,9 @@ BACK_RULE = ("This is a private backyard, seen from the yard toward the back of 
              "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
              "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
              "leading from the camera to the door, and no matching flower beds on both sides of a path. Keep the way out "
-             "of every door and any side passage open.")
+             "of every door and any side passage open. The patio, steps and every other paved surface that is already there stay "
+             "bare, at their full size: no bed, plant or rock on them. Only low plants near an AC unit or electrical box, never "
+             "a tree or shrub in front of one.")
 BACK_LIVING = {
     "patio_seating": "The patio by the house is the outdoor dining room: a simple table and chairs, empty of people.",
     "fire_pit": "The fire pit has its own sitting area with a few simple chairs, away from the house and the fences.",
@@ -239,7 +246,7 @@ FEATURE_WORDS = {
     "synthetic_turf": r"turf",
 }
 LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
-                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
+                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|pathways?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
                          r"(?:planting|garden|flower|mulch|mulched|creek) beds?|dry creeks?|(?:stone|rock) slabs?)"
                          r"(?:\s+(?:strips?|surfaces?|borders?|hardscape))?$", re.IGNORECASE)
 
@@ -251,10 +258,12 @@ PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behi
                    re.IGNORECASE)
 
 
-def truly_added(names, prefs):
+def truly_added(names, prefs, plan=None):
     """The added objects that are neither landscaping nor part of something the homeowner asked for."""
     words = [FEATURE_WORDS[f] for f in prefs.get("features") or [] if f in FEATURE_WORDS]
     words += [re.escape(w) + r"\w*" for w in unasked_objects(prefs)[1]]
+    if re.search(r"\b(?:slabs?|creek)\b", str((plan or {}).get("picture")) + str((plan or {}).get("zones")), re.IGNORECASE):
+        words.append(r"bridges?|culverts?|footbridges?")     # v27: what the reviewer called the flat stone over a planned dry creek
     fine = re.compile(r"\b(?:" + "|".join(words) + r")\b", re.IGNORECASE) if words else None
     out = []
     for name in names:
@@ -274,6 +283,8 @@ NO_NEW_PAVING = ("The paving is exactly the paving in the photo: every walk star
 def may_add_paving(prefs, plan=None):
     """True when the homeowner asked for a path or a patio, or the plan (and so its materials) has pavers in it, and
     always outside a front yard, where a finished middle or a side path can be paved. v26.3: two designs gained a concrete walk to the sidewalk that nobody asked for or priced."""
+    if prefs.get("side_walk"):                 # v27: a side yard that has its walk already
+        return bool({"path_walkway", "patio_seating"} & set(prefs.get("features") or []))
     planned = " ".join(str(z.get("design")) for z in (plan or {}).get("zones") or [] if isinstance(z, dict))
     return bool({"path_walkway", "patio_seating"} & set(prefs.get("features") or []) or PLANNED_PAVING.search(planned)
                 or path_kind(prefs) != "front")

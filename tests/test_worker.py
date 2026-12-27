@@ -97,14 +97,15 @@ def test_gemini_error_fails_the_design_and_logs_for_the_alarm(design, capsys):
     assert '"event": "gemini_error"' in capsys.readouterr().out
 
 
-def test_never_more_than_two_renders_and_keeps_the_better_one(design):
+def test_never_more_than_three_renders_and_keeps_the_better_one(design):
     design["calls"]["review_answers"] = [
         {**GOOD_REVIEW, "style_match": 2, "issues": "style weak"},
         {**GOOD_REVIEW, "house_preserved": False, "issues": "house changed"},
+        {**GOOD_REVIEW, "garage_preserved": False, "issues": "garage changed"},
     ]
     run()
     d = item(design)
-    assert len(design["calls"]["renders"]) == 2
+    assert len(design["calls"]["renders"]) == 3
     assert d["quality"]["passed"] is False
     assert d["quality"]["note"] == "The style didn't come through as strongly as we'd like."
     assert d["quality"]["issues"] == "style weak"
@@ -289,7 +290,7 @@ def test_changed_paving_fails_with_a_clear_note(design):
     design["calls"]["review_answers"] = [bad, bad]
     run()
     q = item(design)["quality"]
-    assert q["passed"] is False and "sidewalk or curb" in q["note"]
+    assert q["passed"] is False and "Some of the paving" in q["note"]
     assert "Plants or beds cover paving" in design["calls"]["renders"][1]["instruction"]
 
 

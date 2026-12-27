@@ -148,7 +148,7 @@ def test_yard_size_comes_from_measurements():
 
 def test_failed_checks_are_named():
     assert worker.failed_checks(GOOD) == [] and worker.failed_checks(None) == []
-    assert worker.failed_checks({**GOOD, "scene_moved": True, "realistic": False}) == ["realistic", "scene_moved"]
+    assert worker.failed_checks({**GOOD, "scene_moved": True, "realistic": False}) == ["scene_moved", "realistic"]
 
 
 # ---------- v25.3: measuring, names and strips ----------

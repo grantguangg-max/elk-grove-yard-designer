@@ -43,8 +43,8 @@ EXTRAS = [
     ("home_cta_clicked", "Clicked a home page design button"),  # browser (v24.3)
     ("photo_checked", "Checked a photo of their own yard"),   # v24.3
     ("design_done", "Designs finished"),                      # v24.3, every design
-    ("design_retried", "Designs that needed a second render"),  # v24.3
-    ("design_retry_fixed", "Second renders that fixed the problem"),  # v25
+    ("design_retried", "Designs that needed another render"),  # v24.3
+    ("design_retry_fixed", "Extra renders that fixed the problem"),  # v25
     ("design_failed", "Designs that failed or were rejected"),  # v24.3
     ("quote_requested", "Asked for quotes"),                  # v24.3
     ("demo_started", "Opened the sample yard demo"),        # browser (v24.2)
