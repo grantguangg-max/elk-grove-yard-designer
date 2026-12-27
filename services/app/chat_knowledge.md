@@ -68,7 +68,7 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 - Official rules and questions: the City's grass conversion rebate page, 916-808-1337, riverfriendly@cityofsacramento.org. More details: yardviz.com/rebate.html.
 
 ## Landscapers
-- Licensed landscapers (CSLB C-27) who want homeowner leads: yardviz.com/landscapers.html shows what a quote request includes and how to join (email grant@yardviz.com with the business name, license number, cities served and specialties). A free founding-partner pilot runs in January 2027. YardViz never takes a commission on a landscaper's job. Pricing after the pilot hasn't been set; partners hear well before anything changes, and nothing is charged without their agreement.
+- Licensed landscapers (CSLB C-27) who want homeowner leads: yardviz.com/landscapers.html shows what a quote request includes and how to join (email grant@yardviz.com with the business name, license number, cities served and specialties). The founding-partner pilot is free through March 31, 2027. YardViz never takes a commission on a landscaper's job. Pricing after the pilot hasn't been set; partners hear well before anything changes, and nothing is charged without their agreement.
 
 ## Contact
 - Grant Guan, grant@yardviz.com. The chat can pass a message to Grant, who replies by email.
