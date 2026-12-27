@@ -40,7 +40,7 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 - Pass holders open the plan from their design page: "Open my project plan", then "Print or save as PDF". The first time takes about 15 seconds while the shopping list is written.
 - Shopping-list quantities and rebate figures are planning estimates; check them before buying or applying.
 - Refunds: email grant@yardviz.com within 7 days of buying the Pass for a full refund, no questions asked. The chat cannot issue refunds; Grant does.
-- Buying: you save your design or sign in first, then pay on Stripe's secure checkout. YardViz never sees card numbers. After paying, you come back to yardviz.com and the Pass turns on once Stripe confirms the payment; you also get an email. If it shows "payment received" but not active, Grant turns it on by hand; message him.
+- Buying: choose a Project Pass button. If you aren't signed in, enter your email there; the link we send saves your design, signs you in and opens Stripe's secure checkout. YardViz never sees card numbers. After paying, you come back to yardviz.com and the Pass turns on once Stripe confirms the payment; you also get an email. If it shows "payment received" but not active, Grant turns it on by hand; message him.
 - The whole site also has a daily limit on new designs. If it's reached, try again the next day.
 
 ## Sharing a design
