@@ -2268,13 +2268,18 @@
 
     var left = state.me ? state.me.designs_left_today : 0;
     var guest = !!(state.me && state.me.guest);
+    // A visitor whose free design is used gets a way forward, not switched-off buttons.
+    var trialUsed = guest && left <= 0;
+    $("#variant-btn").hidden = trialUsed;
+    $("#save-jump").hidden = !trialUsed;
     $("#variant-btn").disabled = left <= 0;
     $("#variant-hint").textContent = left > 0 ? "Each new version uses 1 of today's " + left + " remaining designs."
-      : guest ? "Save this design below to make more today." : "No designs left today.";
+      : guest ? "Free with your email, and you can make " + moreWithEmail() + " today." : "No designs left today.";
     $("#variant-pass").hidden = guest || left > 0 || !passOffer();
     if (guest && gap && left <= 0) {
-      $("#fit-budget-hint").textContent = "Save this design below to make a budget version today.";
+      $("#fit-budget-hint").textContent = "Save this design with your email to make a version that fits your budget today.";
     }
+    $("#fit-budget-btn").hidden = trialUsed;
     renderSave(d);
     renderChangePlants(d);
     if (d.match && d.match.label) {
@@ -2501,12 +2506,16 @@
   }
 
   // ---------- saving a guest design (ADR-0017) ----------
+  function moreWithEmail() {
+    var more = Math.max(0, (state.me.signed_in_daily_limit || 3) - (state.me.daily_limit || 1));
+    return more + " more design" + (more === 1 ? "" : "s");
+  }
+
   function renderSave(d) {
     var guest = !!(state.me && state.me.guest);
     $("#save-card").hidden = !guest;
     if (!guest) { return; }
-    var more = Math.max(0, (state.me.signed_in_daily_limit || 3) - (state.me.daily_limit || 1));
-    $("#save-more").textContent = more + " more design" + (more === 1 ? "" : "s");
+    $("#save-more").textContent = moreWithEmail();
     $("#save-until").textContent = d.expires_at
       ? " (this one on " + new Date(d.expires_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric" }) + ")" : "";
   }
@@ -2742,6 +2751,10 @@
     $("#rp-btn").addEventListener("click", function () {
       track("pass_offer_clicked");
       unlockPass($("#rp-btn"), $("#rp-status"));
+    });
+    $("#save-jump").addEventListener("click", function () {
+      $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
+      $("#save-email").focus({ preventScroll: true });
     });
     $("#share-toggle").addEventListener("click", function () {
       state.shareOpen = $("#share-card").hidden;

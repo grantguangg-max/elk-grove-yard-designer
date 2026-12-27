@@ -510,6 +510,7 @@
         <!-- v22: one main action; the rest under More -->
         <div class="button-row result-actions">
           <button type="button" class="primary" id="variant-btn">Try another version</button>
+          <button type="button" class="primary" id="save-jump" hidden>Save this design</button>
           <div class="more-wrap">
             <button type="button" class="secondary more-btn" id="more-btn" aria-expanded="false" aria-controls="more-list">More <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
             <ul class="more-list" id="more-list" hidden>
@@ -531,24 +532,6 @@
           </div>
           <p class="form-status" id="delete-status" role="status" aria-live="polite"></p>
         </div>
-
-        <!-- Guests: save the design with an email (ADR-0017) -->
-        <div class="card save-card" id="save-card" hidden>
-          <h2>Save this design</h2>
-          <p>Add your email to keep it for 90 days, share it, ask for quotes and make <strong id="save-more">2 more designs</strong> today. Unsaved trial designs are deleted after 7 days<span id="save-until"></span>.</p>
-          <form class="save-form" id="save-form" novalidate>
-            <div class="signin-row">
-              <label class="sr-only" for="save-email">Email</label>
-              <input id="save-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@email.com">
-              <button type="submit">Email me a link to save it</button>
-            </div>
-            <label class="consent"><input name="updates" type="checkbox"> <span>Send me occasional YardViz updates, including tips for this design (optional). I can unsubscribe at any time.</span></label>
-            <p class="form-status" id="save-status" role="status" aria-live="polite"></p>
-          </form>
-        </div>
-
-
-
 
         <div class="card share-card" id="share-card" hidden>
           <h2>Share your before &amp; after</h2>
@@ -728,7 +711,20 @@
           </details>
         </section>
 
-
+        <!-- Guests: save the design with an email (ADR-0017) -->
+        <div class="card save-card" id="save-card" hidden>
+          <h2>Save this design</h2>
+          <p>Add your email to keep it for 90 days, share it, ask for quotes and make <strong id="save-more">2 more designs</strong> today. Unsaved trial designs are deleted after 7 days<span id="save-until"></span>.</p>
+          <form class="save-form" id="save-form" novalidate>
+            <div class="signin-row">
+              <label class="sr-only" for="save-email">Email</label>
+              <input id="save-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@email.com">
+              <button type="submit">Email me a link to save it</button>
+            </div>
+            <label class="consent"><input name="updates" type="checkbox"> <span>Send me occasional YardViz updates, including tips for this design (optional). I can unsubscribe at any time.</span></label>
+            <p class="form-status" id="save-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
 
         <!-- My home (ADR-0020): the areas, and the next one to design -->
         <div class="card home-card" id="home-card" hidden>

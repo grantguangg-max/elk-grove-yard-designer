@@ -46,3 +46,15 @@ offers.
   uses exists, and that the sections appear in this order.
 - The rebate amount is still an estimate for City of Sacramento water customers;
   the copy says "may" and names who qualifies, as before.
+
+## Addendum: after the first free design (December 26, 2026)
+
+A visitor without an account has one design a day, so their first result page opened with "Try another version" and
+"Redesign this to fit my budget" both switched off, and the "Save this design" form came before the cost, the plants and
+the Pass.
+
+- When the free trial design is used, "Save this design" takes the place of "Try another version" and goes to the form.
+  The budget button is hidden and one line says how to get a budget version.
+- The form moves below the plan, so visitors see the cost, the two ways forward and the plants before they are asked
+  to save.
+- Signed-in homeowners see the page as before. The daily limits are unchanged.
