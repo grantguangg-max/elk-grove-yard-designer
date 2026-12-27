@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import time
 from decimal import Decimal
 
 from botocore.exceptions import ClientError
@@ -46,7 +47,9 @@ TRANSIENT = {
     "ModelTimeoutException", "InternalServerException", "ProvisionedThroughputExceededException",
     "TooManyRequestsException", "RequestTimeout",
 }
-MAX_RENDERS = 2
+MAX_RENDERS = 3         # v27: the first good one ends it, so most designs still take one or two
+MAX_EDIT_RENDERS = 2    # changing the plants in a finished design
+LAST_START = 120        # seconds: no new drawing after this, so the worker's 5 minutes are never cut short
 
 
 class Rejected(Exception):
@@ -988,18 +991,38 @@ def _ok(r, key):
     return bool(r.get(key, True))
 
 
+# v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
+MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
+        "path_missing": 2, "wrong_path": 1, "lawn_missing": 1}
+# Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
+# only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
+POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
+          "ground_finished": 11, "new_paving": 11}
+STYLE_POINTS, PASS_POINTS = 15, 92
+BAD_WHEN_TRUE = {"scene_moved", "hidden_revealed", "path_missing", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+
+
+def _fails(r, key):
+    if key in BAD_WHEN_TRUE:
+        return bool(r.get(key))
+    return not r.get(key) if key in ("house_preserved", "realistic") else not _ok(r, key)
+
+
+def broken_rules(r):
+    """The must-pass rules a picture breaks: the house, the garage, the plants, the lawn and the path that were asked for."""
+    return [k for k in MUST if _fails(r, k)]
+
+
+def points(r):
+    """0 to 100 for everything that isn't a must-pass rule."""
+    style = min(5, max(0, int(r.get("style_match") or 0)))
+    return sum(n for k, n in POINTS.items() if not _fails(r, k)) + STYLE_POINTS * style // 5
+
+
 def score(r):
-    if not r:
-        return 0
-    # v26.7: a kept plant counts as much as the house. At 1 a picture that had lost the bush won from one that had it.
-    return (3 if r.get("house_preserved") else 0) + (3 if _ok(r, "garage_preserved") else 0) \
-        + (2 if not r.get("hidden_revealed") else 0) \
-        + (2 if _ok(r, "paving_preserved") else 0) + (1 if _ok(r, "outside_preserved") else 0) \
-        + (1 if _ok(r, "entry_clear") else 0) \
-        + (3 if _ok(r, "kept_items_present") else 0) + (2 if r.get("realistic") else 0) \
-        + (1 if _ok(r, "ground_finished") else 0) + sum(1 for k in ("new_paving", "wrong_path", "lawn_missing", "path_missing") if not r.get(k)) \
-        + (2 if not r.get("added_objects") else 0) - (6 if r.get("scene_moved") else 0) \
-        + min(5, max(0, int(r.get("style_match") or 0))) / 5
+    """For choosing between pictures: first the must-pass rules, then points. A pretty picture without the kept bush
+    never wins from a plain one that has it. One that couldn't be reviewed comes last."""
+    return (-sum(MUST[k] for k in broken_rules(r)), points(r)) if r else (-100, 0)
 
 
 def hidden_plants(r, facts):
@@ -1061,21 +1084,26 @@ def measured(r, facts, walks):
 
 
 def passed(r):
-    return bool(r and not r.get("scene_moved") and r.get("house_preserved") and _ok(r, "garage_preserved") and not r.get("hidden_revealed")
-                and _ok(r, "paving_preserved") and _ok(r, "outside_preserved") and _ok(r, "entry_clear")
-                and r.get("realistic") and _ok(r, "kept_items_present") and not r.get("added_objects")
-                and _ok(r, "ground_finished") and not any(r.get(k) for k in ("new_paving", "wrong_path", "lawn_missing", "path_missing"))
-                and int(r.get("style_match") or 0) >= 3)
+    return bool(r and not broken_rules(r) and points(r) >= PASS_POINTS)
 
 
 def failed_checks(r):
     """The names of the checks a design failed, for the test set and the logs."""
     if not r or passed(r):
         return []
-    out = [k for k in ("house_preserved", "garage_preserved", "paving_preserved", "outside_preserved", "entry_clear",
-                       "kept_items_present", "ground_finished", "realistic") if not _ok(r, k)]
-    out += [k for k in ("scene_moved", "hidden_revealed", "added_objects", "new_paving", "wrong_path", "lawn_missing", "path_missing") if r.get(k)]
-    return out + (["style_match"] if int(r.get("style_match") or 0) < 3 else [])
+    return [k for k in (*MUST, *POINTS) if _fails(r, k)] + (["style_match"] if int(r.get("style_match") or 0) < 3 else [])
+
+
+def all_problems(reviews):
+    """Everything that went wrong in the drawings so far, for a fresh start that shouldn't repeat any of it."""
+    out = dict(reviews[-1])
+    for r in reviews[:-1]:
+        for k in (*MUST, *POINTS):
+            if _fails(r, k):
+                out[k] = r[k] if k in BAD_WHEN_TRUE else False
+        for k in ("gone", "hidden", "added_names"):
+            out[k] = list(dict.fromkeys([*(out.get(k) or []), *(r.get(k) or [])]))
+    return out
 
 
 def friendly_note(r):
@@ -1300,9 +1328,12 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
     touch_up = None
     best = None
     renders = 0
+    seen = []                     # the review of every drawing, for the next one and for the record
+    tries = []
+    began = time.monotonic()
     area_map = [area.overlay(base, mask)] if mask is not None else []
     extra = area_map + ([reference["image"]] if reference else [])
-    for _ in range(MAX_RENDERS):
+    for left in reversed(range(MAX_EDIT_RENDERS if edit else MAX_RENDERS)):
         try:
             if edit:
                 raw, _mime = gemini.edit_image(edit["source"], edit["instruction"](emphasis))
@@ -1350,14 +1381,21 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         candidate = {"image": image, "review": result, "settings": settings, "fit": fit, "facts": facts}
         if best is None or score(result) > score(best["review"]):
             best = candidate
-        if result is None or passed(result):
+        if result:
+            tries.append({"settings": settings, "points": points(result), "failed": failed_checks(result)})
+        if result is None or passed(result) or not left:
             break
-        # One second render. A good picture with something to take away or put back is touched up; anything
-        # else starts over from the photo with a firmer instruction that names the problem.
-        if not edit and can_touch_up(result):
+        if time.monotonic() - began > LAST_START:
+            log("no_time_for_another_render", renders=renders)
+            break
+        seen.append(result)
+        # The second drawing: a good picture with something to take away or put back is touched up; anything else
+        # starts over from the photo with a firmer instruction that names the problem. The third always starts over
+        # (v27): editing an edited picture adds new mistakes.
+        if not edit and renders == 1 and can_touch_up(result):
             touch_up = touch_up_instruction(result, prefs)
         else:
-            emphasis = retry_emphasis(result, prefs, edit=bool(edit))
+            touch_up, emphasis = None, retry_emphasis(all_problems(seen), prefs, edit=bool(edit))
     r = best["review"]
     quality = {
         "renders": renders,
@@ -1366,6 +1404,8 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "style_match": int(r.get("style_match") or 0) if r else 0,
         "note": friendly_note(r),
         "failed": failed_checks(r),
+        "points": points(r) if r else 0,
+        **({"tries": tries} if len(tries) > 1 else {}),
         "issues": "" if not r else str(r.get("issues", ""))[:300],
         "settings": best["settings"],
         "method": "gemini",
@@ -1491,7 +1531,7 @@ def process_edit(design_id, design, s3, bucket):
 
 
 def _count_done(quality):
-    """v24.3: finished designs, and how many needed the second render (cost and quality)."""
+    """v24.3: finished designs, and how many needed another render (cost and quality)."""
     funnel.count("design_done")
     if int(quality.get("renders") or 1) > 1:
         funnel.count("design_retried")

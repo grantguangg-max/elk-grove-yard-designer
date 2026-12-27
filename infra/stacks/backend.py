@@ -124,7 +124,7 @@ class Backend(Construct):
                         enforce_ssl=True)
         queue = sqs.Queue(
             self, "DesignQueue",
-            visibility_timeout=Duration.minutes(8),  # longer than the worker timeout
+            visibility_timeout=Duration.minutes(10),  # longer than the worker timeout
             retention_period=Duration.days(1),
             enforce_ssl=True,
             dead_letter_queue=sqs.DeadLetterQueue(queue=dlq, max_receive_count=2),
@@ -252,7 +252,7 @@ class Backend(Construct):
             code=lambda_.Code.from_asset(str(APP_CODE), exclude=["__pycache__", "*.pyc"]),
             layers=[pillow],
             memory_size=1024,  # more memory = more CPU for the image alignment (about 1 s)
-            timeout=Duration.minutes(4),  # up to 2 image edits plus 3 Claude calls
+            timeout=Duration.minutes(5),  # up to 3 image edits plus 5 Claude calls (worker.LAST_START); the page waits 6
             log_group=logs.LogGroup(self, "WorkerFnLogs", retention=logs.RetentionDays.ONE_MONTH,
                                     removal_policy=RemovalPolicy.DESTROY),
             environment={

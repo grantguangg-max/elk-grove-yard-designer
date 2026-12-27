@@ -145,6 +145,7 @@ def run_one(photo, style, folder, features=(), website=False):
     (folder / f"{name}.jpg").write_bytes(image)
     return {"name": name, "photo": photo.stem, "style": style, "passed": bool(quality["passed"]),
             "renders": int(quality["renders"]), "style_match": int(quality["style_match"]),
+            "points": int(quality["points"]), "tries": list(quality.get("tries") or []), "new_path": plan.get("new_path") or "",
             "moved": bool(quality.get("moved")), **{k: float(quality[k]) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if k in quality},
              "gone": list(quality.get("gone") or []), "hidden": list(quality.get("hidden") or []), "added": list(quality.get("added") or []),
             "failed": list(quality.get("failed") or []), "issues": quality.get("issues", ""), "sqft": prefs["sqft"], "estimate": [int(cost["low"]), int(cost["high"])],
@@ -180,7 +181,7 @@ def report(label, results, against=None):
         cells.append(cell(label, f"{r['name']}.jpg", r))
         rows.append(f"<h2>{e(r['photo'])} · {e(STYLES[r['style']]['label'])}</h2><div class=row>{''.join(cells)}</div>")
     s = summary(results)
-    line = (f"{s['passed']} of {s['designs']} passed · {s['second_renders']} needed a second render, which fixed "
+    line = (f"{s['passed']} of {s['designs']} passed · {s['second_renders']} needed another render, which fixed "
             f"{s['fixed_by_second']} · {s['errors']} errors · about ${s['about_usd']:.2f}")
     return ("<!doctype html><meta charset=utf-8><title>Test set " + e(label) + "</title><style>body{font:15px system-ui;"
             "margin:24px;color:#222}h2{font-size:17px;margin:28px 0 8px}.row{display:flex;gap:12px}figure{margin:0;flex:1;"
@@ -211,7 +212,7 @@ def main():
     jobs = [(p, s) for i, p in enumerate(photos)
             for s in (styles if args.style == "all" else [styles[i % len(styles)] if args.style == "turns" else args.style])]
     print(f"{len(jobs)} designs, about ${len(jobs) * (RENDER_COST + OTHER_COST):.2f} to "
-          f"${len(jobs) * (2 * RENDER_COST + OTHER_COST):.2f}")
+          f"${len(jobs) * (worker.MAX_RENDERS * RENDER_COST + OTHER_COST):.2f}")
     results = []
     with open(folder / "log.txt", "a") as logfile:
         for photo, style in jobs:
