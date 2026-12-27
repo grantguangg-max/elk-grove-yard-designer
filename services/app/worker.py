@@ -945,6 +945,9 @@ def review(photo, image, prefs, plan=None, plants=None):
         '"outside_preserved": true if neighboring houses, side yards and lawns, fences, street trees, vehicles and '
         'the sky match the original, and every utility meter or box in the original is still uncovered.\n'
         '"kept_items_present": true if the things to keep are still there (true if nothing specific).\n'
+        + ('"new_path_seen": where the new path that was asked for runs in the redesign, in a few words (e.g. "tan path from the '
+           'sidewalk to the porch steps"). Look at the redesign itself, not at this text. "" if the redesign has no such new path.\n'
+           if path else "")
         + (f'"hidden_plants": a JSON list. These plants stay and must be in full view: {stays}. Name each one, in exactly these '
            'words, whose upper half is partly or fully behind a tree or shrub that is not in the original, even when the new tree '
            'looks good there. Low plants in front of its foot are fine. [] if none.\n' if stays else "") +
@@ -960,6 +963,16 @@ def review(photo, image, prefs, plan=None, plants=None):
     )
     return settle_objects(ai.ask_json([photo, image], REVIEW_SYSTEM, question, max_tokens=1200, temperature=0.0,
                                       model_id=os.environ.get("REVIEW_MODEL_ID") or None), prefs)
+
+
+def without_path_talk(text, prefs):
+    """The reviewer's words without what it says about the path the homeowner asked for (v26.7): "the path is hardscape, not
+    native" was passed on to the second drawing, which took the path out."""
+    text = str(text or "").strip()
+    if not walkway_line(prefs):
+        return text
+    parts = re.split(r"(?<=[.;])\s+", text)
+    return " ".join(x for x in parts if not re.search(r"\b(?:paths?|hardscape|decomposed granite|edging)\b", x, re.IGNORECASE))
 
 
 def settle_objects(r, prefs):
@@ -984,7 +997,7 @@ def score(r):
         + (2 if _ok(r, "paving_preserved") else 0) + (1 if _ok(r, "outside_preserved") else 0) \
         + (1 if _ok(r, "entry_clear") else 0) \
         + (3 if _ok(r, "kept_items_present") else 0) + (2 if r.get("realistic") else 0) \
-        + (1 if _ok(r, "ground_finished") else 0) + sum(1 for k in ("new_paving", "wrong_path", "lawn_missing") if not r.get(k)) \
+        + (1 if _ok(r, "ground_finished") else 0) + sum(1 for k in ("new_paving", "wrong_path", "lawn_missing", "path_missing") if not r.get(k)) \
         + (2 if not r.get("added_objects") else 0) - (6 if r.get("scene_moved") else 0) \
         + min(5, max(0, int(r.get("style_match") or 0))) / 5
 
@@ -1035,6 +1048,8 @@ def measured(r, facts, walks):
         r["ground_finished"] = False
     if (facts.get("new_paving") or 0) > compose.NEW_PAVING:
         r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
+    if r.get("new_path_seen") is not None and not str(r["new_path_seen"]).strip():
+        r["path_missing"] = True
     if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE:
         r["lawn_missing"] = True
     if facts.get("street") and covered is not None:
@@ -1049,7 +1064,7 @@ def passed(r):
     return bool(r and not r.get("scene_moved") and r.get("house_preserved") and _ok(r, "garage_preserved") and not r.get("hidden_revealed")
                 and _ok(r, "paving_preserved") and _ok(r, "outside_preserved") and _ok(r, "entry_clear")
                 and r.get("realistic") and _ok(r, "kept_items_present") and not r.get("added_objects")
-                and _ok(r, "ground_finished") and not any(r.get(k) for k in ("new_paving", "wrong_path", "lawn_missing"))
+                and _ok(r, "ground_finished") and not any(r.get(k) for k in ("new_paving", "wrong_path", "lawn_missing", "path_missing"))
                 and int(r.get("style_match") or 0) >= 3)
 
 
@@ -1059,7 +1074,7 @@ def failed_checks(r):
         return []
     out = [k for k in ("house_preserved", "garage_preserved", "paving_preserved", "outside_preserved", "entry_clear",
                        "kept_items_present", "ground_finished", "realistic") if not _ok(r, k)]
-    out += [k for k in ("scene_moved", "hidden_revealed", "added_objects", "new_paving", "wrong_path", "lawn_missing") if r.get(k)]
+    out += [k for k in ("scene_moved", "hidden_revealed", "added_objects", "new_paving", "wrong_path", "lawn_missing", "path_missing") if r.get(k)]
     return out + (["style_match"] if int(r.get("style_match") or 0) < 3 else [])
 
 
@@ -1085,6 +1100,8 @@ def friendly_note(r):
         return "Something that isn't part of the garden may have been added."
     if r.get("lawn_missing"):
         return "The picture leaves out the lawn you wanted to keep."
+    if r.get("path_missing"):
+        return "The picture leaves out the new path you asked for."
     if r.get("wrong_path"):
         return "The new path looks like a different material than in your plan."
     if r.get("new_paving"):
@@ -1099,7 +1116,7 @@ def friendly_note(r):
 def retry_emphasis(r, prefs, edit=False):
     """A firmer instruction for the one retry, naming everything that went wrong (v24.4: all of it, not
     only the first problem, since one render often has several)."""
-    issue = str(r.get("issues", "")).strip()
+    issue = without_path_talk(r.get("issues"), prefs)
     named = f" ({issue})" if issue else ""
     if edit and passed({**r, "style_match": 5}):
         # Editing plants: a low style score isn't a reason to change more.
@@ -1131,6 +1148,8 @@ def retry_emphasis(r, prefs, edit=False):
         fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
     if r.get("lawn_missing"):
         fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
+    if r.get("path_missing"):
+        fixes.append("It left out the new path the homeowner asked for. " + walkway_line(prefs))
     if r.get("wrong_path"):
         fixes.append(f"It drew the new path in concrete. The new path is {r['wrong_path']}.")
     if r.get("new_paving"):
@@ -1167,7 +1186,7 @@ def can_touch_up(r):
     """True when the house and the style are right, and what is wrong can be taken away or put back."""
     if not r or r.get("scene_moved"):
         return False
-    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", **{k: True for k in FIXABLE}}
+    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, **{k: True for k in FIXABLE}}
     if r.get("garage_fixable"):
         good["garage_preserved"] = True
     return passed(good) and not passed(r)
@@ -1176,7 +1195,7 @@ def can_touch_up(r):
 def touch_up_instruction(r, prefs):
     """The second drawing starts from the first one and fixes only what is wrong (v25). v26: the photo goes
     along as the second image, so what was lost can be put back as it was."""
-    issue = str(r.get("issues", "")).strip()[:300]
+    issue = without_path_talk(r.get("issues"), prefs)[:300]
     lines = ["The first image is a photo of a finished garden. The second image is the same place before the work. The "
              "first image is right except for the problems below. Fix only these and keep everything else in the first "
              "image exactly as it is: the house, every other plant, the light, the camera and the framing.", "", "FIX:"]
@@ -1192,6 +1211,8 @@ def touch_up_instruction(r, prefs):
                      "tall shrub in front of the door. Show the bare paving there, at its full width, as in the second image."
                      + (" The new path to the door was asked for and stays as it is drawn."
                         if "path_walkway" in (prefs.get("features") or []) else ""))
+    if r.get("path_missing"):
+        lines.append("- The new path the homeowner asked for is missing. " + walkway_line(prefs))
     if r.get("wrong_path"):
         lines.append(f"- The new path is drawn in concrete. Draw the new path as {r['wrong_path']}. Only the walks in the second "
                      "image are concrete, and they stay as they are there.")
@@ -1225,6 +1246,8 @@ def touch_up_instruction(r, prefs):
         lines.append("- Show the garage door and the driveway exactly as in the second image, with no new plant in front of them.")
     if issue and not r.get("overruled") and not r.get("garage_fixable"):
         lines.append(f"- A reviewer described it this way: {issue}")
+    if walkway_line(prefs) and not r.get("path_missing"):
+        lines.append("The new path in the first image was asked for: keep it, all of it, where it is.")
     lines += ["", nothing_else(prefs), "Return one image."]
     return "\n".join(lines)
 
@@ -1322,7 +1345,8 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
             result = None  # couldn't read the review: keep the image, mark it unchecked
         result = measured(result, facts, (plants or {}).get("walks"))
         if result and not passed(result):
-            log("review_failed", settings=settings, failed=", ".join(failed_checks(result)), issues=str(result.get("issues", ""))[:200])
+            log("review_failed", settings=settings, failed=", ".join(failed_checks(result)),
+                added="; ".join(result.get("added_names") or [])[:200], issues=str(result.get("issues", ""))[:200])
         candidate = {"image": image, "review": result, "settings": settings, "fit": fit, "facts": facts}
         if best is None or score(result) > score(best["review"]):
             best = candidate
@@ -1350,6 +1374,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         **({"moved": True} if best["facts"].get("moved") else {}),
         **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
+        **({"added": r["added_names"][:6]} if r and r.get("added_names") else {}),
         **({"hidden": r["hidden"]} if r and r.get("hidden") else {}),
         **({"edit": True} if edit else {}),
         **({"matched": True} if reference else {}),

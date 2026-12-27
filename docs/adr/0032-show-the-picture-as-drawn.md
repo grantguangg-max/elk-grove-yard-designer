@@ -149,6 +149,9 @@ judge that from a photo, and in that yard no such place exists.
 - **A kept plant weighs as much as the house when the better of two drawings is chosen.** The second drawing had the bush back,
   but the first one was used.
 - **The reviewer is told about the path the homeowner asked for.** It failed a good picture for a tan strip on the ground.
+- **The path the homeowner asked for can't be taken out.** In the fourth design the reviewer called a good picture's path an added object, and
+  the second drawing removed it. A path is never an added object now, the reviewer's words about it aren't passed on, the second drawing is
+  told to keep it, and the reviewer has to say where it runs. A picture without it fails.
 - The room is judged on the safe side, so more yards get a design without a new tree.
 
 ## Consequences

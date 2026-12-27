@@ -378,6 +378,9 @@ def test_furniture_on_a_patio_that_was_asked_for_passes(monkeypatch):
     ("stone seat wall", [], "", True), ("round fire pit with chairs", ["fire_pit"], "", False), ("birdbath", [], "", True),
     ("birdbath near the roses", [], "a birdbath by the roses", False), ("raised wooden planter box", ["vegetable_beds"], "", False),
     ("none", [], "", False), ("", [], "", False),
+    ("decomposed granite path from sidewalk to porch", [], "", False), ("tan path with steel edging", [], "", False),
+    ("decomposed granite strip", [], "", False), ("dry creek bed", [], "", False), ("path light from a kit", [], "", True),
+    ("wooden bench with steel edging", [], "", True), ("fence from the garage to the walk", [], "", True),
 ])
 def test_what_counts_as_an_added_object(name, features, notes, added):
     assert bool(options.truly_added([name], prefs(features=features, notes=notes))) is added
@@ -856,3 +859,27 @@ def test_the_reviewer_knows_about_the_path_that_was_asked_for(monkeypatch):
     worker.review(b"a", b"b", prefs(features=["path_walkway"]), {"new_path": "a 4 ft wide path of tan decomposed granite"})
     worker.review(b"a", b"b", prefs(), {})
     assert "meant to be there: a 4 ft wide path of tan decomposed granite" in asked[0] and "meant to be there" not in asked[1]
+
+
+def test_the_path_that_was_asked_for_survives_the_second_drawing(monkeypatch):
+    # The fourth v26.7 stucco test: a good first drawing, and a second one that took the path out.
+    p = prefs(features=["path_walkway"])
+    answers = []
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (answers.append(question), {
+        **GOOD, "added_objects": ["decomposed granite path from the sidewalk to the porch"], "new_path_seen": "tan path to the porch"})[1])
+    r = worker.review(b"a", b"b", p, {"new_path": GRANITE})
+    assert '"new_path_seen"' in answers[0] and worker.passed(worker.measured(r, {}, []))
+    bad = {**GOOD, "added_objects": True, "added_names": ["wooden bench"],
+           "issues": "The decomposed granite path is hardscape, not native. A wooden bench stands by the door."}
+    text = worker.touch_up_instruction(bad, p)
+    assert "is hardscape" not in text and "A wooden bench stands by the door" in text and "was asked for: keep it" in text
+    assert "is hardscape" not in worker.retry_emphasis(bad, p) and "keep it, all of it" not in worker.touch_up_instruction(bad, prefs())
+
+
+def test_a_picture_without_the_path_that_was_asked_for_fails():
+    p = prefs(features=["path_walkway"])
+    r = worker.measured({**GOOD, "new_path_seen": ""}, {}, [])
+    assert worker.failed_checks(r) == ["path_missing"] and worker.can_touch_up(r) and worker.score(r) < worker.score(GOOD)
+    assert "is missing" in worker.touch_up_instruction(r, p) and "left out the new path" in worker.retry_emphasis(r, p)
+    assert "leaves out the new path" in worker.friendly_note(r)
+    assert worker.passed(worker.measured(GOOD, {}, []))                 # not asked for: nothing to miss
