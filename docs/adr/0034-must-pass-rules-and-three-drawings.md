@@ -32,7 +32,7 @@ with a threshold, corrected instructions, a maximum number of tries, and the bes
 - **Raised beds, sheds, gates and equipment** are named in the plan's keep list, and the open question lists the ones that are gone.
 - **No bed on paving.** The planner was told that a zone may be "the bed along the house", and put one on the concrete in both side yards.
   With a walk that runs through, only the outlined unpaved ground may be planted, and a zone or sentence along the house is taken out
-  (`off_the_paving`). In back yards the patio and walks are measured too, unless a new patio or path was asked for.
+  (`off_the_paving`), and so is a second path. The planner is asked once more first. In back yards the patio and walks are measured too, unless a new patio or path was asked for.
 - **The photo check names the built things** that stay, and the open question asks about each one by name. Asked in general, it never
   noticed two raised beds that were gone.
 - **Narrow side yards** are accepted from 10% yard in the photo instead of 25%, and a very small one gets the smallest size, 50 sq ft,

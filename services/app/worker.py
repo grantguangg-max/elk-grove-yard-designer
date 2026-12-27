@@ -396,19 +396,43 @@ BY_THE_HOUSE = re.compile(r"\b(?:along|against|beside|by|next to|under|below|nea
                           r"(?:house|wall|walls|windows?|foundation)\b|\b(?:house|foundation)[- ](?:wall|side|bed)\b", re.IGNORECASE)
 
 
+# "A 3-foot-wide stepping-stone path down the center", "pavers replacing the current concrete".
+SECOND_PATH = re.compile(r"\bstepping[- ]?stones?\b|\bpavers?\b|\b(?:new|gravel|granite|stone|flagstone|wide)\s+(?:path|pathway|walk|walkway)\b"
+                         r"|\breplac\w+\s+(?:the\s+)?(?:\w+\s+){0,2}(?:concrete|paving|walk|walkway|path|pathway)\b", re.IGNORECASE)
+
+
+def _paved_talk(yard):
+    """Tells whether a text plants or paves where a side yard is paved already."""
+    labels = " ".join(str(x) for x in (yard or {}).get("labels") or [])
+    by_house = not re.search(r"\b(?:house|wall|window|foundation)", labels, re.IGNORECASE)    # no bare ground there
+    return lambda text: bool(SECOND_PATH.search(str(text)) or (by_house and BY_THE_HOUSE.search(str(text))))
+
+
+def on_the_paving(plan, yard):
+    """True when the plan of a side yard that has its walk puts a bed or a second path on it."""
+    bad = _paved_talk(yard)
+    return any(bad(z.get("where")) or SECOND_PATH.search(str(z.get("design"))) for z in plan.get("zones") or [] if isinstance(z, dict)) \
+        or any(bad(plan.get(k)) for k in ("picture", "focal_point"))
+
+
 def off_the_paving(plan, yard):
-    """The plan of a side yard that has its walk, without beds along the house where all is paved (v27)."""
-    labels = [str(x) for x in (yard or {}).get("labels") or []]
-    if not labels or any(re.search(r"\b(?:house|wall|window|foundation)", x, re.IGNORECASE) for x in labels):
-        return plan                                       # there is bare ground along the house
-    zones = [z for z in plan.get("zones") or [] if isinstance(z, dict)]
-    kept = [z for z in zones if not BY_THE_HOUSE.search(str(z.get("where")))]
-    if len(kept) == len(zones) and not BY_THE_HOUSE.search(str(plan.get("picture"))):
+    """That plan with only the ground that isn't paved (v27)."""
+    labels, bad = [str(x) for x in (yard or {}).get("labels") or []], _paved_talk(yard)
+    if not labels:
         return plan
-    log("plan_beds_on_paving", count=len(zones) - len(kept))
-    plan["zones"] = kept or [{"where": labels[0], "design": "Slim upright and low plants in groups of the same kind, in mulch or gravel."}]
-    plan["picture"] = " ".join(x for x in re.split(r"(?<=[.])\s+", str(plan.get("picture") or "")) if not BY_THE_HOUSE.search(x))
     plan["change_area"] = "only " + "; ".join(labels)
+    if not on_the_paving(plan, yard):
+        return plan
+    zones = [z for z in plan.get("zones") or [] if isinstance(z, dict)]
+    kept = [z for z in zones if not bad(z.get("where")) and not SECOND_PATH.search(str(z.get("design")))]
+    log("plan_beds_on_paving", count=len(zones) - len(kept))
+    if not kept:
+        names = ", ".join(str(p["name"]) for p in (plan.get("plants") or [])[:4] if isinstance(p, dict) and p.get("name"))
+        kept = [{"where": labels[0], "design": (f"Groups of {names}" if names else "Slim upright and low plants in groups") + ", in mulch or gravel."}]
+    plan["zones"] = kept
+    for key in ("picture", "focal_point", "design_summary", "visual_details"):
+        plan[key] = " ".join(x for x in re.split(r"(?<=[.])\s+", str(plan.get(key) or "")) if not bad(x))
+    plan["materials"] = [m for m in as_list(plan.get("materials")) if not SECOND_PATH.search(m)]
     return plan
 
 
@@ -559,7 +583,15 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
     """The plan, cleaned up, and without a new tree where there is no room for one (v26.7). Also used by
     scripts/run_test_set.py."""
     parts, asked = trees.room(yard), trees.asked(prefs)
-    plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard), prefs, yard)
+    plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard)
+    if prefs.get("side_walk") and plan.get("is_yard") is not False and on_the_paving(plan, yard):
+        # Asked once more here too: what is left after taking beds out is a thin plan.
+        log("plan_on_paving")
+        try:
+            plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=PAVED_AGAIN)
+        except Exception as err:  # noqa: BLE001 - the first plan still works without those beds
+            log("plan_on_paving_retry_failed", error=type(err).__name__)
+    plan = clean_plan(plan, prefs, yard)
     if parts == [] and not asked and plan.get("is_yard") is not False:
         if trees.planned(plan):
             # Asked once more: a plan written without a tree is better than one with sentences taken out.
@@ -581,6 +613,8 @@ def kept_labels(yard):
     return [p["label"] for p in (yard or {}).get("plants") or [] if p.get("label")]
 
 
+PAVED_AGAIN = ("\nYour last plan put a planting bed or a new path on ground that is paved. All of the paving stays as it is. Plan only the "
+               "unpaved ground listed above, and mention no other bed, no path, no stepping stones and no pavers.")
 NO_NEW_TREE = "No new tree and no new tall shrub anywhere: here it would hide a plant that stays. All new plants are low."
 NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one: it would hide a plant that stays. Plan without any new "
                  "tree. Do not mention one, not even to say that it was left out.")

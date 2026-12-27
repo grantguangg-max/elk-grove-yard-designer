@@ -264,3 +264,27 @@ def test_built_things_are_named_kept_and_checked():
     assert bed in worker.gemini_instruction(p, {}) and bed in worker.yard_block({**side_yard(), "built": [bed]})
     assert worker.broken_rules(worker.with_look(GOOD, {"built": {bed: "gone"}}, p)) == ["built_missing"]
     assert worker.passed(worker.with_look(GOOD, {"built": {bed: "there"}}, p))
+
+
+STONES = {"plants": [{"name": "Cleveland sage"}, {"name": "Deer grass"}], "materials": ["light gray concrete pavers", "bark mulch"],
+          "zones": [{"where": "Gravel strip along the fence", "design": "6 Cleveland sage in gravel mulch along the strip."},
+                    {"where": "Center of the side yard, from gate to back fence", "design": "3-foot-wide stepping-stone or gravel path."}],
+          "picture": "Sage rises from gravel by the fence. Down the center, a clear 3-foot-wide stepping-stone path runs the full length.",
+          "focal_point": "Boulders mid-yard along the house wall.", "design_summary": "A native passage garden.", "change_area": "only the concrete"}
+
+
+def test_a_side_plan_with_a_second_path_is_asked_for_again(monkeypatch):
+    has, asked = worker.settled(SIDE, side_yard()), []
+    good = {**STONES, "zones": STONES["zones"][:1], "picture": "Sage rises from gravel by the fence.", "focal_point": "A group of sage."}
+
+    def plan(answers):
+        asked.clear()
+        monkeypatch.setattr(worker, "make_plan", lambda *a, again="", **k: (asked.append(again), json.loads(json.dumps(answers.pop(0))))[1])
+        return worker.plan_design(b"p", has, {}, "", yard=side_yard())
+    assert plan([STONES, good])["focal_point"] == "A group of sage." and asked == ["", worker.PAVED_AGAIN]
+    assert plan([good])["change_area"] == "only gravel strip along the fence" and len(asked) == 1
+    left = plan([STONES, STONES])                               # it insists: the beds and the path are taken out
+    assert [z["where"] for z in left["zones"]] == ["Gravel strip along the fence"] and left["materials"] == ["bark mulch"]
+    assert left["picture"] == "Sage rises from gravel by the fence." and left["focal_point"] == ""
+    only = plan([{**STONES, "zones": STONES["zones"][1:]}] * 2)
+    assert only["zones"] == [{"where": "gravel strip along the fence", "design": "Groups of Cleveland sage, Deer grass, in mulch or gravel."}]

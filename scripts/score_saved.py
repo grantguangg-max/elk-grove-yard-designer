@@ -18,7 +18,7 @@ def score_one(folder, result, raw, website):
     facts = json.loads((folder / "raw" / f"{result['photo']}-facts.json").read_text())
     base, jpeg = align.prepare_base((folder / f"{result['photo']}-before.jpg").read_bytes())
     yard = worker.yard_from(facts["outlines"], built=facts["check"].get("built"))
-    prefs = worker.settled(choices(facts, result["style"], base.size, website=website), yard)
+    prefs = worker.settled(choices(facts, result["style"], base.size, features=result.get("features") or (), website=website), yard)
     _mask, plants = keep_mask(facts["outlines"], base.size)
     zones = [dict(zip(("where", "design"), z.split(": ", 1))) for z in result.get("zones") or [] if ": " in z]
     plan = {"zones": zones, "new_path": result.get("new_path") or ""}

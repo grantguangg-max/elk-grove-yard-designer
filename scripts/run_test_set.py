@@ -146,6 +146,7 @@ def run_one(photo, style, folder, features=(), website=False):
     return {"name": name, "photo": photo.stem, "style": style, "passed": bool(quality["passed"]),
             "renders": int(quality["renders"]), "style_match": int(quality["style_match"]),
             "points": int(quality["points"]), "tries": list(quality.get("tries") or []), "new_path": plan.get("new_path") or "",
+            "features": list(prefs["features"]),
             "moved": bool(quality.get("moved")), **{k: float(quality[k]) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if k in quality},
              "gone": list(quality.get("gone") or []), "hidden": list(quality.get("hidden") or []), "added": list(quality.get("added") or []),
             "failed": list(quality.get("failed") or []), "issues": quality.get("issues", ""), "sqft": prefs["sqft"], "estimate": [int(cost["low"]), int(cost["high"])],
