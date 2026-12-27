@@ -212,7 +212,9 @@ BACK_RULE = ("This is a private backyard, seen from the yard toward the back of 
              "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
              "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
              "leading from the camera to the door, and no matching flower beds on both sides of a path. Keep the way out "
-             "of every door and any side passage open.")
+             "of every door and any side passage open. The patio, steps and every other paved surface that is already there stay "
+             "bare, at their full size: no bed, plant or rock on them. Only low plants near an AC unit or electrical box, never "
+             "a tree or shrub in front of one.")
 BACK_LIVING = {
     "patio_seating": "The patio by the house is the outdoor dining room: a simple table and chairs, empty of people.",
     "fire_pit": "The fire pit has its own sitting area with a few simple chairs, away from the house and the fences.",

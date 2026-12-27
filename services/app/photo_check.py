@@ -90,6 +90,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "shows_side_yard": true if a front or back yard photo also clearly shows a side yard (as on a corner lot).
 "entry_walk": for a front yard with the front door visible: "none" if no paved walk leads to the front door (people would cross the driveway, lawn or beds), "narrow" if the only walk is under about 3 ft wide or a small landing off the driveway, "good" if a clear walk at least 3 ft wide leads from the sidewalk or driveway to the door; "not_visible" if no front door is visible or this is a back yard. A paved walk from the driveway along the front of the house to the door counts as a walk, even if shrubs hide part of it.
 "keep_candidates": up to 5 short names (2-4 words) of existing features a homeowner might want to keep, such as "Large oak tree" or "Brick walkway". Include the walk to the front door if there is one (for example "Front walk"). Never the lawn: that is asked separately. Only things clearly visible.
+"built_things": up to 6 built things that stand in the yard and would stay, each in 2 to 6 words with where it is, such as "wooden raised bed by the fence", "AC unit beside the house", "storage shed at the end". Only raised beds, planter boxes, sheds, gates, AC units, electrical boxes and meters. Not the house, fences, paving, plants or loose things such as pots, bins, hoses, bikes and grills. [] if none.
 "people_visible": true if any person is visible.
 "house_number_visible": true if a street or house number is readable.
 "license_plate_visible": true if a vehicle license plate is readable.
@@ -174,8 +175,11 @@ def decide(answer):
     low, high = measured_size(answer)
     low, high = (int(v) for v in yard_size(low, high, answer.get("area_guess"), answer.get("sqft_confidence")))
     keep = without_lawn([str(k).strip()[:40] for k in (answer.get("keep_candidates") or []) if str(k).strip()])[:5]
+    things = answer.get("built_things") if isinstance(answer.get("built_things"), list) else []
     return {
         "verdict": "warn" if warnings or privacy else "ok",
+        # v27: named here, before anything is drawn, because a later look at the picture never noticed two lost raised beds.
+        "built": [str(x).strip()[:60] for x in things if str(x).strip()][:6],
         "warnings": warnings,
         "privacy": privacy,
         "summary": str(answer.get("summary") or "")[:200],

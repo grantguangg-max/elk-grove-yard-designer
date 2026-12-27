@@ -290,7 +290,7 @@ def test_changed_paving_fails_with_a_clear_note(design):
     design["calls"]["review_answers"] = [bad, bad]
     run()
     q = item(design)["quality"]
-    assert q["passed"] is False and "sidewalk or curb" in q["note"]
+    assert q["passed"] is False and "Some of the paving" in q["note"]
     assert "Plants or beds cover paving" in design["calls"]["renders"][1]["instruction"]
 
 

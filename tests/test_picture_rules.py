@@ -97,7 +97,8 @@ def test_the_open_question_never_says_what_was_asked_for(monkeypatch):
     monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (asked.append(question), {"new_paths": []})[1])
     assert worker.look(b"a", b"b", WALK, {"keep": [LABEL]}) == {"new_paths": []}
     assert LABEL in asked[0] and "granite" not in asked[0] and "asked" not in asked[0]
-    assert worker.look(b"a", b"b", prefs(), {}) == {} and len(asked) == 1            # nothing to look for: no call
+    worker.look(b"a", b"b", prefs(built=["wooden raised bed by the fence"]), {})     # also without plants or a path to look for
+    assert "wooden raised bed by the fence" in asked[1] and '"plants"' not in asked[1]
 
 
 def test_a_failed_open_question_leaves_the_review_alone(monkeypatch):
@@ -219,3 +220,47 @@ def test_a_narrow_side_yard_is_let_in_and_gets_its_own_size():
     assert out["verdict"] == "ok" and (out["prefill"]["sqft_low"], out["prefill"]["sqft_high"]) == (50, 60)
     assert photo_check.decide({**seen, "area_guess": "front"})["verdict"] == "reject"
     assert photo_check.decide({**seen, "yard_fraction": 0.05})["verdict"] == "reject"
+
+
+def test_no_bed_is_planned_on_the_concrete_along_the_house():
+    has = worker.settled(SIDE, side_yard())
+    text = worker.yard_block(side_yard(), False, False, True)
+    assert "The only unpaved ground in this photo: gravel strip along the fence" in text and "or the bed along the house" not in text
+    said = {"zones": [{"where": "Narrow bed along the house wall, full length", "design": "Drifts of deer grass and sage in mulch."},
+                      {"where": "Gravel strip along the fence", "design": "Cleveland sage and blue-eyed grass in gravel."}],
+            "picture": "Along the house wall a low bed of deer grass runs the full length. By the fence, sage rises from gravel.",
+            "change_area": "only the ground beside the walk"}
+
+    def cleaned(p, yard, **more):
+        return worker.clean_plan({**json.loads(json.dumps(said)), **more}, p, yard)
+    plan = cleaned(has, side_yard())
+    assert [z["where"] for z in plan["zones"]] == ["Gravel strip along the fence"]
+    assert plan["picture"] == "By the fence, sage rises from gravel." and plan["change_area"] == "only gravel strip along the fence"
+    assert cleaned(has, side_yard(), zones=said["zones"][:1])["zones"][0]["where"] == "gravel strip along the fence"
+    # Bare ground along the house may be planted, and so may a side yard without a walk.
+    assert len(cleaned(has, {**side_yard(), "labels": ["soil bed along the house wall"]})["zones"]) == 2
+    assert len(cleaned(worker.settled(SIDE, side_yard(walk=False)), side_yard(walk=False))["zones"]) == 2
+
+
+def test_a_slab_at_the_near_end_is_not_the_way_through():
+    slab = [[300, 900], [700, 900], [700, 1000], [300, 1000]]
+    assert not worker.settled(SIDE, {**side_yard(), "walks": [slab]})["side_walk"] and worker.settled(SIDE, side_yard())["side_walk"]
+
+
+def test_a_back_yards_patio_is_measured_unless_a_new_one_was_asked_for():
+    yard = side_yard()
+    assert worker.paving_to_measure(prefs(area="back"), yard) == yard["walks"]
+    assert not worker.paving_to_measure(prefs(area="back", features=["patio_seating"]), yard)
+    assert not worker.paving_to_measure(prefs(), yard)
+    assert "bare, at their full size" in worker.gemini_instruction(prefs(area="back"), {})
+
+
+def test_built_things_are_named_kept_and_checked():
+    import photo_check
+    bed = "wooden raised bed by the fence"
+    out = photo_check.decide({"is_yard": True, "area_guess": "side", "yard_fraction": 0.5, "built_things": [bed, ""]})
+    assert out["built"] == [bed]
+    p = worker.settled(SIDE, {**side_yard(), "built": out["built"]})
+    assert bed in worker.gemini_instruction(p, {}) and bed in worker.yard_block({**side_yard(), "built": [bed]})
+    assert worker.broken_rules(worker.with_look(GOOD, {"built": {bed: "gone"}}, p)) == ["built_missing"]
+    assert worker.passed(worker.with_look(GOOD, {"built": {bed: "there"}}, p))
