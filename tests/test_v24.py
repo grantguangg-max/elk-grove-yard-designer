@@ -159,7 +159,7 @@ def test_the_sample_yard_is_the_free_demo():
 def test_landscaper_page():
     html = page("landscapers.html")
     assert "C-27" in html and "never takes a commission" in html and "mailto:grant@yardviz.com" in html
-    assert "founding-partner pilot in January 2027 is free" in html and "Pricing after the pilot hasn't been set" in html
+    assert "founding-partner pilot is free through March 31, 2027" in html and "Pricing after the pilot hasn't been set" in html
     assert "flat fee" not in html
     assert "https://yardviz.com/landscapers.html" in page("sitemap.xml")
 
