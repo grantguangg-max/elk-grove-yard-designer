@@ -656,7 +656,7 @@ def test_clearing_the_door_leaves_the_path_that_was_asked_for():
 
 def test_the_planner_and_the_brief_keep_new_trees_away_from_a_kept_plant():
     text = worker.yard_block(GARAGE_YARD)
-    assert "large bush near the garage corner (middle of the photo)" in text and "plan no new tree" in text
+    assert "large bush near the garage corner (middle of the photo)" in text and "Plan a new tree there or plan none" in text
     brief = worker.gemini_instruction(prefs(), SEEN, plants={"keep": [BUSH["label"]]})
     assert "still shows each of these in full" in brief and "leave that tree out" in brief
     assert "still shows each of these" not in worker.gemini_instruction(prefs(), SEEN, plants={"keep": []})
@@ -700,3 +700,133 @@ def test_a_design_made_before_keeps_parts_that_add_up_to_its_own_range():
     old = estimate.parts(p, {"low": 6000, "high": 14500, "sqft": 470})
     assert old[0]["label"] == "Planting, mulch and materials"
     assert abs(sum(x["high"] for x in old) - 14500) <= 500 and abs(sum(x["low"] for x in old) - 6000) <= 500
+
+
+# ---------- v26.7: the code decides whether a new tree has room, and sees a kept plant behind one ----------
+
+def frame(left, top, right, bottom):
+    """An outline in 0-1000, as the photo check saves it (box() takes pixels)."""
+    return [[left, top], [right, top], [right, bottom], [left, bottom]]
+
+
+# The outlines of the stucco test house, as boxes.
+STUCCO = {"areas": [frame(10, 578, 854, 867)], "labels": ["front lawn area next to walkway and sidewalk"],
+          "plants": [{"label": "large bush near the garage corner", "points": frame(463, 389, 638, 596)},
+                     {"label": "shrub bed directly in front of the house", "points": frame(143, 420, 393, 575)},
+                     {"label": "large mature tree in the front left yard", "points": frame(1, 2, 375, 641)}],
+          "garage": [frame(597, 392, 873, 574)], "door": [frame(390, 413, 431, 550)]}
+# What the planner wrote for it in the second v26.6 test: ten feet away, it said.
+REDBUD = {"plants": [{"name": "Western redbud (Cercis occidentalis)"}, {"name": "Deer grass"}, {"name": "California fuchsia"}],
+          "zones": [{"where": "Right side of the new path, in the open lawn area",
+                     "design": "Focal point: 1 multi-trunk western redbud (15-gallon, 8 feet tall) set among 4 large weathered boulders; "
+                               "surround with 6 deer grass (1-gallon, 2 feet apart) in a drift; boulders and redbud sit 10 feet from the "
+                               "existing garage shrub"}],
+          "focal_point": "A multi-trunk western redbud on the right side of the lawn.",
+          "design_summary": "A native garden with a dry, sunny look. A redbud stands on the right.",
+          "picture": "On the left, a low drift of silvery-green manzanita spreads beneath the mature shade tree. On the right, a "
+                     "multi-trunk western redbud rises 15 feet among three boulders. The lawn stays as a green rectangle."}
+LOW = {**REDBUD, "plants": [{"name": "Deer grass"}], "zones": [{"where": "right side", "design": "6 deer grass around 4 weathered boulders"}],
+       "focal_point": "Weathered boulders.", "design_summary": "A low native garden.",
+       "picture": "On the right, golden deer grass stands around four weathered boulders, in brown bark mulch under the mature tree."}
+
+
+def test_the_outlines_say_where_a_new_tree_has_room():
+    import trees
+    assert trees.room(STUCCO) == []
+    bush = {**STUCCO, "plants": STUCCO["plants"][:1], "garage": [], "door": []}
+    assert trees.room(bush) == [(10, 323), (778, 854)]
+    assert "between 1% and 32% or between 78% and 85%" in worker.yard_block(bush)
+    assert trees.room({**STUCCO, "plants": []}) is None and trees.room(None) is None        # nothing stays: the general rules
+    text = worker.yard_block(STUCCO)
+    assert "Plan no new tree and no tall shrub at all" in text and "The homeowner asked for a tree" in worker.yard_block(STUCCO, asked=True)
+    # Of a big tree only the trunk and the lower part can be hidden.
+    big = [[0, 0], [1000, 0], [1000, 300], [560, 400], [560, 700], [440, 700], [440, 400], [0, 300]]
+    assert trees.room({"areas": STUCCO["areas"], "plants": [{"label": "oak", "points": big}]}) == [(10, 300), (700, 854)]
+
+
+def test_a_tree_the_homeowner_asked_for_is_known():
+    import trees
+    assert trees.asked(prefs(features=["shade_tree"])) and trees.asked(prefs(notes="I would like a small lemon tree."))
+    assert trees.asked(prefs(plants=[{"name": "Crape myrtle", "type": "tree"}]))
+    assert not trees.asked(prefs(notes="Please keep the old tree. I don't want a new tree.")) and not trees.asked(prefs())
+
+
+def test_a_plan_with_a_tree_and_no_room_is_asked_for_once_more(monkeypatch):
+    asked, answers = [], [json.loads(json.dumps(REDBUD)), json.loads(json.dumps(LOW))]
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (asked.append(question), answers.pop(0))[1])
+    p = options.validate_prefs({"style": "california_native", "area": "front", "sqft": 470, "lawn": "replace_part", "change": "balanced",
+                                "budget": "5k_15k", "sun": "full_sun", "colors": "no_pref", "maintenance": "low"}, [])
+    match = {"label": "Back yard", "plants": ["Western redbud", "Deer grass"]}
+    plan = worker.plan_design(b"p", p, estimate.compute(p), "", match=match, yard=STUCCO)
+    assert len(asked) == 2 and "Your last plan had a new tree" in asked[1] and "Your last plan" not in asked[0]
+    assert "redbud" not in asked[0] and "dry creek bed" in asked[0]                    # the style's own idea was a redbud
+    assert plan["picture"] == LOW["picture"]
+    assert worker.NO_NEW_TREE in worker.gemini_instruction(prefs(), plan)
+    assert "tree_rule" not in worker.public_plan(plan, p)
+
+
+def test_a_planner_that_insists_loses_the_tree_but_not_the_rest(monkeypatch):
+    monkeypatch.setattr(worker, "make_plan", lambda *a, **k: json.loads(json.dumps(REDBUD)))
+    plan = worker.plan_design(b"p", prefs(), {}, "", yard=STUCCO)
+    assert "redbud" not in json.dumps(plan) and [x["name"] for x in plan["plants"]] == ["Deer grass", "California fuchsia"]
+    assert "6 deer grass" in plan["zones"][0]["design"] and "mature shade tree" in plan["picture"] and "green rectangle" in plan["picture"]
+    # Asked for by the homeowner, or with room for it: it stays.
+    assert "redbud" in json.dumps(worker.plan_design(b"p", prefs(features=["shade_tree"]), {}, "", yard=STUCCO))
+    room = worker.plan_design(b"p", prefs(), {}, "", yard={**STUCCO, "plants": STUCCO["plants"][:1], "garage": [], "door": []})
+    assert "redbud" in room["picture"] and "only between 1% and 32%" in worker.gemini_instruction(prefs(), room)
+    assert "tree_rule" not in worker.plan_design(b"p", prefs(), {}, "")
+
+
+def test_a_failed_second_plan_still_gives_a_design(monkeypatch):
+    def once(*a, again="", **k):
+        if again:
+            raise ValueError("cut off")
+        return json.loads(json.dumps(REDBUD))
+    monkeypatch.setattr(worker, "make_plan", once)
+    assert "redbud" not in json.dumps(worker.plan_design(b"p", prefs(), {}, "", yard=STUCCO))
+
+
+def with_a_tree(base, left, right, bottom=258):
+    """New planting, and a pink crown in front of part of the bush. Its foot still shows."""
+    out = planted(base)
+    _noise(ImageDraw.Draw(out), (left, 150, right, bottom), (190, 120, 150), 34, 35, step=6)
+    return out
+
+
+def test_a_tree_before_the_kept_bush_is_measured_and_low_plants_are_not():
+    base = garage_scene()
+
+    def look(picture):
+        f = compose.fidelity(base, jpeg(picture), YARD, FIT, kept=[BUSH])
+        return f["gone"], f["hidden"], f["half_hidden"]
+    assert look(planted(base)) == ([], [], [])
+    assert look(with_a_tree(base, 390, 510)) == ([], [BUSH["label"]], [])
+    low = planted(base)
+    _noise(ImageDraw.Draw(low), (390, 262, 510, 300), (190, 120, 150), 34, 36, step=6)
+    assert look(low) == ([], [], [])
+
+
+def test_half_hidden_counts_only_when_the_reviewer_saw_it_too():
+    facts = {"half_hidden": [BUSH["label"]], "covered": 0.0, "edges": 0.97, "street": True}
+    assert worker.passed(worker.measured({**GOOD, "hidden_plants": []}, facts, []))
+    r = worker.measured({**GOOD, "hidden_plants": ["Large bush near the garage corner"]}, facts, [])
+    assert not worker.passed(r) and r["hidden"] == [BUSH["label"]] and worker.failed_checks(r) == ["kept_items_present"]
+    # The reviewer alone isn't enough, and what was measured clearly needs no reviewer.
+    assert worker.passed(worker.measured({**GOOD, "hidden_plants": [BUSH["label"]]}, {**facts, "half_hidden": []}, []))
+    assert not worker.passed(worker.measured(GOOD, {**facts, "hidden": [BUSH["label"]]}, []))
+
+
+def test_the_tree_before_the_bush_is_taken_out_in_the_second_drawing(monkeypatch):
+    base = garage_scene()
+    sent, asked, pictures = [], [], [with_a_tree(base, 390, 510), planted(base)]
+    monkeypatch.setattr(gemini, "edit_image", lambda photo, text, **k: (sent.append(text), (jpeg(pictures.pop(0)), "image/jpeg"))[1])
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (asked.append(question), {**GOOD, "added_objects": []})[1])
+    _image, quality = worker.render_with_review(align.to_jpeg(base), prefs(), SEEN, base=base, yard=GARAGE_YARD,
+                                                plants={"keep": [BUSH["label"]]})
+    assert '"hidden_plants"' in asked[0] and BUSH["label"] in asked[0]
+    assert quality["passed"] and quality["renders"] == 2 and quality["settings"] == "gemini (touch-up)" and "hidden" not in quality
+    assert BUSH["label"] in sent[1] and "trunk and branches" in sent[1]
+    r = {**GOOD, "kept_items_present": False, "hidden": [BUSH["label"]]}
+    own = worker.touch_up_instruction(r, prefs(features=["shade_tree"]))
+    assert "move it well to the side" in own and "trunk and branches" not in own
+    assert BUSH["label"] in worker.retry_emphasis({**r, "house_preserved": False}, prefs())

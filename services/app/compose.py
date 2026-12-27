@@ -9,6 +9,7 @@ leaves, a white patch in the sky. So nothing is mixed any more. This module only
 - edges:        whether the lines outside the yard (roof, windows, fences, curb) are where they were
 - covered:      how much of the photo is paving with something solid standing on it
 - gone:         kept plants that were replaced by something else
+- hidden:       kept plants whose upper half stands behind something new; half_hidden: perhaps, the reviewer decides
 - new_paving:   how much of the photo is smooth new concrete where the yard was
 - garage:       True when the garage door is as it was, False when something hides it
 - lawn:         how much of the yard is lawn in the picture
@@ -43,6 +44,11 @@ PAVING_CLEAR, PAVING_COVERED = 0.008, 0.012
 # A kept plant that was replaced: its own lines are gone and most of it has another colour.
 # One line for each way it shows: other lines, or other lines and nearly all of it another colour.
 GONE, GONE_CELLS = ((0.25, 0.5), (0.40, 0.7)), 300
+# A new tree before a kept plant (v26.7) hides its upper half; low plants before it only change the lower half. Upper half
+# of the stucco house's bush: in full view lines 0.99, changed 0; behind a redbud 0.47 and 0.53, 0.29 and 0.82. Nothing that
+# was still in view in about 40 pictures came near that. With 0.15 to 0.4 changed it was a new tree over one side of a shrub three
+# times, and once only brighter light: then the reviewer has to have seen it too.
+HIDDEN_LINES, HIDDEN, HALF_HIDDEN, HIDDEN_CELLS = 0.55, 0.40, 0.15, 150
 # A new walk over the lawn: 0.012 to 0.014 of the photo, big pavers 0.007, all other pictures up to 0.0004. River
 # rock, agaves and lavender are as gray as concrete, but never as smooth.
 NEW_PAVING, SMOOTH = 0.003, 18
@@ -185,6 +191,13 @@ def _new_paving(b, paved_now, paved_before, lot, changed):
     return round(_count(new) / (b.width * b.height), 4)
 
 
+def _upper_half(points, size):
+    """The upper half of the box around an outline (0-1000), as a mask."""
+    left, top, right, bottom = area._bbox(points)
+    middle = (top + bottom) / 2
+    return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
+
+
 def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=()):
     """Facts about a picture that is already lined up with the photo.
 
@@ -193,7 +206,7 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
     keeps. garage: outlines of the garage doors; plants: outlines of every plant in the photo, which may hang in
     front of one. street: a front yard, where the paving is measured too. edges and covered are None when the
     photo has too little to measure: then the reviewer's own answer stands."""
-    facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "street": street,
+    facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "hidden": [], "half_hidden": [], "street": street,
              "old_ground": None, "new_paving": None, "lawn": None, "garage": None}
     if facts["moved"]:
         return facts
@@ -237,4 +250,12 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
         other, lines = _count(ImageChops.darker(mask, changed)) / cells, _agree(ea, eb, mask)
         if any(lines < edges and other >= share for edges, share in GONE):
             facts["gone"].append(str(plant["label"])[:60])
+            continue
+        upper = ImageChops.darker(mask, _upper_half(plant["points"], a.size))
+        cells = _count(upper)
+        if cells < HIDDEN_CELLS or _agree(ea, eb, upper) >= HIDDEN_LINES:
+            continue
+        other = _count(ImageChops.darker(upper, changed)) / cells
+        if other >= HALF_HIDDEN:
+            facts["hidden" if other >= HIDDEN else "half_hidden"].append(str(plant["label"])[:60])
     return facts

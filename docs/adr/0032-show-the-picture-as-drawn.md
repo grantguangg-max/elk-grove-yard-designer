@@ -128,6 +128,24 @@ second drawing started over from the same plan.
   of it, so 70% of the yard is priced; "keep the lawn" prices 40%. The stucco house went from $6,000-14,500 to $5,000-11,500.
   Designs made before keep their saved range, and their cost lines still add up to it.
 
+## v26.7: a tree that hides the bush, and a check that missed it
+
+Two v26.6 designs of the stucco house, December 27. The bush was no longer replaced, but both had a redbud right in front of it that
+hid more than half of it, and one of them passed. Both plans said that the tree stood 10 feet from the bush. The planner can't
+judge that from a photo, and in that yard no such place exists.
+
+- **The code decides whether a new tree has room** (`trees.room`), from the outlines of the kept plants, the garage and the front door
+  and the width of a young redbud's crown in the test pictures. With room, the planner and the brief get the part of the photo
+  where it may stand. Without, neither the style's ideas nor a matched yard suggests a tree. A plan that still has one is asked for once
+  more, and after that its sentences about the tree are taken out.
+- **A tree the homeowner asked for stays** (their own plant choice, the shade tree, or their note). If it hides a plant it is moved, not
+  removed.
+- **The upper half of every kept plant is measured** (`hidden` in `compose.fidelity`). In about 40 saved pictures it told a tree in front of a
+  plant from low plants at its foot. When a new tree covers only one side the measurement looks like brighter light, so then
+  the reviewer, who is now asked about each kept plant by name, has to have seen it too.
+- A hidden plant is touched up like a lost one: the tree goes and the plant comes back.
+- The room is judged on the safe side, so more yards get a design without a new tree.
+
 ## Consequences
 
 - A design costs about 5 to 9 cents instead of 7 to 15.

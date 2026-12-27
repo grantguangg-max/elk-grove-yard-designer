@@ -34,6 +34,7 @@ import gemini
 import homes
 import plan as plan_extras
 import plants as plant_list
+import trees
 from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
@@ -104,8 +105,7 @@ def process(design_id):
         match = _load_match(s3, bucket, prefs)
         yard = _load_yard(design, base)
         prefs = settled(prefs, yard)
-        plan = clean_plan(make_plan(base_jpeg, prefs, cost, design.get("photo_summary", ""), match=match, yard=yard),
-                          prefs, yard)
+        plan = plan_design(base_jpeg, prefs, cost, design.get("photo_summary", ""), match=match, yard=yard)
         if plan.get("is_yard") is False:
             raise Rejected("This photo doesn't look like a yard. Please upload a photo of your front or back yard.")
         marked = _load_mask(s3, bucket, design.get("mask_key"))
@@ -228,6 +228,7 @@ def yard_from(saved, replace_labels=()):
                        if p.get("label") not in replaced],
             "labels": [str(a.get("label") or "") for a in areas],
             "garage": [points(i) for i in saved if isinstance(i, dict) and i.get("kind") == "garage_door" and i.get("points")],
+            "door": [points(i) for i in saved if isinstance(i, dict) and i.get("kind") == "front_door" and i.get("points")],
             "all_plants": [points(p) for p in plants],
             "walk_ends_early": area.walk_ends_early(saved)}
 
@@ -280,8 +281,9 @@ DESIGN_RULES = (
 )
 
 
-def design_rules(style):
-    rules = DESIGN_RULES.format(palette=STYLES[style]["palette"], focal=STYLES[style]["focal"])
+def design_rules(style, new_trees=True):
+    focal = STYLES[style]["focal"]
+    rules = DESIGN_RULES.format(palette=STYLES[style]["palette"], focal=focal if new_trees else trees.without_trees(focal))
     if STYLES[style].get("avoid"):
         rules += f"\n- For this style, avoid {STYLES[style]['avoid']}."
     return rules
@@ -334,7 +336,23 @@ def _where(points):
     return "left" if middle < 333 else "right" if middle > 667 else "middle"
 
 
-def yard_block(yard, front=True):
+def tree_line(yard, asked=False):
+    """Where a new tree may stand (v26.7). The code reads it from the outlines: told only "10 feet to the side", the
+    planner still put a redbud right in front of the kept bush."""
+    parts = trees.room(yard)
+    if parts is None:
+        return ""
+    if parts:
+        return (f"A new tree hides no kept plant and no door only when its trunk stands {trees.in_words(parts)}. Plan a new tree "
+                "there or plan none, and say in the zone and the picture where it stands.\n")
+    if asked:
+        return ("The homeowner asked for a tree, and the kept plants leave little room. Plan only that one, a small one, as far to "
+                "the side of the kept plants as the yard allows, never right in front of one, and say where it stands.\n")
+    return ("This photo has no place where a new tree wouldn't hide a kept plant or a door. Plan no new tree and no tall shrub at "
+            "all: not in the plants, the zones, the picture or the focal point. The focal point is a group of low plants, or stone.\n")
+
+
+def yard_block(yard, front=True, asked=False):
     """The yard areas found in the photo (ADR-0018), so no zone lands on a strip that isn't there."""
     labels = [str(x)[:60] for x in (yard or {}).get("labels") or []][:8]
     kept = [str(p["label"])[:60] + (f" ({_where(p['points'])} of the photo)" if p.get("points") else "")
@@ -343,9 +361,10 @@ def yard_block(yard, front=True):
     stays = ("Plants the homeowner keeps, exactly where they are: " + "; ".join(kept) + ". Design around them and in front "
              "of them. No zone, focal point or new plant takes their place, even if they look dry or untidy.\n"
              # v26.6: a new redbud planned right in front of a kept bush was drawn instead of the bush, twice.
-             "Only low plants, under 2 feet tall, go in front of a kept shrub or beside it, so it stays in full view. A new tree "
-             "or tall shrub stands in another part of the yard, at least 10 feet to the side of every kept plant. When there is "
-             "no such place, plan no new tree: the focal point is then boulders or a group of low plants.\n") if kept else ""
+             "Only low plants, under 2 feet tall, go in front of a kept shrub or beside it, so it stays in full view. "
+             + (tree_line(yard, asked) or "A new tree or tall shrub stands in another part of the yard, at least 10 feet to the "
+                "side of every kept plant. When there is no such place, plan no new tree: the focal point is then boulders or a "
+                "group of low plants.\n")) if kept else ""
     if front and (yard or {}).get("walk_ends_early"):
         # v26.5: the planner kept writing "front walk from the sidewalk to the porch", and the model drew one.
         stays += ("The walk to the front door is short: it ends at the driveway or in the lawn and does not reach the sidewalk. "
@@ -451,7 +470,38 @@ def clean_plan(plan, prefs, yard=None):
     return plan
 
 
-def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None):
+def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
+    """The plan, cleaned up, and without a new tree where there is no room for one (v26.7). Also used by
+    scripts/run_test_set.py."""
+    parts, asked = trees.room(yard), trees.asked(prefs)
+    plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard), prefs, yard)
+    if parts == [] and not asked and plan.get("is_yard") is not False:
+        if trees.planned(plan):
+            # Asked once more: a plan written without a tree is better than one with sentences taken out.
+            log("plan_tree_without_room")
+            try:
+                plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=NO_TREE_AGAIN),
+                                  prefs, yard)
+            except Exception as err:  # noqa: BLE001 - the first plan is still good without its tree
+                log("plan_tree_retry_failed", error=type(err).__name__)
+            if trees.planned(plan):
+                plan = trees.take_out(plan)
+        plan["tree_rule"] = NO_NEW_TREE
+    elif parts and kept_labels(yard):
+        plan["tree_rule"] = (f"A new tree stands only {trees.in_words(parts)}, so it hides none of the plants that stay.")
+    return plan
+
+
+def kept_labels(yard):
+    return [p["label"] for p in (yard or {}).get("plants") or [] if p.get("label")]
+
+
+NO_NEW_TREE = "No new tree and no new tall shrub anywhere: here it would hide a plant that stays. All new plants are low."
+NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one: it would hide a plant that stays. Plan without any new "
+                 "tree. Do not mention one, not even to say that it was left out.")
+
+
+def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""):
     avoid_pets = "pet_toxic" in prefs["avoid"] or "pets" in prefs["uses"]
     budget_line = (
         f"Our ballpark for this plan is ${cost['low']:,}-${cost['high']:,}; the homeowner's budget is "
@@ -462,6 +512,10 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None):
            if prefs.get("budget_fit") else "")
     )
     chosen = prefs.get("plants") or []
+    asked = trees.asked(prefs)
+    new_trees = asked or trees.room(yard) != []
+    if match and not new_trees:
+        match = {**match, "plants": [p for p in match.get("plants") or [] if not trees.is_tree(p)]}
     question = (
         "Homeowner's preferences:\n" + describe(prefs) + "\n"
         + chosen_block(chosen)
@@ -469,7 +523,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None):
         + "".join(line + "\n" for line in side_lines(prefs))
         + (f"The lawn: {lawn_line(prefs)} Say in the picture where it stays.\n" if lawn_line(prefs) else "")
         + (BACK_RULE + "\n" if path_kind(prefs) == "back" else "")
-        + yard_block(yard, path_kind(prefs) == "front")
+        + yard_block(yard, path_kind(prefs) == "front", asked)
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
         + budget_line + "\n\n"
@@ -515,11 +569,11 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None):
         '"focal_point": one sentence naming the single standout element and exactly where it goes, or "" if '
         'the budget or change level is too small for one.\n'
         '"visual_details": one sentence summarizing the new look of the yard.\n\n'
-        + design_rules(prefs["style"])
+        + design_rules(prefs["style"], new_trees)
         + (f"\n- The homeowner wants a path. {walkway_line(prefs)} Make it its own zone, with its size and material."
            if walkway_line(prefs) else "")
     )
-    question += "\n\nAnswer with compact JSON on one line, with no indentation."
+    question += again + "\n\nAnswer with compact JSON on one line, with no indentation."
     try:
         return ai.ask_json([photo], PLAN_SYSTEM, question, max_tokens=PLAN_TOKENS, temperature=0.4, label="plan")
     except ValueError as err:
@@ -791,6 +845,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         + (", and the way to the front door stays open." if front else ", and the way out of every door stays open."),
         "No new tree or shrub where a plant that stays is standing.",
         *([KEPT_IN_VIEW.format(names="; ".join(_phrase(x, 60) for x in plants["keep"][:8]))] if (plants or {}).get("keep") else []),
+        *([plan["tree_rule"]] if plan.get("tree_rule") else []),
         *([] if may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
         *(["Every part of the ground that changes is finished, right up to the edge of the picture: planted, mulched, "
            "graveled, paved or lawn. No bare dirt, clods, weeds or old dry lawn is left."] if all_new_ground(prefs) else []),
@@ -830,6 +885,7 @@ def review(photo, image, prefs, plan=None, plants=None):
     keep = ", ".join(list(prefs["keep"]) + list((plants or {}).get("keep") or [])) or "nothing specific"
     removed = "; ".join((plants or {}).get("replace") or [])
     screening = "; ".join(as_list((plan or {}).get("screening_plants"))[:4]) or "none listed"
+    stays = "; ".join(str(x)[:60] for x in ((plants or {}).get("keep") or [])[:8])
     question = (
         f"Requested style: {prefs['labels']['style']}. Things to keep: {keep}. "
         f"Plants that hide part of the house in the original: {screening}.\n"
@@ -861,6 +917,9 @@ def review(photo, image, prefs, plan=None, plants=None):
         '"outside_preserved": true if neighboring houses, side yards and lawns, fences, street trees, vehicles and '
         'the sky match the original, and every utility meter or box in the original is still uncovered.\n'
         '"kept_items_present": true if the things to keep are still there (true if nothing specific).\n'
+        + (f'"hidden_plants": a JSON list. These plants stay and must be in full view: {stays}. Name each one, in exactly these '
+           'words, whose upper half is partly or fully behind a tree or shrub that is not in the original, even when the new tree '
+           'looks good there. Low plants in front of its foot are fine. [] if none.\n' if stays else "") +
         '"added_objects": a JSON list that names each object in the redesign that is not landscaping and is not in the '
         'original, in 1 to 4 words each and with where it stands, such as ["wooden bench by the door", "path light"]. Look '
         'for a utility box, transformer, post, pillar, bollard, light or lamp, tree stake or tie, tree guard, mailbox, sign, '
@@ -901,6 +960,19 @@ def score(r):
         + min(5, max(0, int(r.get("style_match") or 0))) / 5
 
 
+def hidden_plants(r, facts):
+    """Kept plants behind a new tree (v26.7): measured clearly, or measured in part and seen by the reviewer too. The
+    reviewer alone passed a redbud in front of the kept bush, and a small change alone can be brighter light."""
+    said = [str(x).lower().strip() for x in as_list(r.get("hidden_plants")) if str(x).strip()]
+    seen = [x for x in facts.get("half_hidden") or [] if any(x.lower() in s or s in x.lower() for s in said)]
+    return [x for x in [*(facts.get("hidden") or []), *seen] if x not in (facts.get("gone") or [])]
+
+
+def lost_plants(r):
+    """The kept plants to put back: replaced by something else, or hidden behind it."""
+    return [*(r.get("gone") or []), *(r.get("hidden") or [])]
+
+
 def measured(r, facts, walks):
     """What the code measured itself replaces the reviewer's opinion (ADR-0031, ADR-0032). The reviewer
     passed four designs of one house that had a hedge replaced or plants on the driveway, and failed
@@ -916,13 +988,17 @@ def measured(r, facts, walks):
     if facts.get("gone"):
         r["kept_items_present"] = False
         r["gone"] = facts["gone"]
+    hidden = hidden_plants(r, facts)
+    if hidden:
+        r["kept_items_present"] = False
+        r["hidden"] = hidden
     clear = covered is not None and covered <= compose.PAVING_CLEAR
     if facts.get("garage") is False or (facts.get("garage") and clear):
         # v26.5: it failed a clear driveway for the plants beside it, and the design was started over for nothing.
         # Its words about it are wrong then too, so the second drawing doesn't get them.
         r["overruled"] = facts["garage"] and not _ok(r, "garage_preserved")
         r["garage_preserved"] = facts["garage"]
-    if facts.get("gone") and not _ok(r, "garage_preserved"):
+    if lost_plants(r) and not _ok(r, "garage_preserved"):
         # v26.6: what stands before the garage is the plant drawn instead of the kept one. Putting that one back
         # clears it; starting over drew the same plan, and the same tree, again.
         r["garage_fixable"] = True
@@ -1035,6 +1111,10 @@ def retry_emphasis(r, prefs, edit=False):
     if r.get("gone"):
         fixes.append("It replaced plants that stay: " + ", ".join(r["gone"]) + ". Draw them exactly as in the photo, and no new "
                      "tree or tall shrub near them.")
+    if r.get("hidden"):
+        fixes.append("It drew a new tree or tall shrub in front of plants that stay: " + ", ".join(r["hidden"]) + ". "
+                     + ("Stand the tree the homeowner asked for well to the side of them." if trees.asked(prefs)
+                        else "Leave that tree out, and show these plants in full, as in the photo."))
     if not _ok(r, "kept_items_present") or not r.get("realistic"):
         fixes.append("It changed things it should not have. Leave everything listed above untouched; edit only "
                      "the ground-level planting areas, and keep it realistic.")
@@ -1100,11 +1180,18 @@ def touch_up_instruction(r, prefs):
         lines.append("- Something outside the yard changed. Show the neighboring houses and yards, the fences, the "
                      "existing trees and the sky as in the second image.")
     if not _ok(r, "kept_items_present") or r.get("hidden_revealed"):
-        keep = ", ".join(r.get("gone") or prefs.get("keep") or []) or "the existing trees and large shrubs"
-        lines.append(f"- Put these back exactly as they are in the second image, in the same place and at the same size: "
-                     f"{keep}. Take away any new tree or shrub that stands in their place"
-                     + (" or in front of them, trunk and branches, and fill its spot with the low plants and mulch around it."
-                        if r.get("gone") else "."))
+        lost = lost_plants(r)
+        keep = ", ".join(lost or prefs.get("keep") or []) or "the existing trees and large shrubs"
+        if lost and trees.asked(prefs):
+            # The homeowner's own tree isn't thrown away: it moves.
+            away = ("Nothing new may stand in their place or in front of them. The new tree was asked for: move it well to the side, "
+                    "where it hides none of these plants, no door and no garage.")
+        elif lost:
+            away = ("Take away any new tree or shrub that stands in their place or in front of them, trunk and branches, and fill its "
+                    "spot with the low plants and mulch around it.")
+        else:
+            away = "Take away any new tree or shrub that stands in their place."
+        lines.append(f"- Put these back exactly as they are in the second image, in the same place and at the same size: {keep}. {away}")
     if r.get("garage_fixable"):
         lines.append("- Show the garage door and the driveway exactly as in the second image, with no new plant in front of them.")
     if issue and not r.get("overruled") and not r.get("garage_fixable"):
@@ -1194,7 +1281,8 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
                 image = area.keep_original(base, image, keep)
         elif not edit:
             image, fit, facts = _faithful(base, raw, image, fit, prefs, plants, yard, plan)
-            log("fidelity", **{**facts, "gone": len(facts["gone"])})
+            log("fidelity", **{**facts, "gone": len(facts["gone"]), "hidden": len(facts.get("hidden") or []),
+                               "half_hidden": len(facts.get("half_hidden") or [])})
         log("design_aligned", **{k: v for k, v in fit.items() if k != "gemini_size"},
             gemini_size="x".join(str(n) for n in fit["gemini_size"]))
         settings = "gemini" + (" (touch-up)" if touch_up else " (firmer)" if emphasis else "")
@@ -1233,6 +1321,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         **({"moved": True} if best["facts"].get("moved") else {}),
         **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
+        **({"hidden": r["hidden"]} if r and r.get("hidden") else {}),
         **({"edit": True} if edit else {}),
         **({"matched": True} if reference else {}),
         # DynamoDB stores numbers as Decimal, never float.
