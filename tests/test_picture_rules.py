@@ -8,7 +8,9 @@ from test_v26 import BUSH, SEEN, garage_scene, planted, prefs
 import align
 import gemini
 import worker
-from test_paving import jpeg
+import compose
+from PIL import ImageDraw
+from test_paving import _noise, jpeg
 
 ALL_MUST = {"scene_moved": True, "house_preserved": False, "garage_preserved": False, "kept_items_present": False, "hidden_revealed": True,
             "path_missing": True, "wrong_path": "tan granite", "lawn_missing": True}
@@ -115,12 +117,25 @@ def test_a_missing_path_is_seen(paths, ok):
 
 
 def test_a_partly_replaced_bush_needs_both_the_eye_and_the_measurement():
-    seen, facts = {"plants": {LABEL: "partly replaced"}}, {"part_changed": [LABEL]}
+    seen, facts = {"plants": {LABEL: "replaced"}}, {"part_changed": [LABEL]}
     r = worker.measured(worker.with_look(GOOD, seen, prefs()), facts, [])
     assert worker.broken_rules(r) == ["kept_items_present"] and r["altered"] == [LABEL] and worker.can_touch_up(r)
     assert LABEL in worker.touch_up_instruction(r, prefs()) and "Draw them whole" in worker.retry_emphasis(r, prefs())
     assert worker.passed(worker.measured(worker.with_look(GOOD, seen, prefs()), {}, []))
     assert worker.passed(worker.measured(worker.with_look(GOOD, {"plants": {LABEL: "same"}}, prefs()), facts, []))
+    assert worker.passed(worker.measured(worker.with_look(GOOD, {"plants": {LABEL: "partly replaced"}}, prefs()), facts, []))
+    gone = worker.measured(GOOD, {"gone": [LABEL]}, [])
+    assert worker.score(GOOD) > worker.score(r) > worker.score(gone)
+
+
+def test_a_changed_lower_half_is_measured():
+    base = garage_scene()
+
+    def part(top, bottom):
+        out = planted(base)
+        _noise(ImageDraw.Draw(out), (400, top, 500, bottom), (150, 190, 90), 34, 37, step=6)
+        return compose.fidelity(base, jpeg(out), YARD, FIT, kept=[BUSH])["part_changed"]
+    assert part(254, 298) == [LABEL] and part(288, 298) == [] and part(212, 236) == []
 
 
 def test_the_flat_stone_over_a_planned_dry_creek_is_not_an_object():

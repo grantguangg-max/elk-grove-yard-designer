@@ -967,7 +967,8 @@ def review(photo, image, prefs, plan=None, plants=None):
 
 LOOK_SYSTEM = ("You compare two photos of the same yard. Image 1 is before, image 2 is after. Report only what you can see. "
                "Answer with JSON only.")
-CHANGED_STATES = ("cut back", "partly replaced", "replaced", "hidden", "gone")
+# Not "partly replaced": it says that of nearly every shrub with new plants before it.
+CHANGED_STATES = ("cut back", "replaced", "hidden", "gone")
 NOT_A_PATH = re.compile(r"\b(?:creek|stream|river ?rock|drainage|swale|lawn|bed)\b", re.IGNORECASE)
 
 
@@ -1065,7 +1066,11 @@ def points(r):
 def score(r):
     """For choosing between pictures: first the must-pass rules, then points. A pretty picture without the kept bush
     never wins from a plain one that has it. One that couldn't be reviewed comes last."""
-    return (-sum(MUST[k] for k in broken_rules(r)), points(r)) if r else (-100, 0)
+    if not r:
+        return -100, 0
+    # A bush that was reshaped is better than one that is gone or hidden.
+    lighter = 1 if r.get("altered") and not r.get("gone") and not r.get("hidden") else 0
+    return lighter - sum(MUST[k] for k in broken_rules(r)), points(r)
 
 
 def hidden_plants(r, facts):

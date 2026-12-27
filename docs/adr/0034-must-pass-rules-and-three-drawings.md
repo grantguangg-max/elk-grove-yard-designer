@@ -21,7 +21,8 @@ with a threshold, corrected instructions, a maximum number of tries, and the bes
 - **Changing plants in a finished design** still takes at most two.
 - **A second, open question** (`worker.look`) says which new paths there are and how each kept plant looks, without being told what was
   asked for. Asked about "the path that was asked for", the reviewer described it from the request in a picture that had none.
-  A plant counts as altered when that answer and the measurements (`part_changed`) agree.
+  A plant counts as altered when that answer and the measurement of its lower half (`part_changed`) agree: the answer alone was wrong
+  about an intact bush in 4 of 12 pictures. An altered plant weighs a little less than one that is gone or hidden.
 - **`scripts/score_saved.py`** scores saved drawings again without drawing, to compare the checks with a verdict by eye.
 
 ## Consequences

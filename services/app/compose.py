@@ -10,7 +10,7 @@ leaves, a white patch in the sky. So nothing is mixed any more. This module only
 - covered:      how much of the photo is paving with something solid standing on it
 - gone:         kept plants that were replaced by something else
 - hidden:       kept plants whose upper half stands behind something new; half_hidden: perhaps, the reviewer decides
-- part_changed: kept plants of which a good part looks different, for whatever reason
+- part_changed: kept plants of which the lower half looks different, for whatever reason
 - new_paving:   how much of the photo is smooth new concrete where the yard was
 - garage:       True when the garage door is as it was, False when something hides it
 - lawn:         how much of the yard is lawn in the picture
@@ -50,9 +50,10 @@ GONE, GONE_CELLS = ((0.25, 0.5), (0.40, 0.7)), 300
 # was still in view in about 40 pictures came near that. With 0.15 to 0.4 changed it was a new tree over one side of a shrub three
 # times, and once only brighter light: then the reviewer has to have seen it too.
 HIDDEN_LINES, HIDDEN, HALF_HIDDEN, HIDDEN_CELLS = 0.55, 0.40, 0.15, 150
-# A good part of a kept plant looks different (v27): cut back, partly another plant, or only low plants before it. The
-# reviewer says which.
-PART_LINES, PART_CHANGED = 0.75, 0.10
+# The lower half of a kept plant looks different (v27): cut back, partly another plant, or only low plants before it. The
+# reviewer says which. A bush whose lower half became a hedge: lines 0.34, changed 0.42; one cut back: 0.17 and 0.39.
+# The nearest that were intact: 0.55 and 0.15, 0.80 and 0.34.
+PART_LINES, PART_CHANGED = 0.45, 0.30
 # A new walk over the lawn: 0.012 to 0.014 of the photo, big pavers 0.007, all other pictures up to 0.0004. River
 # rock, agaves and lavender are as gray as concrete, but never as smooth.
 NEW_PAVING, SMOOTH = 0.003, 18
@@ -255,9 +256,11 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
         if any(lines < edges and other >= share for edges, share in GONE):
             facts["gone"].append(str(plant["label"])[:60])
             continue
-        if lines < PART_LINES and other >= PART_CHANGED:
-            facts["part_changed"].append(str(plant["label"])[:60])
         upper = ImageChops.darker(mask, _upper_half(plant["points"], a.size))
+        lower = ImageChops.subtract(mask, upper)
+        if _count(lower) >= HIDDEN_CELLS and _agree(ea, eb, lower) < PART_LINES \
+                and _count(ImageChops.darker(lower, changed)) / _count(lower) >= PART_CHANGED:
+            facts["part_changed"].append(str(plant["label"])[:60])
         cells = _count(upper)
         if cells < HIDDEN_CELLS or _agree(ea, eb, upper) >= HIDDEN_LINES:
             continue
