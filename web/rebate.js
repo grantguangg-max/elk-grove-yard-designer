@@ -7,6 +7,7 @@
 
   var RATE = 2.5;
   var CAP = 5000;
+  var LABOR_CAP = 800;  // the most C-27 labor the City counts (its terms and conditions)
   var DEADLINE = Date.UTC(2027, 2, 1, 8); // end of Feb 28, 2027 in Pacific time (midnight PST, March 1)
 
   // ---------- who sends your water bill ----------
@@ -58,6 +59,11 @@
       if (text) { text.textContent = "Applications were due February 28, 2027. Check the City's grass conversion page for a new round. A water-wise yard still lowers your water bill and upkeep."; }
       var kicker = city.querySelector(".rb-kicker");
       if (kicker) { kicker.hidden = true; }
+      // The Pass stops being offered as rebate help (ADR-0033).
+      ["rb-pass", "rb-pass-sample", "rb-pass-fine"].forEach(function (id) {
+        var part = document.getElementById(id);
+        if (part) { part.hidden = true; }
+      });
     }
   }
 
@@ -65,26 +71,22 @@
   var input = document.getElementById("rb-sqft");
   var amount = document.getElementById("rb-amount");
   var note = document.getElementById("rb-note");
-  var cost = document.getElementById("rb-cost");
-  var net = document.getElementById("rb-net");
+  var materials = document.getElementById("rb-materials");
+  var labor = document.getElementById("rb-labor");
   function money(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
+  function dollars(el) { return Math.max(0, Number(el && el.value) || 0); }
+  // The smallest of: $2.50 per square foot, $5,000, and the costs the City counts.
   function update() {
     var sqft = Math.max(0, Math.floor(Number(input.value) || 0));
-    var raw = sqft * RATE;
-    amount.textContent = money(Math.min(raw, CAP));
-    note.textContent = raw > CAP
-      ? "Capped at $5,000 for a single-family home."
+    var byArea = Math.min(sqft * RATE, CAP);
+    var eligible = dollars(materials) + Math.min(dollars(labor), LABOR_CAP);
+    amount.textContent = "up to " + money(Math.min(byArea, eligible));
+    note.textContent = eligible < byArea ? "Limited to the costs the City counts: " + money(eligible) + "."
+      : sqft * RATE > CAP ? "Capped at $5,000 for a single-family home."
       : sqft.toLocaleString("en-US") + " sq ft × $2.50 per square foot";
-    if (cost && net) {
-      var spend = Math.max(0, Number(cost.value) || 0);
-      var back = Math.min(raw, CAP, spend);  // paid against receipts: never more than you spend
-      net.textContent = money(spend - back);
-      if (spend > 0 && spend < Math.min(raw, CAP)) { note.textContent = "Limited to what you spend: the rebate is paid against receipts."; amount.textContent = money(back); }
-    }
   }
   if (input) {
-    input.addEventListener("input", update);
-    if (cost) { cost.addEventListener("input", update); }
+    [input, materials, labor].forEach(function (el) { if (el) { el.addEventListener("input", update); } });
     update();
   }
 

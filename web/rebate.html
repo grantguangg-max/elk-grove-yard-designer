@@ -37,9 +37,9 @@
     <section class="rb-hero">
       <div class="wrap rb-split">
         <div class="rb-hero-copy">
-          <span class="eyebrow">Limited time: $2.50 per sq ft, up from $1.50 · Apply by Feb 28, 2027</span>
+          <span class="eyebrow">Limited time: $2.50 per sq ft, up from $1.50 · Apply by Feb 28, 2027, while funds last</span>
           <h1>Get up to $5,000 to replace your lawn. See your new yard first.</h1>
-          <p class="rb-lead">City of Sacramento water customers can get paid to swap grass for water-wise plants. YardViz turns a photo of your yard into a design, a plant plan and a cost range in minutes, so you can apply with a plan you love.</p>
+          <p class="rb-lead">City of Sacramento water customers can get money back when they swap grass for water-wise plants. YardViz turns a photo of your yard into a design, a plant plan and a cost range in minutes, so you know what you want before you apply.</p>
           <div class="button-row">
             <a class="button" href="/design.html">Design my yard free</a>
             <a class="rb-textlink" href="#qualify">Check if my home qualifies</a>
@@ -67,7 +67,7 @@
     <section class="rb-stats" aria-label="Rebate at a glance">
       <div class="wrap">
         <div><p class="rb-stat">$2.50 / sq ft</p><p>for grass you replace in front, side or back yards</p></div>
-        <div><p class="rb-stat">Up to $5,000</p><p>per single-family home; apartments and HOAs qualify too</p></div>
+        <div><p class="rb-stat">Up to $5,000</p><p>of eligible costs per single-family home; apartments and HOAs qualify too</p></div>
         <div><p class="rb-stat">~2 million sq ft</p><p>of grass already replaced by City customers since 2014</p></div>
       </div>
     </section>
@@ -90,8 +90,14 @@
           <div data-answer="city" hidden>
             <p class="rb-kicker">Good news</p>
             <h3>You can apply for up to $5,000.</h3>
-            <p>You need to own the home, or rent with the owner's written OK, and apply by Feb 28, 2027. Start with a design: it's the plan your application needs.</p>
-            <a class="button" href="/design.html">Design my yard free</a>
+            <p>You need to own the home, or rent with the owner's written OK, and apply by Feb 28, 2027. Rebates are first come, first served, while funds last.</p>
+            <div class="rb-pass" id="rb-pass">
+              <h3>Get help preparing your rebate application: $29</h3>
+              <p>Start with a free design of your yard. The Project Pass then checks it against the City's main plant rules, drafts the plant coverage worksheet and gives you a shopping list with quantities.</p>
+              <p>You measure your lawn, draw the City's plan sketch and send the application. The City decides who is approved and how much it pays.</p>
+            </div>
+            <div class="button-row"><a class="button" href="/design.html">Start with a free design</a><a class="rb-textlink" id="rb-pass-sample" href="/plan.html#sample">See a sample plan</a></div>
+            <p class="rb-pass-fine" id="rb-pass-fine">For City of Sacramento water customers only. One-time payment. Full refund within 7 days.</p>
           </div>
           <div data-answer="county" hidden>
             <h3>The County's Cash for Grass rebate is paused right now.</h3>
@@ -115,9 +121,11 @@
             <p>Enter the lawn area you'd replace. Not sure? YardViz estimates it from your photo.</p>
             <label for="rb-sqft">Lawn to replace (square feet)</label>
             <input id="rb-sqft" type="number" inputmode="numeric" min="0" step="50" value="800">
-            <label for="rb-cost">Your project cost estimate ($)</label>
-            <input id="rb-cost" type="number" inputmode="numeric" min="0" step="500" value="10000">
-            <p class="rb-calc-help">Don't know it yet? Each YardViz design shows a ballpark cost for your yard.</p>
+            <label for="rb-materials">Plants, mulch, weed barrier and irrigation materials ($)</label>
+            <input id="rb-materials" type="number" inputmode="numeric" min="0" step="100" value="2500">
+            <label for="rb-labor">Labor by a licensed C-27 landscaper ($)</label>
+            <input id="rb-labor" type="number" inputmode="numeric" min="0" step="100" value="0">
+            <p class="rb-calc-help">The numbers here are examples, so change them to yours. The City counts at most $800 of licensed labor, and none of your own time.</p>
           </div>
           <div class="rb-calc-result">
             <!-- v24: no figures until the City of Sacramento is picked as the provider -->
@@ -126,11 +134,9 @@
               <p class="rb-label">Estimated City rebate</p>
               <p class="rb-amount" id="rb-amount" aria-live="polite">$2,000</p>
               <p id="rb-note">800 sq ft × $2.50 per square foot</p>
-              <p class="rb-label">Possible cost after the rebate</p>
-              <p class="rb-net" id="rb-net" aria-live="polite">$8,000</p>
             </div>
             <a class="button" href="/design.html">See what my yard could look like</a>
-            <p class="rb-fine">Assumes your costs are eligible. The rebate is paid against receipts, so it's never more than you spend. Approval, inspections and available funding decide the final amount.</p>
+            <p class="rb-fine">An estimate, not an approval. The rebate is paid against receipts and never covers the whole project: boulders, border materials, soil amendments, seeds and tools are among the costs the City doesn't pay back. Approval, inspections and available funding decide the final amount.</p>
           </div>
         </div>
       </div>
@@ -139,14 +145,14 @@
     <section class="rb-section" id="steps">
       <div class="wrap">
         <h2>From lawn to rebate check in six steps</h2>
-        <p class="rb-intro">YardViz gets you through the first two fast. The City handles the rest.</p>
+        <p class="rb-intro">YardViz helps you prepare for the first two. You send the application, and the City decides.</p>
         <ol class="rb-steps">
           <li><span class="rb-num">1</span><span class="rb-badge">YardViz helps</span><h3>Design your new yard</h3><p>Upload a photo of your lawn and pick a style. YardViz shows the redesign with local water-wise plants, a plant plan and a cost range.</p></li>
-          <li><span class="rb-num">2</span><span class="rb-badge">YardViz helps</span><h3>Apply to the City</h3><p>Send the application with photos of your current lawn, your landscape plan and a plant coverage worksheet.</p></li>
+          <li><span class="rb-num">2</span><span class="rb-badge">YardViz helps</span><h3>Apply to the City</h3><p>Send the application with photos of your current lawn, a plant coverage worksheet and a landscape plan sketch. The sketch needs measurements, the place of every plant and a legend, so you draw it yourself, with your design as a guide.</p></li>
           <li><span class="rb-num">3</span><h3>Get approval and a pre-inspection</h3><p>The City reviews your plan and visits before any work starts.</p></li>
           <li><span class="rb-num">4</span><h3>Make it happen</h3><p>Do it yourself or hire a licensed landscaper. YardViz can connect you with local ones. You have 120 days.</p></li>
-          <li><span class="rb-num">5</span><h3>Send receipts and a photo</h3><p>Show the City your finished yard and what you spent.</p></li>
-          <li><span class="rb-num">6</span><h3>Get your check</h3><p>The City usually mails the rebate within about 12 weeks.</p></li>
+          <li><span class="rb-num">5</span><h3>Send receipts and book the final inspection</h3><p>Send itemized receipts and a photo. The City then inspects the finished yard.</p></li>
+          <li><span class="rb-num">6</span><h3>Get your check</h3><p>The City usually mails the rebate within about 12 weeks of the final inspection.</p></li>
         </ol>
       </div>
     </section>
@@ -155,17 +161,18 @@
       <div class="wrap rb-split rb-top-align">
         <div>
           <h2>Before you start: protect your rebate</h2>
-          <p class="rb-intro">Five simple things the City checks. Get these right and the rest is easy.</p>
+          <p class="rb-intro">What the City checks before it pays.</p>
           <a class="button" href="/design.html">Design my yard free</a>
         </div>
         <ul class="rb-checks">
           <li><strong>Get approved first.</strong> Wait for the City's OK and pre-inspection before removing grass. Work started earlier doesn't count.</li>
-          <li><strong>Keep the lawn going until the inspection.</strong> The grass needs to be there and maintained when the City visits.</li>
+          <li><strong>Keep the lawn going until the inspection.</strong> The grass needs to be there and maintained when the City visits. Dead lawn or bare dirt may get up to $1 per square foot instead of $2.50.</li>
           <li><strong>Choose real plants.</strong> Non-invasive plants with very low or low water needs, plus mulch. Artificial turf doesn't qualify.</li>
           <li><strong>Plant enough.</strong> At least 5 plants, covering at least 60% of each converted area once they're mature. Plants outside the converted area don't count.</li>
-          <li><strong>Fill in the plant coverage worksheet.</strong> The application asks for lawn photos, a landscape plan and a worksheet listing each plant's botanical name, quantity and mature spread.</li>
+          <li><strong>Fill in the plant coverage worksheet.</strong> The application asks for lawn photos, a measured landscape plan sketch and a worksheet listing each plant's botanical name, quantity and mature spread.</li>
           <li><strong>Plan the watering.</strong> Drip irrigation with a smart controller, unless you'll water by hand.</li>
-          <li><strong>Keep your receipts, finish in 120 days.</strong> The rebate is paid against what you spend, up to $2.50 per square foot.</li>
+          <li><strong>Keep your receipts, finish in 120 days.</strong> The rebate is paid against eligible costs, up to $2.50 per square foot.</li>
+            <li><strong>Know what isn't paid back.</strong> Boulders, border materials, soil amendments, seeds, tools and labor by anyone without a C-27 license aren't covered. Licensed labor counts up to $800.</li>
         </ul>
       </div>
     </section>
@@ -176,8 +183,8 @@
         <details class="rb-faq"><summary>Is YardViz part of the City's rebate program?</summary><p>No. YardViz is an independent design tool that helps you plan your yard and prepare your application. The City reviews applications and decides who qualifies and how much is paid.</p></details>
         <details class="rb-faq"><summary>I live in Elk Grove. Can I get this rebate?</summary><p>Only if your water bill comes from the City of Sacramento. Many Elk Grove homes get water from other agencies, such as Sacramento County Water Agency, with their own programs. Check your bill or the County's Purveyor Lookup.</p></details>
         <details class="rb-faq"><summary>Do I have to remove all my grass?</summary><p>No. You can keep some lawn, with a barrier between it and the converted area. The rebate is based on the grass you replace.</p></details>
-        <details class="rb-faq"><summary>Can I do the work myself?</summary><p>Yes. You can do it yourself or hire a landscaper. Either way, keep your receipts: the rebate is paid against eligible costs.</p></details>
-        <details class="rb-faq"><summary>What does YardViz cost?</summary><p>Designing is free. The optional Project Pass ($29 once, 7-day refund) adds a printable plan and a lawn rebate pack for each design: it checks the design against the City's 60% coverage, 5-plant and water-use rules and drafts the plant coverage worksheet with botanical names. <a href="/plan.html#sample">See a sample plan</a>.</p></details>
+        <details class="rb-faq"><summary>Can I do the work myself?</summary><p>Yes. You can do it yourself or hire a landscaper. Either way, keep your receipts. If you do it yourself, the rebate covers eligible materials, not your time. If you hire a licensed C-27 landscaper, up to $800 of labor can count.</p></details>
+        <details class="rb-faq"><summary>What does YardViz cost?</summary><p>Designing is free. The optional Project Pass ($29 once, 7-day refund) adds a printable plan and a lawn rebate pack for each design: it checks the design against the City's 60% coverage, 5-plant and water-use rules and drafts the plant coverage worksheet with botanical names. You still check the worksheet, add a source for each plant and draw the City's plan sketch. <a href="/plan.html#sample">See a sample plan</a>.</p></details>
         <details class="rb-faq"><summary>What happens after February 28, 2027?</summary><p>The higher $2.50 rate is for applications submitted by that date. Check the City's page for what applies after it.</p></details>
         <div class="rb-verify">
           <h3>Check it with the City</h3>
@@ -204,7 +211,7 @@
 
   <footer>
     <div class="wrap">
-      <p>YardViz is an independent design tool, not part of the City of Sacramento or any water agency. Each agency decides who qualifies and how much it pays. Rebate details last checked December 20, 2026 on the City's and County's official pages.</p>
+      <p>YardViz is an independent design tool, not part of the City of Sacramento or any water agency. Each agency decides who qualifies and how much it pays. City rebate details last checked December 26, 2026, and County details December 20, 2026, on their official pages.</p>
       <p class="small"><a href="/">Home</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a> · <a href="mailto:grant@yardviz.com">grant@yardviz.com</a> · © 2026 YardViz</p>
     </div>
   </footer>

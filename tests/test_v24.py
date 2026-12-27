@@ -135,7 +135,7 @@ def test_the_rebate_calculator_waits_for_a_city_customer():
     assert '<div id="rb-figures" hidden>' in html and 'id="rb-pick"' in html
     js = page("rebate.js")
     assert 'var show = pick === "city" && !CLOSED;' in js
-    assert "If your water comes from the City of Sacramento, it may pay up to" in page("design.js")
+    assert "Does the City of Sacramento send your water bill?" in page("design.js")
 
 
 # ---------- plan tables and the sample ----------

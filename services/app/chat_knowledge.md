@@ -54,14 +54,16 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 - Chat conversations are kept for 90 days, so Grant can follow up on questions and improve answers, then deleted.
 - To see, correct or delete your information, email grant@yardviz.com. YardViz doesn't sell personal information.
 
-## City of Sacramento lawn rebate (facts checked December 20, 2026; the City decides)
-- City of Sacramento water customers may get $2.50 per square foot of grass replaced with water-wise plants, up to $5,000 for a single-family home. Front, side and back yards count; apartments and HOAs can also qualify.
+## City of Sacramento lawn rebate (facts checked December 26, 2026; the City decides)
+- City of Sacramento water customers may get $2.50 per square foot of grass replaced with water-wise plants, up to $5,000 of eligible costs for a single-family home, first come, first served while funds last. Front, side and back yards count; apartments and HOAs can also qualify.
 - Applications are accepted September 1, 2026 through February 28, 2027.
 - You must be approved and pre-inspected BEFORE any work starts; work started earlier doesn't count. The grass must be present and maintained at the pre-inspection.
+- The rebate pays back planting, weed barrier, mulch and irrigation materials, plus at most $800 of labor by a licensed C-27 landscaper. Boulders, border materials, soil amendments, seeds, tools and a homeowner's own time aren't covered, so it never covers the whole project.
+- Dead lawn or dirt may get up to $1 per square foot instead of $2.50.
 - Artificial turf doesn't qualify. A smart irrigation controller is required unless you hand-water. You may keep some lawn with a barrier.
 - Project rules: non-invasive plants with very low or low water use only; at least 5 plants; at least 60% plant coverage at maturity for each converted area (plants outside the converted area don't count).
-- The application needs lawn photos, a landscape plan and a plant coverage worksheet listing each plant's botanical name, quantity and mature spread. The Project Pass rebate pack checks a design against these rules and drafts the worksheet.
-- After approval you have 120 days to finish, then submit receipts and a photo. The rebate is paid against receipts, usually about 12 weeks later.
+- The application needs lawn photos, a landscape plan and a plant coverage worksheet listing each plant's botanical name, quantity and mature spread. The Project Pass helps prepare the application until the February 28, 2027 deadline: its rebate pack checks a design against the City's main plant rules and drafts the worksheet. The homeowner checks the worksheet, adds a source for each plant, and measures and draws the City's landscape plan sketch (measurements, every plant's place, a legend). The Pass doesn't make that sketch, send the application or guarantee approval, and YardViz isn't approved by or part of the City.
+- After approval you have 120 days to finish, then submit itemized receipts and a photo and have a final inspection. The check usually comes within about 12 weeks of the inspection.
 - The application asks for lawn photos, a plant coverage worksheet and a landscape plan; a YardViz design can help with the plan.
 - Only City of Sacramento water customers qualify; many Elk Grove homes are served by other water agencies. Your water bill shows your provider.
 - Sacramento County Water Agency's Cash for Grass rebate is on hold until further notice.

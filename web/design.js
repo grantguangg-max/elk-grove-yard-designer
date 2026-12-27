@@ -2623,6 +2623,11 @@
     var offer = passOffer(), card = $("#next-step");
     $("#rp-open").href = "/plan.html#d=" + d.id;
     $("#rp-open").hidden = !pass.active_until;
+    // Until the City's deadline, a design that replaces lawn leads with the rebate application (ADR-0033).
+    var rebateFirst = !!offer && d.grass_sqft > 0 && Date.now() < REBATE_DEADLINE;
+    $("#rp-rebate").hidden = !rebateFirst;
+    $("#rp-general-title").hidden = rebateFirst;
+    $("#rp-general").hidden = rebateFirst;
     $("#rp-btn").hidden = !offer;
     $("#rp-form").hidden = true;
     setStatus($("#rp-form-status"), "");
@@ -2664,25 +2669,22 @@
     var n = (rs.changes || []).length;
     box.className = "rebate-offer is-" + rs.status;
     $("#rebate-offer-head").textContent = rs.status === "met"
-      ? "Preliminary rebate requirements met. If your water comes from the City of Sacramento, it may pay up to " + amount + " back."
+      ? "Does the City of Sacramento send your water bill? This design meets the City's main plant rules."
       : rs.status === "changes"
         ? "Your design needs " + n + (n === 1 ? " change" : " changes") + " to meet the City's rebate rules: " +
           rs.changes.join("; ").toLowerCase() + "."
-        : "Replacing about " + Number(d.grass_sqft).toLocaleString() + " sq ft of grass? If your water comes from the " +
-          "City of Sacramento, it may pay up to " + amount + " back, if the design meets the City's rules.";
-    var open = Date.now() < REBATE_DEADLINE;
+        : "Does the City of Sacramento send your water bill?";
     var offer = passOffer(), pass = (state.me && state.me.pass) || {};
     $("#rebate-offer-text").textContent =
-      (rs.status === "changes" ? "Once they're fixed, City of Sacramento water customers could get up to " + amount + ". "
-        : rs.status === "unchecked" ? "The City needs at least 60% plant coverage at maturity, with very low or low water plants. " : "") +
-      (open ? "Apply by February 28, 2027." : "Check the City's current rebate before you apply.") +
-      " Other water providers have their own programs, or none." +
-      (pass.active_until ? " Your rebate pack has the plant coverage worksheet and the City's steps."
-        : offer ? " The rebate pack checks this design against the City's rules and drafts the worksheet." : "");
+      "This design replaces about " + Number(d.grass_sqft).toLocaleString() + " sq ft of grass. For City of Sacramento " +
+      "water customers, the City's rebate could pay back up to " + amount + " of eligible costs, if " +
+      (rs.status === "changes" ? "the design is fixed and your application is approved. " : "your application is approved. ") +
+      "Apply by February 28, 2027, and wait for approval before removing any grass. Funds are limited." +
+      (pass.active_until ? " Your rebate pack has the draft plant coverage worksheet and the City's steps." : "");
     var btn = $("#rebate-btn"), link = $("#rebate-open");
     btn.hidden = !offer;
     link.hidden = !pass.active_until;
-    if (offer) { btn.textContent = "Get my rebate pack · " + offer.price; btn.disabled = false; }
+    if (offer) { btn.textContent = "Get my rebate worksheet — " + offer.price; btn.disabled = false; }
     if (pass.active_until) { link.href = "/plan.html#d=" + d.id; link.textContent = "Open my rebate pack"; }
     if (offer && "IntersectionObserver" in window) {
       if (rebateSeen) { rebateSeen.disconnect(); }
