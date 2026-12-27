@@ -830,3 +830,29 @@ def test_the_tree_before_the_bush_is_taken_out_in_the_second_drawing(monkeypatch
     own = worker.touch_up_instruction(r, prefs(features=["shade_tree"]))
     assert "move it well to the side" in own and "trunk and branches" not in own
     assert BUSH["label"] in worker.retry_emphasis({**r, "house_preserved": False}, prefs())
+
+
+def test_a_plan_never_trims_a_plant_that_stays():
+    said = "Trim the mature shrub neatly, add 3 Pacific Mist manzanita in front, in bark mulch. Clipped Westringia lines the walk."
+    plan = worker.clean_plan({**LOW, "zones": [{"where": "garage bed", "design": said}],
+                              "picture": "The neatly trimmed existing bush stands by the garage. Prune the large shrub. Sage fills the bed."},
+                             prefs(), STUCCO)
+    assert plan["zones"][0]["design"] == "Add 3 Pacific Mist manzanita in front, in bark mulch. Clipped Westringia lines the walk."
+    assert plan["picture"] == "The existing bush stands by the garage. Sage fills the bed."
+    assert worker.untrimmed("6 sage with steel edging and trim. Low plants.") == "6 sage with steel edging and trim. Low plants."
+    assert "Never plan to trim" in worker.yard_block(STUCCO)
+    assert "trimming is fine" not in worker.gemini_instruction(prefs(), SEEN, plants={"keep": [BUSH["label"]]})
+
+
+def test_the_drawing_that_keeps_the_bush_wins():
+    # The second v26.7 stucco test: the first drawing lost the bush, the second had it but looked less real.
+    lost = {**GOOD, "kept_items_present": False, "entry_clear": False}
+    assert worker.score({**GOOD, "realistic": False}) > worker.score(lost)
+
+
+def test_the_reviewer_knows_about_the_path_that_was_asked_for(monkeypatch):
+    asked = []
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (asked.append(question), dict(GOOD))[1])
+    worker.review(b"a", b"b", prefs(features=["path_walkway"]), {"new_path": "a 4 ft wide path of tan decomposed granite"})
+    worker.review(b"a", b"b", prefs(), {})
+    assert "meant to be there: a 4 ft wide path of tan decomposed granite" in asked[0] and "meant to be there" not in asked[1]

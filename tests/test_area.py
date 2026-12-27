@@ -307,7 +307,7 @@ def test_worker_removes_replaced_plants_and_names_the_kept_ones(design):  # noqa
     assert done["status"] == "done" and done["quality"]["kept_plants"] is True
     brief = design["calls"]["renders"][0]["instruction"]
     assert "REMOVE these plants completely" in brief and "Large shrub in front of the porch" in brief
-    assert "but not removed, replaced or moved): Young street trees" in brief
+    assert "not trimmed, removed, replaced or moved): Young street trees" in brief
     assert "which the homeowner chose to remove: Large shrub in front of the porch" in design["calls"]["reviews"][0]
     after = Image.open(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=done["design_key"])["Body"].read())).convert("RGB")
     # v26: nothing is pasted over the picture, not even the kept plants (ADR-0032)

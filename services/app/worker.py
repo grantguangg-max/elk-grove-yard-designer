@@ -359,7 +359,8 @@ def yard_block(yard, front=True, asked=False):
             for p in (yard or {}).get("plants") or [] if p.get("label")][:8]
     # v26.3: the planner didn't know which plants stay, so it put new ones in their place.
     stays = ("Plants the homeowner keeps, exactly where they are: " + "; ".join(kept) + ". Design around them and in front "
-             "of them. No zone, focal point or new plant takes their place, even if they look dry or untidy.\n"
+             "of them. No zone, focal point or new plant takes their place, even if they look dry or untidy. "
+             "Never plan to trim, prune or reshape them.\n"
              # v26.6: a new redbud planned right in front of a kept bush was drawn instead of the bush, twice.
              "Only low plants, under 2 feet tall, go in front of a kept shrub or beside it, so it stays in full view. "
              + (tree_line(yard, asked) or "A new tree or tall shrub stands in another part of the yard, at least 10 feet to the "
@@ -421,6 +422,24 @@ def as_list(value):
     return [str(x) for x in value if str(x).strip()] if isinstance(value, (list, tuple)) else []
 
 
+# v26.7: "trim the mature shrub neatly" in a zone gave a kept bush cut down to two round balls. Not "clipped Westringia",
+# which is a new plant.
+_CUT = r"(?:trim|prune|shear|clip|reshape|shape|thin(?: out)?|cut back)"
+TRIM_KEPT = re.compile(r"\b(?:(?:lightly|neatly|gently|carefully)\s+)?" + _CUT + r"\s+[^,.;]*\b(?:shrubs?|bush(?:es)?|hedges?|trees?|plants?|"
+                       r"branches|growth)\b[^,.;]*(?:[,;]\s*(?:and\s+|then\s+)?|(?=\.)|$)", re.IGNORECASE)
+TRIMMED_KEPT = re.compile(r"\b(?:(?:lightly|neatly|gently)\s+)?(?:trimmed|pruned|sheared|clipped)\s+(?=(?:existing|mature|kept|large|old)\b)",
+                          re.IGNORECASE)
+
+
+def untrimmed(text):
+    """A plan's text without the orders to trim a plant that stays."""
+    out = TRIMMED_KEPT.sub("", TRIM_KEPT.sub("", str(text or "")))
+    if out == str(text or ""):
+        return out
+    out = re.sub(r"(?:^|(?<=[.;]))\s*[.;](?=\s|$)", "", " ".join(out.split())).strip(" ,;")
+    return out[:1].upper() + out[1:]
+
+
 def clean_plan(plan, prefs, yard=None):
     """v25: take out objects the homeowner didn't ask for (arbors, birdbaths, benches, lights). The
     picture may not add them and the review fails a design that has them, so a plan that asked for
@@ -439,6 +458,11 @@ def clean_plan(plan, prefs, yard=None):
         dropped += len(parts) - len(kept)
         return " ".join(kept).strip(" ;")
 
+    if (yard or {}).get("plants"):
+        plan["zones"] = [{**z, "design": untrimmed(z.get("design"))} if isinstance(z, dict) else z for z in plan.get("zones") or []]
+        for key in ("picture", "design_summary", "visual_details", "focal_point"):
+            if plan.get(key):
+                plan[key] = untrimmed(plan[key])
     zones = []
     no_strip = curb_strip(prefs, yard) is False
     for z in plan.get("zones") or []:
@@ -564,7 +588,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
            'in the zones and the materials.\n' if walkway_line(prefs) else "") +
         '"screening_plants": up to 4 short descriptions of existing plants that hide part of the house, porch, '
         'windows, doors or fence in this photo (e.g. "large dark shrub in front of the right porch window"). '
-        'These stay in every zone (trimmed neatly is fine), because removing them would reveal something '
+        'These stay in every zone, untrimmed and at full size, because removing them would reveal something '
         'the photo never shows. [] if none.\n'
         '"focal_point": one sentence naming the single standout element and exactly where it goes, or "" if '
         'the budget or change level is too small for one.\n'
@@ -766,7 +790,7 @@ def kept_things(prefs, plan, plants):
     walks = [_phrase(x, 60) for x in (plants or {}).get("walks") or []][:4]
     out = named if len(named) >= 3 else named + STANDARD_KEEP
     if keep:
-        out.append("these plants, the same ones even where they look dry or untidy (light trimming is fine, but not removed, "
+        out.append("these plants, the same ones even where they look dry or untidy (at the same size and shape: not trimmed, removed, "
                    "replaced or moved): " + ", ".join(keep))
     if walks:
         out.append("these walks, uncovered and in the same material: " + ", ".join(walks))
@@ -886,9 +910,13 @@ def review(photo, image, prefs, plan=None, plants=None):
     removed = "; ".join((plants or {}).get("replace") or [])
     screening = "; ".join(as_list((plan or {}).get("screening_plants"))[:4]) or "none listed"
     stays = "; ".join(str(x)[:60] for x in ((plants or {}).get("keep") or [])[:8])
+    path = new_path(prefs, plan) or ("a new path to the door" if walkway_line(prefs) else "")
     question = (
         f"Requested style: {prefs['labels']['style']}. Things to keep: {keep}. "
         f"Plants that hide part of the house in the original: {screening}.\n"
+        # v26.7: it wasn't told, and took the path that was asked for as a strange strip on the ground.
+        + (f"The homeowner asked for a new path, so it is meant to be there: {path}. It is not a fault, not an added object and "
+           "not a change to the paving.\n" if path else "") +
         "First count what you see on the house in each image, then compare area by area. Return one JSON "
         "object with exactly these keys:\n"
         '"original_house": short inventory of the original: floors, windows per floor, doors, garage (door '
@@ -950,11 +978,12 @@ def _ok(r, key):
 def score(r):
     if not r:
         return 0
+    # v26.7: a kept plant counts as much as the house. At 1 a picture that had lost the bush won from one that had it.
     return (3 if r.get("house_preserved") else 0) + (3 if _ok(r, "garage_preserved") else 0) \
         + (2 if not r.get("hidden_revealed") else 0) \
         + (2 if _ok(r, "paving_preserved") else 0) + (1 if _ok(r, "outside_preserved") else 0) \
         + (1 if _ok(r, "entry_clear") else 0) \
-        + (1 if _ok(r, "kept_items_present") else 0) + (2 if r.get("realistic") else 0) \
+        + (3 if _ok(r, "kept_items_present") else 0) + (2 if r.get("realistic") else 0) \
         + (1 if _ok(r, "ground_finished") else 0) + sum(1 for k in ("new_paving", "wrong_path", "lawn_missing") if not r.get(k)) \
         + (2 if not r.get("added_objects") else 0) - (6 if r.get("scene_moved") else 0) \
         + min(5, max(0, int(r.get("style_match") or 0))) / 5

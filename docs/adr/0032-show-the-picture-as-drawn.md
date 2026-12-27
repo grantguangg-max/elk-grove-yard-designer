@@ -144,6 +144,11 @@ judge that from a photo, and in that yard no such place exists.
   plant from low plants at its foot. When a new tree covers only one side the measurement looks like brighter light, so then
   the reviewer, who is now asked about each kept plant by name, has to have seen it too.
 - A hidden plant is touched up like a lost one: the tree goes and the plant comes back.
+- **The first two v26.7 designs had no new tree**, and one kept the bush in full view. The other plan said "trim the mature shrub neatly",
+  and the picture cut it down to two round balls. Kept plants are no longer trimmed: not in the plan, not in the brief.
+- **A kept plant weighs as much as the house when the better of two drawings is chosen.** The second drawing had the bush back,
+  but the first one was used.
+- **The reviewer is told about the path the homeowner asked for.** It failed a good picture for a tan strip on the ground.
 - The room is judged on the safe side, so more yards get a design without a new tree.
 
 ## Consequences
