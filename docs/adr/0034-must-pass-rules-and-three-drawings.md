@@ -26,6 +26,12 @@ with a threshold, corrected instructions, a maximum number of tries, and the bes
 - **A close look before a plant counts as altered** (`worker.still_there`). On other houses the two together still flagged bushes with new
   flowers at their foot. So a flagged plant is cropped out of both pictures and asked about once more.
 - **A lawn is missing only when it isn't seen either.** One in a tree's shade measured zero. "Pathway" is no longer an added object.
+- **Side yards keep the walk they have.** Two real side yards scored 97 with part of their concrete gone. The brief said to keep the walk
+  and also to make a stepping-stone path. Now a side yard whose walk is outlined gets no second path (`side_walk`), and what covers that
+  walk is measured (`walk_lost`).
+- **Raised beds, sheds, gates and equipment** are named in the plan's keep list, and the open question lists the ones that are gone.
+- **Narrow side yards** are accepted from 10% yard in the photo instead of 25%, and a very small one gets the smallest size, 50 sq ft,
+  instead of the form's usual 600, which priced it far too high.
 - **`scripts/score_saved.py`** scores saved drawings again without drawing, to compare the checks with a verdict by eye.
 
 ## Consequences

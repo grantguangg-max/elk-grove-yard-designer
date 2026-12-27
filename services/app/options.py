@@ -73,6 +73,11 @@ SIDE_RULE = ("This is a side yard, mainly for getting through: keep a clear path
              "keep the gate usable, no turf, and nothing tall in front of windows. Raised beds, walls, fences, paving and "
              "equipment already in the photo stay exactly where they are, at the same size: don't add, move or mirror any.")
 
+# v27: told to keep the concrete and to make a stepping-stone path, both designs of one home took out part of the concrete.
+SIDE_WALK_STAYS = ("The paved walk that is already there is the way through. All of it stays: the same material, the same width and "
+                   "the same edges, bare and uncovered. Add no second path, stepping stones or pavers, on it or beside it. Only the "
+                   "unpaved ground beside it changes: a narrow planting bed of slim upright and low plants, in mulch or gravel.")
+
 BUDGETS = {
     "under_5k": {"label": "Under $5,000", "max": 5000},
     "5k_15k": {"label": "$5,000-$15,000", "max": 15000},
@@ -276,6 +281,8 @@ NO_NEW_PAVING = ("The paving is exactly the paving in the photo: every walk star
 def may_add_paving(prefs, plan=None):
     """True when the homeowner asked for a path or a patio, or the plan (and so its materials) has pavers in it, and
     always outside a front yard, where a finished middle or a side path can be paved. v26.3: two designs gained a concrete walk to the sidewalk that nobody asked for or priced."""
+    if prefs.get("side_walk"):                 # v27: a side yard that has its walk already
+        return bool({"path_walkway", "patio_seating"} & set(prefs.get("features") or []))
     planned = " ".join(str(z.get("design")) for z in (plan or {}).get("zones") or [] if isinstance(z, dict))
     return bool({"path_walkway", "patio_seating"} & set(prefs.get("features") or []) or PLANNED_PAVING.search(planned)
                 or path_kind(prefs) != "front")

@@ -20,6 +20,8 @@ from options import without_lawn
 MIN_SIDE = 320
 MAX_ASPECT = 2.5
 MIN_YARD_FRACTION = 0.25
+MIN_SIDE_FRACTION = 0.10     # v27: a narrow side yard is mostly wall, fence and walk, and nobody can step back in one
+SMALLEST_SQFT = 50           # the smallest size the form takes
 
 
 class PhotoRejected(Exception):
@@ -124,6 +126,9 @@ def measured_size(answer):
     area_ = num("yard_width_ft") * num("yard_depth_ft") * min(1.0, num("yard_share")) + min(600.0, num("strip_sqft"))
     if area_ >= 50:
         return int(round(area_ * 0.85, -1)), int(round(area_ * 1.15, -1))
+    if answer.get("area_guess") == "side" and area_ >= 5:
+        # v27: 18 sq ft beside a walk was thrown out, and the form then priced its usual 600.
+        return SMALLEST_SQFT, SMALLEST_SQFT + 10
     return int(num("sqft_low")), int(num("sqft_high"))
 
 
@@ -140,7 +145,7 @@ def decide(answer):
         return {"verdict": "reject", "message": (
             "This photo doesn't look like a yard. " + reason +
             " Please upload a photo of your front or back yard.").replace("  ", " ").strip()}
-    if num("yard_fraction", 1) < MIN_YARD_FRACTION:
+    if num("yard_fraction", 1) < (MIN_SIDE_FRACTION if answer.get("area_guess") == "side" else MIN_YARD_FRACTION):
         return {"verdict": "reject", "message": (
             "Only a small part of this photo shows the yard. Step back or turn so the yard fills "
             "most of the frame, then try again.")}

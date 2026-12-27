@@ -39,7 +39,7 @@ import plants as plant_list
 import trees
 from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
-                     PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
+                     PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
                      without_lawn)
 
@@ -234,6 +234,7 @@ def yard_from(saved, replace_labels=()):
             "garage": [points(i) for i in saved if isinstance(i, dict) and i.get("kind") == "garage_door" and i.get("points")],
             "door": [points(i) for i in saved if isinstance(i, dict) and i.get("kind") == "front_door" and i.get("points")],
             "all_plants": [points(p) for p in plants],
+            "walks": [points(w) for w in area.walks(saved)],
             "walk_ends_early": area.walk_ends_early(saved)}
 
 
@@ -322,6 +323,9 @@ def side_lines(prefs):
     if prefs.get("area") not in SIDE_AREAS:
         return []
     use = SIDE_USES.get(prefs.get("side_use") or "path", SIDE_USES["path"])
+    if prefs.get("side_walk"):
+        named = prefs.get("side_use") or "path"
+        return [SIDE_RULE, *([] if named == "path" else [f"What it is for: {use['label'].lower()}."]), SIDE_WALK_STAYS]
     return [SIDE_RULE, "Make it " + use["prompt"] + "."]
 
 
@@ -409,7 +413,9 @@ def curb_strip(prefs, yard):
 def settled(prefs, yard):
     """The homeowner's choices plus what the photo's outlines say, before anything is planned (also used by
     scripts/run_test_set.py)."""
-    return {**prefs, "keep": without_lawn(prefs.get("keep")), "curb_strip": curb_strip(prefs, yard)}
+    return {**prefs, "keep": without_lawn(prefs.get("keep")), "curb_strip": curb_strip(prefs, yard),
+            "side_walk": bool(prefs.get("area") in SIDE_AREAS and (yard or {}).get("walks")
+                              and "path_walkway" not in (prefs.get("features") or []))}
 
 
 def as_list(value):
@@ -577,7 +583,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         'garage door. Then each tree and large shrub that stays, as it really looks: where it stands, how high it reaches on '
         'the house, its color and shape, and any dry or bare part (e.g. "the airy gray-green shrub left of the garage door, '
         'as high as the door, with a dry brown lower half"). Then every driveway, walk, path, '
-        'landing and patio, short and narrow ones too, with where it really starts and ends: many walks run from the '
+        'landing and patio, short and narrow ones too, and every raised bed, planter box, shed, gate, AC unit, meter and hose bib, with where it really starts and ends: many walks run from the '
         'front door to the driveway and never reach the sidewalk. Never the lawn or bare ground that will change. Then the sidewalk, curb and '
         'street, fences, vehicles and neighboring houses, and the homeowner\'s keep items. Only what you can clearly '
         'see: leave out counts and details you are not sure of (e.g. "the narrow concrete path along the house from the front walk to the driveway").\n'
@@ -970,6 +976,8 @@ LOOK_SYSTEM = ("You compare two photos of the same yard. Image 1 is before, imag
                "Answer with JSON only.")
 # Not "partly replaced": it says that of nearly every shrub with new plants before it.
 CHANGED_STATES = ("cut back", "replaced", "hidden", "gone")
+BUILT = re.compile(r"\b(?:raised|planter|garden) ?(?:beds?|box(?:es)?)\b|\b(?:planters?|sheds?|gates?|a/?c|air condition\w*|meters?|steps|walls?|"
+                   r"patios?)\b", re.IGNORECASE)
 NOT_A_PATH = re.compile(r"\b(?:creek|stream|river ?rock|drainage|swale|lawn|bed)\b", re.IGNORECASE)
 
 
@@ -984,6 +992,9 @@ def look(photo, image, prefs, plants=None):
         '"ground": what covers the ground in image 2 between the street or driveway and the house, from left to right, in one sentence.\n'
         '"new_paths": a JSON list of the walking paths in image 2 that are not in image 1, each as "color and material, from where to '
         'where". A dry creek, a rock bed, a mulched bed or a strip of lawn is not a path. Many yards have none: then [].\n'
+        '"missing": a JSON list of the built things that stand in the yard in image 1 and are gone or much smaller in image 2: raised '
+        'beds, planter boxes, sheds, gates, AC units, meters, steps, walls, patios. No plants, and no loose things such as pots, '
+        'buckets, hoses, bins, bikes or grills. [] if all are there.\n'
         '"lawn": true if image 2 has mowed lawn of at least a few square feet in the yard, also when it lies in the shade of a tree.\n'
         + ('"plants": a JSON object with each of these plants of image 1 as a key, in exactly these words: ' + "; ".join(names)
            + '. The value is one of: "same" (also when low plants stand before its foot), "cut back" (clearly smaller or clipped to '
@@ -1005,6 +1016,9 @@ def with_look(r, seen, prefs):
     r = dict(r)
     if walkway_line(prefs) and isinstance(seen.get("new_paths"), list):
         r["new_path_seen"] = "; ".join(str(x) for x in seen["new_paths"] if str(x).strip() and not NOT_A_PATH.search(PATH_ENDS.sub("", str(x))))
+    built = [str(x)[:60] for x in as_list(seen.get("missing")) if BUILT.search(str(x))][:6]
+    if built:
+        r["built_missing"] = built
     if isinstance(seen.get("lawn"), bool):
         r["lawn_seen"] = seen["lawn"]
     if isinstance(seen.get("plants"), dict):
@@ -1081,13 +1095,13 @@ def _ok(r, key):
 
 # v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
 MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
-        "path_missing": 2, "wrong_path": 1, "lawn_missing": 1}
+        "built_missing": 2, "path_missing": 2, "wrong_path": 1, "lawn_missing": 1}
 # Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
 # only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
 POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
           "ground_finished": 11, "new_paving": 11}
 STYLE_POINTS, PASS_POINTS = 15, 92
-BAD_WHEN_TRUE = {"scene_moved", "hidden_revealed", "path_missing", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+BAD_WHEN_TRUE = {"built_missing", "scene_moved", "hidden_revealed", "path_missing", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
 
 
 def _fails(r, key):
@@ -1178,6 +1192,8 @@ def measured(r, facts, walks):
         r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
     if r.get("new_path_seen") is not None and not str(r["new_path_seen"]).strip():
         r["path_missing"] = True
+    if (facts.get("walk_lost") or 0) > compose.WALK_LOST:
+        r["paving_preserved"] = False
     if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE \
             and r.get("lawn_seen") is not True:           # v27: a clear lawn under a tree measured zero
         r["lawn_missing"] = True
@@ -1207,7 +1223,7 @@ def all_problems(reviews):
         for k in (*MUST, *POINTS):
             if _fails(r, k):
                 out[k] = r[k] if k in BAD_WHEN_TRUE else False
-        for k in ("gone", "hidden", "altered", "added_names"):
+        for k in ("gone", "hidden", "altered", "added_names", "built_missing"):
             out[k] = list(dict.fromkeys([*(out.get(k) or []), *(r.get(k) or [])]))
     return out
 
@@ -1234,6 +1250,8 @@ def friendly_note(r):
         return "Something that isn't part of the garden may have been added."
     if r.get("lawn_missing"):
         return "The picture leaves out the lawn you wanted to keep."
+    if r.get("built_missing"):
+        return "Something that stands in your yard is missing from the picture."
     if r.get("path_missing"):
         return "The picture leaves out the new path you asked for."
     if r.get("wrong_path"):
@@ -1282,6 +1300,8 @@ def retry_emphasis(r, prefs, edit=False):
         fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
     if r.get("lawn_missing"):
         fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
+    if r.get("built_missing"):
+        fixes.append("It took out things that stay: " + ", ".join(r["built_missing"]) + ". Keep each one where it is, at the same size.")
     if r.get("path_missing"):
         fixes.append("It left out the new path the homeowner asked for. " + walkway_line(prefs))
     if r.get("wrong_path"):
@@ -1323,7 +1343,7 @@ def can_touch_up(r):
     """True when the house and the style are right, and what is wrong can be taken away or put back."""
     if not r or r.get("scene_moved"):
         return False
-    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, **{k: True for k in FIXABLE}}
+    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, "built_missing": [], **{k: True for k in FIXABLE}}
     if r.get("garage_fixable"):
         good["garage_preserved"] = True
     return passed(good) and not passed(r)
@@ -1348,6 +1368,9 @@ def touch_up_instruction(r, prefs):
                      "tall shrub in front of the door. Show the bare paving there, at its full width, as in the second image."
                      + (" The new path to the door was asked for and stays as it is drawn."
                         if "path_walkway" in (prefs.get("features") or []) else ""))
+    if r.get("built_missing"):
+        lines.append("- Put these back exactly as they are in the second image, in the same place and at the same size: "
+                     + ", ".join(r["built_missing"]) + ".")
     if r.get("path_missing"):
         lines.append("- The new path the homeowner asked for is missing. " + walkway_line(prefs))
     if r.get("wrong_path"):
@@ -1404,7 +1427,7 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     names = {str(x) for x in (plants or {}).get("keep") or []}
     kept = [p for p in yard.get("plants") or [] if p["label"] in names]
     facts = compose.fidelity(base, image, yard.get("areas"), fit, street=street, kept=kept, garage=yard.get("garage") or (),
-                             plants=yard.get("all_plants") or ())
+                             plants=yard.get("all_plants") or (), walks=yard.get("walks") if prefs.get("side_walk") else ())
     if not all_new_ground(prefs):
         facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
     facts["path"] = loose_path(prefs, plan)
@@ -1522,7 +1545,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "marked": mask is not None,
         "kept_plants": keep is not None,
         **({"moved": True} if best["facts"].get("moved") else {}),
-        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if best["facts"].get(k) is not None},
+        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
         **({"added": r["added_names"][:6]} if r and r.get("added_names") else {}),
         **({"altered": r["altered"]} if r and r.get("altered") else {}),

@@ -9,11 +9,11 @@ import align
 import gemini
 import worker
 import compose
-from PIL import ImageDraw
+from PIL import Image, ImageDraw
 from test_paving import _noise, jpeg
 
 ALL_MUST = {"scene_moved": True, "house_preserved": False, "garage_preserved": False, "kept_items_present": False, "hidden_revealed": True,
-            "path_missing": True, "wrong_path": "tan granite", "lawn_missing": True}
+            "path_missing": True, "wrong_path": "tan granite", "lawn_missing": True, "built_missing": ["raised bed"]}
 ALL_POINTS = {"entry_clear": False, "paving_preserved": False, "realistic": False, "added_objects": True, "outside_preserved": False,
               "ground_finished": False, "new_paving": True}
 
@@ -169,3 +169,53 @@ def test_a_lawn_in_the_shade_counts_when_it_is_seen():
     assert worker.broken_rules(worker.measured(worker.with_look(GOOD, {"lawn": False}, part), facts, [])) == ["lawn_missing"]
     assert worker.broken_rules(worker.measured(GOOD, facts, [])) == ["lawn_missing"]
     assert worker.passed(worker.measured(worker.with_look(GOOD, {"lawn": True}, part), facts, []))
+
+
+# ---------- side yards: two real ones lost part of their concrete and their raised beds, and scored 97 ----------
+
+SIDE = prefs(area="left", side_use="path", lawn="no_lawn", change="balanced", labels={"style": "California native", "area": "Left side yard"})
+CONCRETE = [[300, 600], [700, 600], [700, 1000], [300, 1000]]
+
+
+def side_yard(walk=True):
+    saved = [{"kind": "area", "label": "gravel strip along the fence", "points": [[0, 600], [300, 600], [300, 1000], [0, 1000]]}]
+    return worker.yard_from(saved + ([{"kind": "walk", "label": "concrete walk", "points": CONCRETE}] if walk else []))
+
+
+def test_a_side_yard_with_a_walk_gets_no_second_path():
+    has, bare = worker.settled(SIDE, side_yard()), worker.settled(SIDE, side_yard(walk=False))
+    assert has["side_walk"] and not bare["side_walk"] and not worker.settled(prefs(), side_yard())["side_walk"]
+    brief = worker.gemini_instruction(has, {})
+    assert "All of it stays" in brief and "a 3 ft stepping-stone or gravel path" not in brief and "Add no new walk" in brief
+    assert "a 3 ft stepping-stone or gravel path" in worker.gemini_instruction(bare, {})
+    assert "What it is for: dog run." in worker.side_lines({**has, "side_use": "dog"})
+    assert not worker.settled({**SIDE, "features": ["path_walkway"]}, side_yard())["side_walk"]          # asked for a new one
+
+
+def test_a_narrowed_side_walk_fails():
+    base = Image.new("RGB", (800, 600), (120, 100, 80))
+    ImageDraw.Draw(base).rectangle((240, 360, 560, 600), fill=(185, 185, 182))
+    narrow = base.copy()
+    _noise(ImageDraw.Draw(narrow), (240, 360, 340, 600), (90, 130, 60), 30, 41, step=6)
+
+    def lost(picture):
+        return compose.fidelity(base, jpeg(picture), None, FIT, street=False, walks=[CONCRETE])["walk_lost"]
+    assert lost(base) == 0 and lost(narrow) > 0.2
+    r = worker.measured(GOOD, {"walk_lost": lost(narrow)}, [])
+    assert worker.failed_checks(r) == ["paving_preserved"] and worker.passed(worker.measured(GOOD, {"walk_lost": 0.05}, []))
+
+
+def test_raised_beds_that_are_gone_are_put_back():
+    r = worker.with_look(GOOD, {"missing": ["two wooden raised beds", "green bucket", "hose reel"]}, SIDE)
+    assert worker.broken_rules(r) == ["built_missing"] and r["built_missing"] == ["two wooden raised beds"] and worker.can_touch_up(r)
+    assert "two wooden raised beds" in worker.touch_up_instruction(r, SIDE) and "two wooden raised beds" in worker.retry_emphasis(r, SIDE)
+    assert worker.passed(worker.with_look(GOOD, {"missing": ["terracotta pot"]}, SIDE))
+
+
+def test_a_narrow_side_yard_is_let_in_and_gets_its_own_size():
+    import photo_check
+    seen = {"is_yard": True, "area_guess": "side", "yard_fraction": 0.2, "yard_width_ft": 4, "yard_depth_ft": 30, "yard_share": 0.15}
+    out = photo_check.decide(seen)
+    assert out["verdict"] == "ok" and (out["prefill"]["sqft_low"], out["prefill"]["sqft_high"]) == (50, 60)
+    assert photo_check.decide({**seen, "area_guess": "front"})["verdict"] == "reject"
+    assert photo_check.decide({**seen, "yard_fraction": 0.05})["verdict"] == "reject"

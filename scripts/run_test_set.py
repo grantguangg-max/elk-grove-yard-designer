@@ -52,7 +52,7 @@ from options import FEATURES, STYLES, validate_prefs  # noqa: E402
 
 OUT = ROOT / "output" / "test-set"
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
-FACTS_VERSION = 6      # raise when the photo check's questions change, so saved answers aren't reused
+FACTS_VERSION = 7      # raise when the photo check's questions change, so saved answers aren't reused
 RENDER_COST = {"gemini-3.1-flash-image": 0.067}.get(CONTEXT["geminiModel"], 0.034)   # one 1K picture, December 2026
 OTHER_COST = 0.02      # the plan, the reviews and the outlines, roughly
 
