@@ -142,3 +142,30 @@ def test_the_flat_stone_over_a_planned_dry_creek_is_not_an_object():
     creek = {"picture": "A dry creek of river rock, crossed by a flat stone slab.", "zones": []}
     assert worker.truly_added(["small wooden bridge or culvert", "wooden bench"], prefs(), creek) == ["wooden bench"]
     assert worker.truly_added(["small wooden bridge"], prefs(), {}) == ["small wooden bridge"]
+
+
+def test_a_close_look_decides_about_a_plant_that_may_have_changed(monkeypatch):
+    base, answers, sizes = garage_scene(), [], []
+
+    def ask(images, system, question, **k):
+        sizes.append([len(i) for i in images])
+        return answers.pop(0)
+    monkeypatch.setattr(worker.ai, "ask_json", ask)
+    photo, picture = align.to_jpeg(base), jpeg(planted(base))
+
+    def judged(verdict):
+        answers[:] = [dict(GOOD), {"plants": {LABEL: "replaced"}}, verdict]
+        return worker.judge(photo, picture, prefs(), {}, {"keep": [LABEL]}, {"plants": [BUSH]}, {"part_changed": [LABEL]})
+    assert worker.passed(judged({"verdict": "same"}))
+    assert judged({"verdict": "Replaced"})["altered"] == [LABEL]
+    assert sizes[2][0] < sizes[0][0] / 2                                     # only that corner of the photo
+    answers[:] = [dict(GOOD), {"plants": {LABEL: "replaced"}}]
+    assert worker.passed(worker.judge(photo, picture, prefs(), {}, {"keep": [LABEL]}, {"plants": [BUSH]}, {})) and not answers
+
+
+def test_a_lawn_in_the_shade_counts_when_it_is_seen():
+    facts = {"lawn_stays": True, "lawn": 0.0}
+    part = prefs(lawn="replace_part")
+    assert worker.broken_rules(worker.measured(worker.with_look(GOOD, {"lawn": False}, part), facts, [])) == ["lawn_missing"]
+    assert worker.broken_rules(worker.measured(GOOD, facts, [])) == ["lawn_missing"]
+    assert worker.passed(worker.measured(worker.with_look(GOOD, {"lawn": True}, part), facts, []))

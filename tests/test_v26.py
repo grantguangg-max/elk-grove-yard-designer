@@ -379,7 +379,7 @@ def test_furniture_on_a_patio_that_was_asked_for_passes(monkeypatch):
     ("birdbath near the roses", [], "a birdbath by the roses", False), ("raised wooden planter box", ["vegetable_beds"], "", False),
     ("none", [], "", False), ("", [], "", False),
     ("decomposed granite path from sidewalk to porch", [], "", False), ("tan path with steel edging", [], "", False),
-    ("decomposed granite strip", [], "", False), ("dry creek bed", [], "", False), ("path light from a kit", [], "", True),
+    ("brick pathway to front door", [], "", False), ("decomposed granite strip", [], "", False), ("dry creek bed", [], "", False), ("path light from a kit", [], "", True),
     ("wooden bench with steel edging", [], "", True), ("fence from the garage to the walk", [], "", True),
 ])
 def test_what_counts_as_an_added_object(name, features, notes, added):

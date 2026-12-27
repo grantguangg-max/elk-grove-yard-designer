@@ -23,6 +23,9 @@ with a threshold, corrected instructions, a maximum number of tries, and the bes
   asked for. Asked about "the path that was asked for", the reviewer described it from the request in a picture that had none.
   A plant counts as altered when that answer and the measurement of its lower half (`part_changed`) agree: the answer alone was wrong
   about an intact bush in 4 of 12 pictures. An altered plant weighs a little less than one that is gone or hidden.
+- **A close look before a plant counts as altered** (`worker.still_there`). On other houses the two together still flagged bushes with new
+  flowers at their foot. So a flagged plant is cropped out of both pictures and asked about once more.
+- **A lawn is missing only when it isn't seen either.** One in a tree's shade measured zero. "Pathway" is no longer an added object.
 - **`scripts/score_saved.py`** scores saved drawings again without drawing, to compare the checks with a verdict by eye.
 
 ## Consequences

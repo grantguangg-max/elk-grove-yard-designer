@@ -23,6 +23,7 @@ import time
 from decimal import Decimal
 
 from botocore.exceptions import ClientError
+from PIL import Image
 
 import ai
 import align
@@ -976,13 +977,14 @@ def look(photo, image, prefs, plants=None):
     """A second, open question (v27). Told about the path that was asked for, the reviewer described it from the request in a
     picture that had none, twice. This one isn't told: it says which paths and which of the plants it sees."""
     names = [str(x)[:60] for x in (plants or {}).get("keep") or []][:8]
-    if not names and not walkway_line(prefs):
+    if not names and not walkway_line(prefs) and not lawn_line(prefs):
         return {}
     question = (
         "Return one JSON object with exactly these keys:\n"
         '"ground": what covers the ground in image 2 between the street or driveway and the house, from left to right, in one sentence.\n'
         '"new_paths": a JSON list of the walking paths in image 2 that are not in image 1, each as "color and material, from where to '
         'where". A dry creek, a rock bed, a mulched bed or a strip of lawn is not a path. Many yards have none: then [].\n'
+        '"lawn": true if image 2 has mowed lawn of at least a few square feet in the yard, also when it lies in the shade of a tree.\n'
         + ('"plants": a JSON object with each of these plants of image 1 as a key, in exactly these words: ' + "; ".join(names)
            + '. The value is one of: "same" (also when low plants stand before its foot), "cut back" (clearly smaller or clipped to '
            'another shape), "partly replaced" (part of it is now another plant), "replaced", "hidden" (behind a new tree or shrub), "gone".\n'
@@ -1003,6 +1005,8 @@ def with_look(r, seen, prefs):
     r = dict(r)
     if walkway_line(prefs) and isinstance(seen.get("new_paths"), list):
         r["new_path_seen"] = "; ".join(str(x) for x in seen["new_paths"] if str(x).strip() and not NOT_A_PATH.search(PATH_ENDS.sub("", str(x))))
+    if isinstance(seen.get("lawn"), bool):
+        r["lawn_seen"] = seen["lawn"]
     if isinstance(seen.get("plants"), dict):
         r["plant_states"] = {str(k): str(v).lower() for k, v in seen["plants"].items()}
     return r
@@ -1020,6 +1024,46 @@ def without_path_talk(text, prefs):
         return text
     parts = re.split(r"(?<=[.;])\s+", text)
     return " ".join(x for x in parts if not re.search(r"\b(?:paths?|hardscape|decomposed granite|edging)\b", x, re.IGNORECASE))
+
+
+def still_there(photo, image, plant):
+    """A close look at one kept plant, before and after (v27). In the whole picture the reviewer took bushes with flowers
+    at their foot for new ones, and they measure like a bush whose lower half was replaced."""
+    left, top, right, bottom = area._bbox(plant["points"])
+    wide, high = (right - left) * 0.25, (bottom - top) * 0.25
+    crops = []
+    for data in (photo, image):
+        whole = Image.open(io.BytesIO(data)).convert("RGB")
+        w, h = whole.size
+        crop = whole.crop((round(max(0, left - wide) / 1000 * w), round(max(0, top - high) / 1000 * h),
+                           round(min(1000, right + wide) / 1000 * w), round(min(1000, bottom + high) / 1000 * h)))
+        crops.append(align.to_jpeg(crop, 90))
+    question = (
+        f"Both images are a close-up of the same spot in a yard, before and after planting. In image 1 look at this plant: "
+        f"{str(plant['label'])[:60]}.\nReturn one JSON object with exactly these keys:\n"
+        '"before": its height, width, outline and leaf color in image 1, in a few words.\n'
+        '"after": the same for what stands in that spot in image 2, its lower half too.\n'
+        '"verdict": "same" if it is still the same plant at about the same height, width and outline. New flowers, grasses or rocks in '
+        'front of its foot, and other light, are still "same". "cut back" if it is clearly smaller or clipped to another shape. "replaced" '
+        'if all of it or its lower half is now another plant.')
+    try:
+        seen = ai.ask_json(crops, LOOK_SYSTEM, question, max_tokens=300, temperature=0.0, label="close_up",
+                           model_id=os.environ.get("REVIEW_MODEL_ID") or None)
+    except (ValueError, KeyError, ClientError) as err:
+        log("close_up_failed", error=type(err).__name__)
+        return True                                       # not sure: never fail a picture for it
+    return not isinstance(seen, dict) or str(seen.get("verdict", "")).lower().strip() not in ("cut back", "replaced")
+
+
+def judge(photo, image, prefs, plan, plants, yard, facts):
+    """Everything that is asked and measured about one drawing (also used by scripts/score_saved.py)."""
+    r = with_look(review(photo, image, prefs, plan, plants), look(photo, image, prefs, plants), prefs)
+    if r:
+        suspects = altered_plants(r, facts)
+        cleared = {p["label"] for p in (yard or {}).get("plants") or []
+                   if p["label"] in suspects and p.get("points") and still_there(photo, image, p)}
+        facts["part_changed"] = [x for x in facts.get("part_changed") or [] if x not in cleared]
+    return measured(r, facts, (plants or {}).get("walks"))
 
 
 def settle_objects(r, prefs, plan=None):
@@ -1134,7 +1178,8 @@ def measured(r, facts, walks):
         r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
     if r.get("new_path_seen") is not None and not str(r["new_path_seen"]).strip():
         r["path_missing"] = True
-    if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE:
+    if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE \
+            and r.get("lawn_seen") is not True:           # v27: a clear lawn under a tree measured zero
         r["lawn_missing"] = True
     if facts.get("street") and covered is not None:
         if covered > compose.PAVING_COVERED:
@@ -1436,12 +1481,10 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         settings = "gemini" + (" (touch-up)" if touch_up else " (firmer)" if emphasis else "")
         renders += 1
         try:
-            result = review(photo, image, prefs, plan, plants)
-            if not edit:
-                result = with_look(result, look(photo, image, prefs, plants), prefs)
+            result = measured(review(photo, image, prefs, plan, plants), facts, None) if edit \
+                else judge(photo, image, prefs, plan, plants, yard, facts)
         except (ValueError, KeyError):
             result = None  # couldn't read the review: keep the image, mark it unchecked
-        result = measured(result, facts, (plants or {}).get("walks"))
         if result and not passed(result):
             log("review_failed", settings=settings, failed=", ".join(failed_checks(result)),
                 added="; ".join(result.get("added_names") or [])[:200], issues=str(result.get("issues", ""))[:200])

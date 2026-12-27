@@ -239,7 +239,7 @@ FEATURE_WORDS = {
     "synthetic_turf": r"turf",
 }
 LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
-                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
+                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|pathways?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
                          r"(?:planting|garden|flower|mulch|mulched|creek) beds?|dry creeks?|(?:stone|rock) slabs?)"
                          r"(?:\s+(?:strips?|surfaces?|borders?|hardscape))?$", re.IGNORECASE)
 

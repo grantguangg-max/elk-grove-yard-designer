@@ -25,11 +25,10 @@ def score_one(folder, result, raw, website):
     data = raw.read_bytes()
     image, fit = align.match_to(base, data)
     image, _fit, found = worker._faithful(base, data, image, fit, prefs, plants, yard, plan)
-    seen = worker.look(jpeg, image, prefs, plants)
-    r = worker.measured(worker.with_look(worker.review(jpeg, image, prefs, plan, plants), seen, prefs), found, plants["walks"])
+    r = worker.judge(jpeg, image, prefs, plan, plants, yard, found)
     return {"run": folder.name, "drawing": raw.name, "passed": worker.passed(r), "rules_broken": worker.broken_rules(r),
             "points": worker.points(r), "failed": worker.failed_checks(r), "gone": r.get("gone") or [], "hidden": r.get("hidden") or [],
-            "altered": r.get("altered") or [], "look": seen, "part_changed": found.get("part_changed") or [],
+            "altered": r.get("altered") or [], "plant_states": r.get("plant_states"), "lawn_seen": r.get("lawn_seen"), "part_changed": found.get("part_changed") or [],
             "added": r.get("added_names") or [], "path_seen": r.get("new_path_seen"), "issues": r.get("issues", ""),
             "measured": {k: v for k, v in found.items() if isinstance(v, (int, float, bool))}}
 
