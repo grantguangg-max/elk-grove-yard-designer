@@ -239,12 +239,15 @@ FEATURE_WORDS = {
     "synthetic_turf": r"turf",
 }
 LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
-                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|walkways?|lawn|turf|succulents?|agaves?|"
-                         r"(?:planting|garden|flower|mulch|mulched) beds?)$", re.IGNORECASE)
+                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
+                         r"(?:planting|garden|flower|mulch|mulched|creek) beds?|dry creeks?|(?:stone|rock) slabs?)"
+                         r"(?:\s+(?:strips?|surfaces?|borders?|hardscape))?$", re.IGNORECASE)
 
 
-# "path light by the lawn" is a light: what comes after these words is only where it stands.
-PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front)\b.*$",
+# "path light by the lawn" is a light: what comes after these words is only where it stands. v26.7: "granite path from the
+# sidewalk to the porch" counted as an object, and the second drawing took the path out.
+PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front|from|to|toward|"
+                   r"leading|running|through|connecting|with (?:\w+ ){0,2}edging)\b.*$",
                    re.IGNORECASE)
 
 

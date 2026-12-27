@@ -20,7 +20,7 @@ python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r requirements-dev.tx
 /tmp/venv/bin/python -m pytest -q
 ```
 
-All tests must pass (445 at v26.6, about 2 minutes). They need no AWS account and make no paid calls. Paste the last line
+All tests must pass (478 at v26.7, about 2 minutes). They need no AWS account and make no paid calls. Paste the last line
 of the result in the pull request.
 
 `scripts/run_test_set.py` draws real pictures. It needs Grant's AWS login and costs about 5 to 9 cents a design, so write
@@ -34,6 +34,7 @@ the exact command for him instead of running it.
 | `services/app/api.py` | The API |
 | `services/app/worker.py` | Makes a design: plan, brief, picture, checks |
 | `services/app/compose.py`, `area.py` | Measures the picture against the photo |
+| `services/app/trees.py` | Decides whether a new tree has room |
 | `services/app/estimate.py` | Every cost number. The model never sets a price |
 | `services/app/options.py` | Styles, features and the choices in the form |
 | `infra/` | AWS CDK in Python, region us-east-2, settings in `infra/cdk.json` |

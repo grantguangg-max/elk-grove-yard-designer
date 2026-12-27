@@ -128,8 +128,7 @@ def run_one(photo, style, folder, features=(), website=False):
     prefs = worker.settled(prefs, yard)
     mask, plants = keep_mask(facts["outlines"], base.size)
     cost = estimate.compute(prefs)
-    plan = worker.clean_plan(worker.make_plan(jpeg, prefs, cost, facts["check"].get("summary", ""), yard=yard),
-                             prefs, yard)
+    plan = worker.plan_design(jpeg, prefs, cost, facts["check"].get("summary", ""), yard=yard)
     # Keep Gemini's own pictures: changes to how they're put together can be tried on them for free.
     sent, ask = [], gemini.edit_image
 
@@ -147,7 +146,7 @@ def run_one(photo, style, folder, features=(), website=False):
     return {"name": name, "photo": photo.stem, "style": style, "passed": bool(quality["passed"]),
             "renders": int(quality["renders"]), "style_match": int(quality["style_match"]),
             "moved": bool(quality.get("moved")), **{k: float(quality[k]) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if k in quality},
-             "gone": list(quality.get("gone") or []),
+             "gone": list(quality.get("gone") or []), "hidden": list(quality.get("hidden") or []), "added": list(quality.get("added") or []),
             "failed": list(quality.get("failed") or []), "issues": quality.get("issues", ""), "sqft": prefs["sqft"], "estimate": [int(cost["low"]), int(cost["high"])],
             "zones": [f"{z.get('where')}: {z.get('design')}" for z in plan.get("zones") or []],
             "brief": worker.gemini_instruction(prefs, plan, plants=plants)}
