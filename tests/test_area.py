@@ -44,7 +44,8 @@ def test_polygons_are_read_in_whichever_order_matches_their_box():
     inbox = {"box_2d": box, "label": "strip", "mask": [[0, 0], [1000, 0], [1000, 1000], [0, 1000]]}
     box_only = {"box_2d": [0, 0, 100, 100], "label": "gravel"}
     out = area.clean_polygons([yx, xy, inbox, box_only, "junk", {"mask": [[1, 2]]}])
-    assert [a["label"] for a in out] == ["strip", "strip", "strip", "gravel"]
+    assert [a["label"].split(" (")[0] for a in out] == ["strip", "strip", "strip", "gravel"]
+    assert len({a["label"] for a in out}) == 4              # v25.3: no two things share a name
     assert out[0]["points"][0] == [450, 735] and out[1]["points"] == out[0]["points"]
     assert out[2]["points"] == [[445, 730], [1000, 730], [1000, 860], [445, 860]]
     assert out[3]["points"] == [[0, 0], [100, 0], [100, 100], [0, 100]]
@@ -81,6 +82,28 @@ def test_design_with_a_marked_area_and_its_variant(sent):  # noqa: F811
     assert view.mode == "RGBA"
     got = body_of(guest_call("GET /api/designs/{id}", cookies=cookies, path={"id": design_id}))
     assert got["mask_url"]
+
+
+def painted_mask_data_url(width=1024, height=768, strokes=400, seed=7):
+    """Like a real painted area: hundreds of overlapping brush dabs with ragged edges."""
+    import random
+    from PIL import ImageDraw
+    rng = random.Random(seed)
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    for _ in range(strokes):
+        x, y, r = rng.randint(0, width), rng.randint(height // 2, height), rng.randint(6, 40)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255))
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+def test_a_realistic_painted_area_fits_in_the_request(sent):  # noqa: F811
+    data = painted_mask_data_url()
+    assert len(data) > 8192  # bigger than the old 8 KB request limit
+    _, response = guest_design(mask=data)
+    assert response["statusCode"] == 200, response["body"]
 
 
 def test_marking_almost_nothing_is_refused(sent):  # noqa: F811
@@ -202,3 +225,107 @@ def test_segment_yard_steps_down_thinking_levels_the_model_refuses(monkeypatch):
     assert levels == ["low", "minimal"]
     gemini.segment_yard(b"jpeg")
     assert levels == ["low", "minimal", "minimal"]  # remembered
+
+
+# ---------- v18: plants to keep or replace, and the two routes ----------
+
+def test_suggestion_splits_areas_and_plants_with_ids():
+    items = [
+        {"box_2d": [500, 0, 1000, 1000], "mask": [[500, 0], [500, 1000], [1000, 1000]], "label": "lawn", "kind": "area"},
+        {"box_2d": [300, 600, 600, 800], "mask": [[300, 600], [300, 800], [600, 800]], "label": "shrub", "kind": "plant"},
+        {"box_2d": [300, 100, 600, 300], "mask": [[300, 100], [300, 300], [600, 300]], "label": "tree", "kind": "plant"},
+    ]
+    out = area.clean_polygons(items)
+    assert [(o["kind"], o["id"]) for o in out] == [("area", "a1"), ("plant", "p1"), ("plant", "p2")]
+    areas, plants = area.split(out)
+    assert [a["label"] for a in areas] == ["lawn"] and [p["label"] for p in plants] == ["shrub", "tree"]
+    # Saved before plants existed: all areas, ids filled in.
+    assert area.split([{"label": "old", "points": [[0, 0], [1, 0], [1, 1]]}])[0][0]["id"] == "a1"
+
+
+@pytest.fixture
+def sample_photo(sent):  # noqa: F811
+    s3 = boto3.client("s3", region_name=REGION)
+    s3.put_object(Bucket=BUCKET, Key="samples/sample-yard.jpg", Body=make_jpeg(gps=False))
+    check = json.loads(open("samples/sample-yard.json").read())
+    s3.put_object(Bucket=BUCKET, Key="samples/sample-yard.json", Body=json.dumps(check).encode())
+    started = guest_call("POST /api/sample", {"agree": True})
+    return [started["cookies"][0].split(";")[0]], body_of(started)["photoId"]
+
+
+def _design(cookies, photo_id, **extra):
+    return guest_call("POST /api/designs", {**PREFS, "photoId": photo_id, "keep": [], **extra}, cookies=cookies)
+
+
+def test_sample_suggestion_lists_its_plants(sample_photo):
+    cookies, photo_id = sample_photo
+    got = body_of(guest_call("POST /api/photos/{id}/area", {}, cookies=cookies, path={"id": photo_id}))
+    assert [p["id"] for p in got["plants"]] == ["p1", "p2", "p3", "p4"]
+    assert got["plants"][0]["label"] == "Large shrub in front of the porch"
+
+
+def test_mark_route_adds_replaced_plants_and_cuts_out_kept_ones(sample_photo):
+    cookies, photo_id = sample_photo
+    # Paint only the bottom strip; replace the porch shrub (p1); keep the rest.
+    response = _design(cookies, photo_id, route="mark", replace=["p1"], mask=mask_data_url(1024, 768, (0, 690, 1024, 768)))
+    assert response["statusCode"] == 200, response["body"]
+    stored = table().get_item(Key={"pk": f"DESIGN#{body_of(response)['id']}"})["Item"]
+    assert stored["route"] == "mark" and stored["replace_labels"] == ["Large shrub in front of the porch"]
+    assert "Young street trees" in stored["keep_labels"]
+    s3 = boto3.client("s3", region_name=REGION)
+    mask = Image.open(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=stored["mask_key"])["Body"].read()))
+    keep = Image.open(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=stored["keep_mask_key"])["Body"].read()))
+    scale = mask.width / 1126
+    assert mask.getpixel((int(800 * scale), int(420 * scale))) == 255        # the replaced shrub is in
+    assert mask.getpixel((int(1010 * scale), int(740 * scale))) == 0          # the kept tree cuts the strip
+    assert keep.getpixel((int(1010 * scale), int(430 * scale))) == 255
+
+
+def test_auto_route_needs_no_mask_and_keeps_plants(sample_photo):
+    cookies, photo_id = sample_photo
+    response = _design(cookies, photo_id, route="auto", replace=["p3"])
+    assert response["statusCode"] == 200, response["body"]
+    stored = table().get_item(Key={"pk": f"DESIGN#{body_of(response)['id']}"})["Item"]
+    assert stored["route"] == "auto" and "mask_key" not in stored and stored["keep_mask_key"]
+    assert stored["replace_labels"] == ["Low shrubs along the bed"]
+    bad = _design(cookies, photo_id, route="mark")
+    assert bad["statusCode"] == 400  # the mark route needs an area
+
+
+def test_worker_removes_replaced_plants_and_names_the_kept_ones(design):  # noqa: F811
+    s3 = design["s3"]
+    keep = Image.new("L", (1024, 768), 0)
+    keep.paste(255, (700, 100, 900, 400))
+    s3.put_object(Bucket=BUCKET, Key="clean/masks/p-keep.png", Body=area.to_png(keep))
+    design["table"].update_item(
+        Key={"pk": f"DESIGN#{DESIGN_ID}"},
+        UpdateExpression="SET keep_mask_key = :k, replace_labels = :r, keep_labels = :l, route = :a",
+        ExpressionAttributeValues={":k": "clean/masks/p-keep.png", ":r": ["Large shrub in front of the porch"],
+                                   ":l": ["Young street trees"], ":a": "auto"})
+    run()
+    done = item(design)
+    assert done["status"] == "done" and done["quality"]["kept_plants"] is True
+    brief = design["calls"]["renders"][0]["instruction"]
+    assert "REMOVE these plants completely" in brief and "Large shrub in front of the porch" in brief
+    assert "but not removed, replaced or moved): Young street trees" in brief
+    assert "which the homeowner chose to remove: Large shrub in front of the porch" in design["calls"]["reviews"][0]
+    after = Image.open(io.BytesIO(s3.get_object(Bucket=BUCKET, Key=done["design_key"])["Body"].read())).convert("RGB")
+    # v26: nothing is pasted over the picture, not even the kept plants (ADR-0032)
+    assert after.getpixel((800, 250))[0] > 150 and after.getpixel((200, 600))[0] > 150
+
+
+def test_markings_saved_before_plants_are_asked_again(sent, monkeypatch):  # noqa: F811
+    upload = guest_call("POST /api/uploads", {"agree": True})
+    cookies = [upload["cookies"][0].split(";")[0]]
+    key = body_of(upload)["key"]
+    boto3.client("s3", region_name=REGION).put_object(Bucket=BUCKET, Key=key, Body=make_jpeg(), ContentType="image/jpeg")
+    photo_id = body_of(guest_call("POST /api/photos/check", {"key": key}, cookies=cookies))["photoId"]
+    table().update_item(Key={"pk": f"PHOTO#{photo_id}"}, UpdateExpression="SET area = :a", ExpressionAttributeValues={
+        ":a": [{"label": "old lawn", "points": [[0, 600], [1000, 600], [1000, 1000]]}]})
+    monkeypatch.setattr(gemini, "segment_yard", lambda photo, timeout=22: [
+        {"box_2d": [600, 0, 1000, 1000], "mask": [[600, 0], [600, 1000], [1000, 1000]], "label": "lawn", "kind": "area"},
+        {"box_2d": [300, 600, 600, 800], "mask": [[300, 600], [300, 800], [600, 800]], "label": "shrub", "kind": "plant"}])
+    got = body_of(guest_call("POST /api/photos/{id}/area", {}, cookies=cookies, path={"id": photo_id}))
+    assert [p["label"] for p in got["plants"]] == ["shrub"]
+    saved = table().get_item(Key={"pk": f"PHOTO#{photo_id}"})["Item"]["area"]
+    assert all("kind" in item for item in saved)

@@ -10,7 +10,7 @@ slightly while it redraws it. For a before/after slider that shows up as a
   2. match_to(): fits Gemini's output to exactly the base's size: centre-crops
      it to the same shape if needed, resizes it, then auto_align() finds the small
      zoom and shift that best lines up the edges (roof lines, windows, curb) and
-     undoes it. Any thin border this uncovers is filled from the photo.
+     undoes it. Any thin border this uncovers is filled with the design's own mirrored edge.
 
 Pillow comes from a Lambda layer (scripts/build_layer.sh). ADR-0010.
 """
@@ -25,6 +25,12 @@ JPEG_QUALITY = 88
 SCALES = [1 + i / 100 for i in range(-4, 5)]   # 0.96 .. 1.04
 MAX_SHIFT = 0.05                                # 5% of the width/height
 MIN_GAIN = 0.03                                 # must beat "no change" by 3%
+EDGE_PAD = 0.08                                 # enough for the largest shift and zoom together
+# v25.5: side and back yards. Gemini often tilts the camera there (12% in one run) and otherwise keeps the scene.
+WIDE_SCALES = [1 + i / 100 for i in range(-8, 9, 2)]
+WIDE_SHIFT = 0.16
+WIDE_PAD = 0.25
+SAME_SCENE = 0.25                               # agreement() of the edges: other pictures reached 0.18 at most
 
 
 def to_jpeg(image, quality=JPEG_QUALITY):
@@ -84,7 +90,37 @@ def _difference(base_edges, after_edges, scale, dx, dy):
     return ImageStat.Stat(ImageChops.difference(base_edges.crop(box), moved.crop(box))).mean[0]
 
 
-def auto_align(base, after):
+def agreement(base, after, fit):
+    """How well the edges of two pictures agree once `after` is moved by `fit`: 1 is the same picture,
+    about 0 unrelated ones. Only where the two overlap: over a wide shift the uncovered border
+    alone made unrelated pictures look like a good match."""
+    width = 320
+    b, a = _edges(base, width), _edges(after, width)
+    ratio, s = width / base.width, fit["scale"]
+    dx, dy = fit["dx"] * ratio, fit["dy"] * ratio
+    m = _warp(a, s, dx, dy)
+    cx, cy = b.width / 2, b.height / 2
+    box = (round(max(8, cx - cx * s + dx + 3)), round(max(8, cy - cy * s + dy + 3)),
+           round(min(b.width - 8, cx + cx * s + dx - 3)), round(min(b.height - 8, cy + cy * s + dy - 3)))
+    if box[2] - box[0] < b.width / 2 or box[3] - box[1] < b.height / 2:
+        return 0.0
+    p, q = b.crop(box), m.crop(box)
+    vp, vq = ImageStat.Stat(p).var[0], ImageStat.Stat(q).var[0]
+    both = ImageStat.Stat(Image.blend(p, q, 0.5)).var[0] * 4        # var(p + q) = var p + var q + 2 cov
+    return round((both - vp - vq) / 2 / max(1e-6, (vp * vq) ** 0.5), 3)
+
+
+def _search(b, a, scales, xs, ys, best):
+    for scale in scales:
+        for dx in xs:
+            for dy in ys:
+                d = _difference(b, a, scale, dx, dy)
+                if d < best[0]:
+                    best = (d, scale, dx, dy)
+    return best
+
+
+def auto_align(base, after, wide=False):
     """Find the zoom and shift that line `after` up with `base` (same size).
 
     Coarse search on small edge maps, then a finer one around the best match.
@@ -96,14 +132,17 @@ def auto_align(base, after):
     identity = _difference(b1, a1, 1.0, 0, 0)
     if identity <= 0:
         return found
-    limit_x, limit_y = round(coarse_w * MAX_SHIFT), round(b1.height * MAX_SHIFT)
     best = (identity, 1.0, 0, 0)
-    for scale in SCALES:
-        for dx in range(-limit_x, limit_x + 1):
-            for dy in range(-limit_y, limit_y + 1):
-                d = _difference(b1, a1, scale, dx, dy)
-                if d < best[0]:
-                    best = (d, scale, dx, dy)
+    if wide:
+        # A rough pass at half the size keeps the far wider range quick.
+        b0, a0 = _edges(base, coarse_w // 2), _edges(after, coarse_w // 2)
+        far_x, far_y = round(b0.width * WIDE_SHIFT), round(b0.height * WIDE_SHIFT)
+        _, s, x, y = _search(b0, a0, WIDE_SCALES, range(-far_x, far_x + 1), range(-far_y, far_y + 1),
+                             (_difference(b0, a0, 1.0, 0, 0), 1.0, 0, 0))
+        best = _search(b1, a1, [s - 0.01, s, s + 0.01], range(2 * x - 2, 2 * x + 3), range(2 * y - 2, 2 * y + 3), best)
+    else:
+        limit_x, limit_y = round(coarse_w * MAX_SHIFT), round(b1.height * MAX_SHIFT)
+        best = _search(b1, a1, SCALES, range(-limit_x, limit_x + 1), range(-limit_y, limit_y + 1), best)
     # Refine at double size: half-pixel steps, quarter-percent zoom.
     b2, a2 = _edges(base, fine_w), _edges(after, fine_w)
     ratio = fine_w / coarse_w
@@ -126,8 +165,22 @@ def auto_align(base, after):
     return {"scale": round(scale, 4), "dx": round(dx * full, 1), "dy": round(dy * full, 1), "gain": round(gain, 3)}
 
 
-def match_to(base, after_bytes):
-    """Fit Gemini's output to the base photo. Returns (JPEG bytes, info)."""
+def _mirrored(image, px, py):
+    """The image with px / py pixels of its own mirrored edge added on every side."""
+    w, h = image.size
+    out = Image.new("RGB", (w + 2 * px, h + 2 * py))
+    out.paste(image, (px, py))
+    out.paste(ImageOps.mirror(image.crop((0, 0, px, h))), (0, py))
+    out.paste(ImageOps.mirror(image.crop((w - px, 0, w, h))), (px + w, py))
+    out.paste(ImageOps.flip(out.crop((0, py, w + 2 * px, 2 * py))), (0, 0))
+    out.paste(ImageOps.flip(out.crop((0, h, w + 2 * px, h + py))), (0, py + h))
+    return out
+
+
+def match_to(base, after_bytes, shift=True, wide=False):
+    """Fit Gemini's output to the base photo. Returns (JPEG bytes, info).
+    shift=False only sizes it: for a picture of another scene, where lining up can't help and
+    would leave a strip of the photo along one side. wide=True looks much further (side and back yards)."""
     after = Image.open(io.BytesIO(after_bytes))
     after = ImageOps.exif_transpose(after).convert("RGB")
     original = after.size
@@ -135,12 +188,16 @@ def match_to(base, after_bytes):
     cropped = after.size != original
     if after.size != base.size:
         after = after.resize(base.size, Image.LANCZOS)
-    shift = auto_align(base, after)
+    sized = after
+    shift = auto_align(base, after, wide) if shift else {"scale": 1.0, "dx": 0.0, "dy": 0.0, "gain": 0.0}
     if shift["scale"] != 1.0 or shift["dx"] or shift["dy"]:
-        rgba = after.convert("RGBA")
-        moved = _warp(rgba, shift["scale"], shift["dx"], shift["dy"], resample=Image.BICUBIC)
-        filled = base.convert("RGBA")
-        filled.alpha_composite(moved)
-        after = filled.convert("RGB")
+        # v25.3: a shift of even 2 px uncovers one side. Filling it from the photo left a soft strip of the
+        # old lawn there; a mirrored edge of the design itself can't be told from the rest.
+        pad = WIDE_PAD if wide else EDGE_PAD
+        px, py = round(base.width * pad), round(base.height * pad)
+        moved = _warp(_mirrored(after, px, py), shift["scale"], shift["dx"], shift["dy"], resample=Image.BICUBIC)
+        after = moved.crop((px, py, px + base.width, py + base.height))
     info = {"gemini_size": list(original), "cropped": cropped, "width": base.width, "height": base.height, **shift}
+    if wide:
+        info["agreement"] = agreement(base, sized, shift)
     return to_jpeg(after), info

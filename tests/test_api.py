@@ -24,7 +24,7 @@ def sent(aws, monkeypatch):
                         lambda to, name, partners, match: box["confirmations"].append(to))
     box["passes"] = []
     monkeypatch.setattr(emails, "pass_active",
-                        lambda to, until, per_day: box["passes"].append((to, until, per_day)))
+                        lambda to, until, per_day, total=60: box["passes"].append((to, until, per_day)))
     monkeypatch.setattr(photo_check, "moderate", lambda photo: None)
     monkeypatch.setattr(photo_check, "ask_model", lambda photo: box["check"])
     api._switch.update(value=None, checked=0)

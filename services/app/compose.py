@@ -1,0 +1,240 @@
+"""How faithful is the model's picture to the photo? (ADR-0032)
+
+The homeowner sees the picture as the model drew it. Up to v25.5 parts of the photo were pasted
+back over it to protect the house, the paving and the kept plants. With Nano Banana 3 those
+came back right by themselves, and the pasting was what went wrong: half a tree, floating
+leaves, a white patch in the sky. So nothing is mixed any more. This module only measures:
+
+- moved():      the scene was drawn in another place or size
+- edges:        whether the lines outside the yard (roof, windows, fences, curb) are where they were
+- covered:      how much of the photo is paving with something solid standing on it
+- gone:         kept plants that were replaced by something else
+- new_paving:   how much of the photo is smooth new concrete where the yard was
+- garage:       True when the garage door is as it was, False when something hides it
+- lawn:         how much of the yard is lawn in the picture
+- old_ground:   how much of the yard still has the ground of the photo (bare dirt left as it was)
+
+The worker turns the answers into a pass, or into one more drawing that fixes what is wrong.
+
+Pillow only (the Lambda layer has no numpy), at a quarter of the photo's size.
+"""
+import io
+
+from PIL import Image, ImageChops, ImageFilter, ImageStat
+
+import align
+import area
+import paving
+
+Q = paving.Q
+DIFF = 26              # colour difference (0-255, lightly blurred) that counts as a change
+YARD_GROW = 5          # cells of 4 x 4 px: the yard's outlines are a little loose
+MAX_SHIFT = 0.035      # the picture sat more than 3.5% off, or
+MAX_ZOOM = 0.03        # more than 3% larger or smaller: the scene was redrawn elsewhere
+COLOUR_OFF = 5         # typical difference per channel (0-255) before the picture's colours are fitted
+
+# Measured on 32 saved pictures (December 2026). Edges outside the yard: 0.81 to 1.00 when the scene
+# was right, 0.25 to 0.53 when it had been redrawn. Paving under a solid patch, as a share of the photo:
+# up to 0.0073 when nothing was wrong (leaves leaning over an edge don't make a patch), 0.0148 to 0.045
+# when plants stood on the driveway or a walk was gone. A share of all the paving doesn't work: one house
+# had its whole driveway planted over, and with the street in the photo that was only 9% of the paving.
+EDGES_GOOD, EDGES_BAD = 0.75, 0.60
+PAVING_CLEAR, PAVING_COVERED = 0.008, 0.012
+# A kept plant that was replaced: its own lines are gone and most of it has another colour.
+# One line for each way it shows: other lines, or other lines and nearly all of it another colour.
+GONE, GONE_CELLS = ((0.25, 0.5), (0.40, 0.7)), 300
+# A new walk over the lawn: 0.012 to 0.014 of the photo, big pavers 0.007, all other pictures up to 0.0004. River
+# rock, agaves and lavender are as gray as concrete, but never as smooth.
+NEW_PAVING, SMOOTH = 0.003, 18
+# The same grain in the same place is old ground. Designs that replace everything: 0 to 0.09 of the yard; a back
+# yard whose dirt was left between the new beds: 0.70. In tiles, because a tint over old dirt changes its colour.
+GROUND_LEFT, TILE, TILE_SAME, TILES, GRAIN = 0.35, 24, 0.6, 6, 6
+# The garage door, without the plants that already stood before it. As it was: lines 0.87 to 1.00, changed up to 0.07.
+# With plants drawn in front of it: lines 0.17 to 0.30, changed 0.43 to 0.45. In between the reviewer decides.
+GARAGE_SAME, GARAGE_HIDDEN, GARAGE_CELLS = (0.80, 0.15), (0.50, 0.25), 200
+# Green, even ground in one piece. Designs with a lawn: 0.15 to 0.66 of the yard. Without one: up to 0.02.
+LAWN_GONE = 0.06
+PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
+
+
+def _small(image):
+    w, h = image.width // Q, image.height // Q
+    return image.crop((0, 0, w * Q, h * Q)).reduce(Q)
+
+
+def _count(mask):
+    return sum(mask.histogram()[128:])
+
+
+def _changed(a, b):
+    """L mask of what differs between two small RGB images, without thin edges and specks."""
+    soft = ImageFilter.GaussianBlur(1)
+    r, g, bl = ImageChops.difference(a.filter(soft), b.filter(soft)).split()
+    diff = ImageChops.lighter(ImageChops.lighter(r, g), bl).point(lambda v: 255 if v > DIFF else 0)
+    return diff.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(5))
+
+
+def match_colour(base, design_jpeg, yard_polygons=None):
+    """Gemini often "improves" a real phone photo: it takes out a blue cast or lifts the haze. Every
+    pixel then differs from the photo, and nothing can be compared. Fit one straight line
+    per colour channel on what should be the same (everything but the yard) and put the design
+    back into the photo's own light. JPEG bytes, unchanged when the two already agree."""
+    design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
+    if design.size != base.size:
+        design = design.resize(base.size, Image.LANCZOS)
+    a, b = _small(base).filter(ImageFilter.GaussianBlur(1)), _small(design).filter(ImageFilter.GaussianBlur(1))
+    skip = area.from_polygons(yard_polygons or [], a.width, a.height).filter(ImageFilter.MaxFilter(11)).tobytes()
+    pa, pb = a.tobytes(), b.tobytes()
+    cells = [i for i in range(0, a.width * a.height, 3) if not skip[i]]
+    if len(cells) < 500:
+        return design_jpeg
+    lines, before, after = [], 0.0, 0.0
+    for c in range(3):
+        pairs = [(pb[3 * i + c], pa[3 * i + c]) for i in cells]
+        gain, offset = 1.0, 0.0
+        for limit in (None, 30, 18):          # what still differs after the first fit is a real change: leave it out
+            used = pairs if limit is None else [(x, y) for x, y in pairs if abs(gain * x + offset - y) <= limit]
+            if len(used) < 300:
+                break
+            n = len(used)
+            mx, my = sum(x for x, _ in used) / n, sum(y for _, y in used) / n
+            var = sum((x - mx) ** 2 for x, _ in used)
+            if var < 25 * n:                   # nearly one flat colour: nothing to fit a line to
+                return design_jpeg
+            gain = min(1.7, max(0.6, sum((x - mx) * (y - my) for x, y in used) / var))
+            offset = my - gain * mx
+        order = sorted(abs(x - y) for x, y in pairs)
+        fitted = sorted(abs(gain * x + offset - y) for x, y in pairs)
+        before, after = before + order[len(order) // 2], after + fitted[len(fitted) // 2]
+        lines.append((gain, offset))
+    if before < 3 * COLOUR_OFF or after > 0.6 * before:
+        return design_jpeg
+    table = [min(255, max(0, round(gain * v + offset))) for gain, offset in lines for v in range(256)]
+    buffer = io.BytesIO()
+    design.point(table).save(buffer, "JPEG", quality=92, optimize=False)
+    return buffer.getvalue()
+
+
+def moved(base, fit):
+    """True when the scene was drawn somewhere else (see align.match_to for `fit`)."""
+    return (abs(fit["dx"]) > MAX_SHIFT * base.width or abs(fit["dy"]) > MAX_SHIFT * base.height
+            or abs(fit["scale"] - 1) > MAX_ZOOM)
+
+
+def _agree(a, b, mask):
+    """Correlation of two edge maps inside `mask`: 1 is the same lines, about 0 is unrelated."""
+    va, vb = ImageStat.Stat(a, mask).var[0], ImageStat.Stat(b, mask).var[0]
+    both = ImageStat.Stat(Image.blend(a, b, 0.5), mask).var[0] * 4        # var(a + b) = var a + var b + 2 cov
+    return (both - va - vb) / 2 / max(1e-6, (va * vb) ** 0.5)
+
+
+def _old_ground(a, b, lot):
+    """Share of the yard's tiles that still show the photo's own ground. None when the yard is too small."""
+    ga, gb, total, same = a.convert("L"), b.convert("L"), 0, 0
+    for y in range(0, a.height - TILE + 1, TILE):
+        for x in range(0, a.width - TILE + 1, TILE):
+            tile = (x, y, x + TILE, y + TILE)
+            part = lot.crop(tile)
+            if _count(part) < 0.7 * TILE * TILE:
+                continue
+            old, new = ga.crop(tile), gb.crop(tile)
+            grain, grain_new = ImageStat.Stat(old, part).var[0], ImageStat.Stat(new, part).var[0]
+            if grain < GRAIN:                      # smooth to begin with: it can't be told from new smooth ground
+                continue
+            total += 1
+            # New paving is so smooth that comparing its grain means nothing: that is new ground.
+            same += grain_new > 0.1 * grain and _agree(old, new, part) > TILE_SAME
+    return round(same / total, 3) if total >= TILES else None
+
+
+def _garage(ea, eb, changed, doors, plants):
+    """True: the door is as it was. False: something hides it. None: too small to tell, or in between."""
+    door = area.from_polygons(doors, *ea.size)
+    if plants:
+        door = ImageChops.subtract(door, area.from_polygons(plants, *ea.size))
+    door = door.filter(ImageFilter.MinFilter(3))
+    cells = _count(door)
+    if cells < GARAGE_CELLS:
+        return None
+    lines, other = _agree(ea, eb, door), _count(ImageChops.darker(door, changed)) / cells
+    if lines >= GARAGE_SAME[0] and other <= GARAGE_SAME[1]:
+        return True
+    return False if lines < GARAGE_HIDDEN[0] and other > GARAGE_HIDDEN[1] else None
+
+
+def _lawn(b, lot):
+    """Share of the yard that is mowed lawn: green, and even over a few feet, which shrubs and drifts of plants aren't."""
+    soft = b.filter(ImageFilter.BoxBlur(2))
+    red, green, blue = soft.split()
+    light = soft.convert("L")
+    uneven = ImageChops.subtract(light.filter(ImageFilter.MaxFilter(7)), light.filter(ImageFilter.MinFilter(7)))
+    grass = ImageChops.darker(ImageChops.subtract(green, blue).point(lambda v: 255 if v >= 28 else 0),
+                              ImageChops.subtract(red, green).point(lambda v: 255 if v <= 6 else 0))
+    grass = ImageChops.darker(ImageChops.darker(grass, uneven.point(lambda v: 255 if v <= 26 else 0)), lot)
+    grass = grass.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.MaxFilter(9))
+    return round(_count(grass) / max(1, _count(lot)), 3)
+
+
+def _new_paving(b, paved_now, paved_before, lot, changed):
+    """Share of the photo that is smooth concrete now, inside the yard, where there was none."""
+    gray = b.convert("L")
+    grain = ImageChops.subtract(gray.filter(ImageFilter.MaxFilter(3)), gray.filter(ImageFilter.MinFilter(3)))
+    smooth = grain.filter(ImageFilter.MedianFilter(5)).point(lambda v: 255 if v <= SMOOTH else 0)
+    new = ImageChops.subtract(ImageChops.darker(paved_now, lot), paved_before.filter(ImageFilter.MaxFilter(9)))
+    new = ImageChops.darker(ImageChops.darker(new, changed), smooth).filter(ImageFilter.MinFilter(5))
+    return round(_count(new) / (b.width * b.height), 4)
+
+
+def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=()):
+    """Facts about a picture that is already lined up with the photo.
+
+    yard_polygons: outlines (0-1000) of the ground that may change, or None (then only the
+    upper half of the photo is compared). kept: [{"label", "points"}] the plants the homeowner
+    keeps. garage: outlines of the garage doors; plants: outlines of every plant in the photo, which may hang in
+    front of one. street: a front yard, where the paving is measured too. edges and covered are None when the
+    photo has too little to measure: then the reviewer's own answer stands."""
+    facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "street": street,
+             "old_ground": None, "new_paving": None, "lawn": None, "garage": None}
+    if facts["moved"]:
+        return facts
+    design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
+    if design.size != base.size:
+        design = design.resize(base.size, Image.LANCZOS)
+    a, b = _small(base), _small(design)
+    lot = area.from_polygons(yard_polygons or [], a.width, a.height)
+    if yard_polygons:
+        fixed = lot.filter(ImageFilter.MaxFilter(2 * YARD_GROW + 1)).point(lambda v: 255 - v)
+    else:
+        fixed = Image.new("L", a.size, 0)
+        fixed.paste(255, (0, 0, a.width, a.height // 2))
+    ea, eb = (align._edges(im, a.width).resize(a.size) for im in (base, design))
+    if _count(fixed) > 0.05 * a.width * a.height:
+        facts["edges"] = round(_agree(ea, eb, fixed), 3)
+    changed = _changed(a, b)
+    if garage:
+        facts["garage"] = _garage(ea, eb, changed, garage, plants)
+    if street:
+        paved, _ = paving.paving_mask(base)
+        # Lawn in a tree's shade can look like concrete. Well inside the lot's outline it isn't.
+        paved = ImageChops.subtract(paved, lot.filter(ImageFilter.MinFilter(5)))
+        # Shadows, leaves and new edges beside the paving aren't paving that was covered: only patches count.
+        inner = ImageChops.darker(paved.filter(ImageFilter.MinFilter(3)), changed).filter(ImageFilter.MinFilter(3))
+        if _count(paved) >= PAVING_CELLS:
+            facts["covered"] = round(_count(inner) / (a.width * a.height), 4)
+        if yard_polygons:
+            facts["new_paving"] = _new_paving(b, paving.paving_mask(design)[0], paved, lot, changed)
+    if yard_polygons:
+        ground = lot.filter(ImageFilter.MinFilter(5))
+        if kept:
+            ground = ImageChops.subtract(ground, area.from_polygons([p["points"] for p in kept], a.width, a.height))
+        facts["old_ground"] = _old_ground(a, b, ground)
+        facts["lawn"] = _lawn(b, lot)
+    for plant in kept or []:
+        mask = area.from_polygons([plant["points"]], a.width, a.height)
+        cells = _count(mask)
+        if cells < GONE_CELLS:
+            continue
+        other, lines = _count(ImageChops.darker(mask, changed)) / cells, _agree(ea, eb, mask)
+        if any(lines < edges and other >= share for edges, share in GONE):
+            facts["gone"].append(str(plant["label"])[:60])
+    return facts

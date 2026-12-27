@@ -15,6 +15,7 @@ Pillow comes from the Lambda layer (scripts/build_layer.sh).
 import base64
 import binascii
 import io
+import re
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -163,7 +164,16 @@ def _readings(raw, box):
             yield [(x0 + x / 1000 * (x1 - x0), y0 + y / 1000 * (y1 - y0)) for x, y in pts]
 
 
-def clean_polygons(items, limit=12):
+KINDS = ("area", "plant", "walk", "garage_door", "front_door")
+ID_PREFIX = {"area": "a", "plant": "p", "walk": "w", "garage_door": "g", "front_door": "d"}
+RULERS = ("garage_door", "front_door")   # measured from, never designed or kept (v25.3)
+WALK_SHRINK = 5  # px of the 1024-px photo: a walk outline that spills onto lawn keeps less of it
+
+
+WEED = re.compile(r"\bweeds?\b", re.IGNORECASE)
+
+
+def clean_polygons(items, limit=20, max_plants=8, max_walks=4):
     """Gemini's segmentation answer -> [{"label", "points"}] as [x, y] over the image (0-1000).
 
     Each area comes with a box_2d [ymin, xmin, ymax, xmax] and a polygon. Models
@@ -197,8 +207,201 @@ def clean_polygons(items, limit=12):
         else:
             continue
         points = [(min(1000.0, max(0.0, x)), min(1000.0, max(0.0, y))) for x, y in points][:200]
-        out.append({"label": str(item.get("label") or "Yard area")[:60],
-                    "points": [[round(x), round(y)] for x, y in points]})
+        kind = str(item.get("kind", "")).lower()
+        kind = kind if kind in KINDS else "area"
+        if kind == "plant" and sum(1 for o in out if o["kind"] == "plant") >= max_plants:
+            continue
+        if kind == "walk" and sum(1 for o in out if o["kind"] == "walk") >= max_walks:
+            continue
+        if kind in RULERS and box:            # the box is what's measured
+            x0, y0, x1, y1 = box
+            points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        if kind == "plant" and WEED.search(str(item.get("label", ""))):
+            continue                          # v26.1: a weed in a dirt lot was kept, and drawn into the design
+        default = {"area": "Yard area", "plant": "Plant", "walk": "Walk", "garage_door": "Garage door",
+                   "front_door": "Front door"}[kind]
+        out.append({"label": str(item.get("label") or default)[:60],
+                    "kind": kind, "points": [[round(x), round(y)] for x, y in points]})
         if len(out) >= limit:
             break
-    return out
+    counts = {k: 0 for k in KINDS}
+    for o in out:
+        counts[o["kind"]] += 1
+        o["id"] = ID_PREFIX[o["kind"]] + str(counts[o["kind"]])
+    return _tell_apart(out)
+
+
+def _tell_apart(items):
+    """Three plants called "shrub" can't be kept or replaced one by one: say which is which."""
+    groups = {}
+    for o in items:
+        groups.setdefault((o["kind"], o["label"].lower()), []).append(o)
+    for same in groups.values():
+        if len(same) > 1:
+            same.sort(key=lambda o: sum(x for x, _ in o["points"]) / len(o["points"]))
+            names = {2: ("left", "right"), 3: ("left", "middle", "right")}.get(
+                len(same), [f"{i + 1} from the left" for i in range(len(same))])
+            for o, where in zip(same, names):
+                o["label"] = f"{o['label'][:60 - len(where) - 3]} ({where})"
+    return items
+
+
+def split(saved):
+    """Saved suggestion -> (areas, plants). Suggestions saved before plants existed are all
+    areas. Walks (v23.1) are in neither: see walks()."""
+    areas, plants = [], []
+    for i, item in enumerate(saved or []):
+        item = dict(item)
+        item.setdefault("kind", "area")
+        if item["kind"] == "walk" or item["kind"] in RULERS:
+            continue
+        item.setdefault("id", ("p" if item["kind"] == "plant" else "a") + str(i + 1))
+        (plants if item["kind"] == "plant" else areas).append(item)
+    return areas, plants
+
+
+WALK_GAP = 50     # of 1000: the front walks that stop short end 97 to 240 above the end of the lawn
+
+
+def walk_ends_early(saved):
+    """True when the walk to the front door stops inside the lawn or at the driveway, False when it reaches the end of
+    the yard (the sidewalk), None when there is no walk or no yard to compare it with (v26.5)."""
+    def ys(item):
+        return [float(y) for _x, y in item.get("points") or []]
+    items = [i for i in saved or [] if isinstance(i, dict) and ys(i)]
+    walks = [i for i in items if i.get("kind") == "walk"]
+    if not walks:
+        return None
+    end = max(max(ys(w)) for w in walks)
+    # The yard beside it. A strip by the curb starts below the walk's end, so it isn't one.
+    beside = [max(ys(a)) for a in items if a.get("kind", "area") == "area" and min(ys(a)) <= end]
+    return max(beside) - end > WALK_GAP if beside else None
+
+
+def to_frame(polygon, near=20):
+    """An outline that stops just short of the photo's side runs to the side: the yard does too, and
+    the gap showed as a blurred strip of the old lawn."""
+    return [[0 if x <= near else 1000 if x >= 1000 - near else x, y] for x, y in polygon]
+
+
+def has_strip_below(areas):
+    """True when one yard area lies in front of the others with a gap (the sidewalk) between them:
+    the planting strip along the curb."""
+    spans = []
+    for points in areas:
+        mask = from_polygons([points], 200, 200)
+        data, columns = mask.tobytes(), {}
+        for x in range(200):
+            rows = [y for y in range(200) if data[y * 200 + x]]
+            if rows:
+                columns[x] = (rows[0], rows[-1])
+        spans.append(columns)
+    for i, low in enumerate(spans):
+        above = 0
+        for x, (top, _bottom) in low.items():
+            others = [s[x][1] for j, s in enumerate(spans) if j != i and x in s]
+            if others and max(others) + 1 < top:
+                above += 1
+        if low and above >= 0.5 * len(low):
+            return True
+    return False
+
+
+EYE_FT = 5.2           # how high a phone is held
+LENS = 0.75            # focal length of a phone's main camera, as a share of the photo's long side
+GARAGE_FT = (16.0, 8.5)    # width of a double and a single garage door
+GARAGE_TALL_FT = 7.0
+DOOR_TALL_FT = 6.8
+
+
+def ground_sqft(saved, width, height):
+    """Square feet of the yard areas, measured from the photo, or None without a garage or front door.
+
+    A door's real size gives feet per pixel at the house. Seen from eye height, that and the door's
+    foot give the horizon, and with the horizon every pixel of ground has a known size. Asking a
+    model for the number gave 1,000 for five different homes, and 240 for a bare lot of about 1,500."""
+    def edges(item):
+        xs, ys = [float(p[0]) for p in item["points"]], [float(p[1]) for p in item["points"]]
+        return (max(xs) - min(xs)) / 1000 * width, (max(ys) - min(ys)) / 1000 * height, max(ys) / 1000 * height
+
+    def per_foot(item):
+        wide, tall, _ = edges(item)
+        if item["kind"] == "front_door":
+            return tall / DOOR_TALL_FT
+        double = wide >= 1.6 * tall
+        # Seen at an angle a door looks narrower; behind a car, shorter. The larger scale is right.
+        return max(wide / GARAGE_FT[0 if double else 1], tall / GARAGE_TALL_FT)
+    items = [i for i in saved or [] if isinstance(i, dict)]
+    doors = [i for i in items if i.get("kind") == "garage_door"] or [i for i in items if i.get("kind") == "front_door"]
+    yards = [i["points"] for i in items if i.get("kind", "area") == "area" and len(i.get("points") or []) >= 3]
+    if not doors or not yards:
+        return None
+    ruler = max(doors, key=lambda i: edges(i)[0])
+    scale, foot = per_foot(ruler), edges(ruler)[2]
+    if scale < 4 or not 0.3 * height < foot < 0.95 * height:
+        return None
+    horizon = foot - EYE_FT * scale
+    lens = LENS * max(width, height)
+    nearest = 0.85 * EYE_FT * scale               # nothing beyond the house: far ground is all rounding error
+    w, h = 1000, round(1000 * height / width)
+    cell = width / w
+    data = from_polygons([[(float(x), float(y)) for x, y in p] for p in yards], w, h).tobytes()
+    total = 0.0
+    for y in range(h):
+        below = (y + 0.5) * cell - horizon
+        cells = data.count(b"\xff", y * w, (y + 1) * w)
+        if cells and below > 0:
+            total += cells * cell ** 2 * lens * EYE_FT ** 2 / max(below, nearest) ** 3
+    return round(total, -1) if 50 <= total <= 8000 else None
+
+
+def sqft_range(saved, width, height):
+    """(low, high) around the measured size, or None."""
+    size = ground_sqft(saved, width, height)
+    return (int(round(size * 0.75, -1)), int(round(size * 1.25, -1))) if size else None
+
+
+def walks(saved):
+    """The existing walks, landings and steps found in the photo (v23.1): kept as they are."""
+    return [dict(item) for item in saved or [] if isinstance(item, dict) and item.get("kind") == "walk"
+            and len(item.get("points") or []) >= 3]
+
+
+def walk_mask(polygons, width, height):
+    """The walks, pulled in a few pixels from their outline so a loose outline keeps no lawn."""
+    mask = from_polygons(polygons, width, height)
+    size = max(3, round(WALK_SHRINK * width / 1024) * 2 + 1)
+    return mask.filter(ImageFilter.MinFilter(size))
+
+
+def keep_original(base, design_jpeg, keep_mask):
+    """Paste the photo back over the plants the homeowner kept. JPEG bytes."""
+    design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
+    if design.size != base.size:
+        design = design.resize(base.size, Image.LANCZOS)
+    soft = fit(keep_mask, base.size).filter(ImageFilter.MaxFilter(5))
+    soft = soft.filter(ImageFilter.GaussianBlur(max(1, round(base.width * 0.003))))
+    blended = Image.composite(base, design, soft)
+    buffer = io.BytesIO()
+    blended.save(buffer, "JPEG", quality=88, optimize=False, progressive=True)
+    return buffer.getvalue()
+
+
+def changed_area(before, design, threshold=28, max_share=0.7):
+    """Where a design differs from the photo: the part it changed, as an L mask.
+
+    For designs with no marked area ("Let YardViz decide"), this is what may
+    change when the homeowner swaps plants later (ADR-0019). None when nothing
+    differs, or when almost everything does (the image model redrew the whole
+    scene and the mask would mean nothing)."""
+    if before.size != design.size:
+        before = before.resize(design.size, Image.LANCZOS)
+    small = (max(64, design.width // 4), max(64, design.height // 4))
+    a = before.convert("L").resize(small).filter(ImageFilter.GaussianBlur(2))
+    b = design.convert("L").resize(small).filter(ImageFilter.GaussianBlur(2))
+    diff = ImageChops.difference(a, b).point(lambda v: 255 if v >= threshold else 0)
+    diff = diff.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(9))  # drop specks, then grow
+    share = sum(diff.histogram()[128:]) / (small[0] * small[1])
+    if share == 0 or share > max_share:
+        return None
+    return diff.resize(design.size, Image.BILINEAR)

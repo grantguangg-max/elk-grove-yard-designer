@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Try a Sample Yard: YardViz Interactive Demo | Greater Sacramento</title>
+  <meta name="description" content="See how YardViz works in under a minute, no photo needed: a real Sacramento-area front yard, four styles, a ballpark cost and a plant list.">
+  <link rel="canonical" href="https://yardviz.com/demo.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="YardViz">
+  <meta property="og:url" content="https://yardviz.com/demo.html">
+  <meta property="og:title" content="Try a sample yard: see YardViz in under a minute">
+  <meta property="og:description" content="A real Sacramento-area front yard in four styles, with a ballpark cost and a plant list. No photo needed.">
+  <meta property="og:image" content="https://yardviz.com/examples/after-pollinator_cottage.jpg">
+  <meta name="theme-color" content="#F3F8F1">
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="home demo-page">
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1B6B43" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        YardViz
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="/rebate.html">Lawn rebate</a>
+        <a href="/#how">How it works</a>
+        <a href="/design.html#signin">Sign in</a>
+        <a class="pill" href="/design.html" data-own>Design my yard free</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="demo">
+    <section class="demo-intro">
+      <div class="wrap">
+        <span class="eyebrow">Interactive demo · no photo needed</span>
+        <h1>Take a sample yard from photo to plan.</h1>
+        <p class="lead">Three quick steps with a real Sacramento-area front yard. The designs were made in advance by YardViz, so it's instant and doesn't use any of your free designs.</p>
+        <ol class="demo-rail" aria-label="Demo steps">
+          <li class="is-current" data-rail="photo"><span>1</span> The photo</li>
+          <li data-rail="choices"><span>2</span> Your choices</li>
+          <li data-rail="result"><span>3</span> The design</li>
+        </ol>
+      </div>
+    </section>
+
+    <div class="wrap demo-body">
+      <!-- 1: the photo and what YardViz finds in it -->
+      <section class="card step demo-step" id="demo-photo" aria-labelledby="demo-photo-title">
+        <h2 id="demo-photo-title"><span class="num">1</span> The photo</h2>
+        <div class="demo-photo-row">
+          <img class="demo-photo" id="demo-photo-img" alt="The sample yard: a two-story house with a wide driveway" width="1126" height="844">
+          <div>
+            <p class="demo-check-head" id="demo-check-head">Checking the photo…</p>
+            <ul class="demo-check" id="demo-check" aria-live="polite"></ul>
+          </div>
+        </div>
+        <button type="button" class="primary demo-next" id="demo-to-choices" disabled>Next: pick a style</button>
+      </section>
+
+      <!-- 2: style and budget -->
+      <section class="card step demo-step" id="demo-choices" aria-labelledby="demo-choices-title" hidden>
+        <h2 id="demo-choices-title"><span class="num">2</span> Your choices</h2>
+        <fieldset>
+          <legend>Pick a style</legend>
+          <div class="style-grid" id="demo-styles">
+            <label class="style-card"><input type="radio" name="demo-style" value="california_native" checked>
+              <span class="swatch" aria-hidden="true"><i style="background:#7d8f5a"></i><i style="background:#c9a66b"></i><i style="background:#e8a23c"></i><i style="background:#8a9bb0"></i></span>
+              <strong>California native</strong><span>Manzanita, sage, poppies and natural boulders. Very low water.</span></label>
+            <label class="style-card"><input type="radio" name="demo-style" value="modern_low_maintenance">
+              <span class="swatch" aria-hidden="true"><i style="background:#555c5a"></i><i style="background:#b9b6ad"></i><i style="background:#93a37c"></i><i style="background:#e4e1d6"></i></span>
+              <strong>Modern low-maintenance</strong><span>Clean lines, pavers, gravel, grasses and succulents.</span></label>
+            <label class="style-card"><input type="radio" name="demo-style" value="pollinator_cottage">
+              <span class="swatch" aria-hidden="true"><i style="background:#8b6bb1"></i><i style="background:#d9829f"></i><i style="background:#f0d36a"></i><i style="background:#6f8f4e"></i></span>
+              <strong>Pollinator cottage</strong><span>Lavender, salvia and blooms for bees and butterflies.</span></label>
+            <label class="style-card"><input type="radio" name="demo-style" value="family_lawn_lite">
+              <span class="swatch" aria-hidden="true"><i style="background:#5f9a4a"></i><i style="background:#a7c47a"></i><i style="background:#c8b28a"></i><i style="background:#3f6b3a"></i></span>
+              <strong>Family lawn-lite</strong><span>A small lawn, shade and space to play, with water-wise borders.</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Budget</legend>
+          <div class="choice-row wrap-row" id="demo-budgets">
+            <label class="chip"><input type="radio" name="demo-budget" value="under_5k"> <span>Under $5k</span></label>
+            <label class="chip"><input type="radio" name="demo-budget" value="5k_15k" checked> <span>$5k–15k</span></label>
+            <label class="chip"><input type="radio" name="demo-budget" value="15k_30k"> <span>$15k–30k</span></label>
+            <label class="chip"><input type="radio" name="demo-budget" value="over_30k"> <span>$30k+</span></label>
+            <label class="chip"><input type="radio" name="demo-budget" value="not_sure"> <span>Not sure yet</span></label>
+          </div>
+        </fieldset>
+        <button type="button" class="primary big demo-next" id="demo-show">Show the design</button>
+      </section>
+
+      <!-- 3: the design, the ballpark, the plants and the next step -->
+      <section class="demo-step demo-result" id="demo-result" aria-labelledby="demo-result-title" hidden>
+        <h2 id="demo-result-title"><span class="num">3</span> <span>The design: <span id="demo-style-name">California native</span></span></h2>
+        <div class="showcase">
+          <div class="compare" data-compare id="demo-compare" data-start="12">
+            <img class="compare-before" alt="The sample yard today">
+            <img class="compare-after" alt="The sample yard redesigned by YardViz in the chosen style">
+            <div class="compare-line"></div>
+            <div class="compare-handle"></div>
+            <span class="compare-tag compare-tag-before">Today</span>
+            <span class="compare-tag compare-tag-after">YardViz design</span>
+          </div>
+          <div class="style-switch" role="group" aria-label="Show another style" id="demo-switch">
+            <button type="button" data-style="california_native" aria-pressed="true">California native</button>
+            <button type="button" data-style="modern_low_maintenance" aria-pressed="false">Modern low-maintenance</button>
+            <button type="button" data-style="pollinator_cottage" aria-pressed="false">Pollinator cottage</button>
+            <button type="button" data-style="family_lawn_lite" aria-pressed="false">Family lawn-lite</button>
+          </div>
+          <p class="showcase-caption">Drag the line to compare, or switch styles: each one is a YardViz design of this same photo.</p>
+        </div>
+
+        <div class="demo-cols">
+          <div class="card demo-cost">
+            <p class="plan-label">Ballpark cost · about <span id="demo-sqft">550</span> sq ft</p>
+            <p class="range" id="demo-range"></p>
+            <p class="budget-line" id="demo-budget-line"></p>
+            <p class="demo-summary" id="demo-summary"></p>
+            <p class="hint">A planning estimate, not a bid. Your own design gives a range for your yard.</p>
+          </div>
+          <div class="card demo-plants">
+            <p class="plan-label">Plants in this style</p>
+            <ul class="demo-plant-list" id="demo-plants"></ul>
+            <p class="hint">Water use from WUCOLS (UC Davis) for the Central Valley.</p>
+          </div>
+        </div>
+
+        <div class="next-step">
+          <h2>Your turn</h2>
+          <div class="ns-cols">
+            <div class="ns-card ns-diy">
+              <h3>Design my own yard</h3>
+              <ul class="ns-list">
+                <li>Your own photo, in about a minute</li>
+                <li>No email or credit card for the first design</li>
+                <li>Starts with the style you picked here</li>
+              </ul>
+              <div class="ns-cta"><a class="button" id="demo-own" href="/design.html" data-own>Design my yard free</a></div>
+            </div>
+            <div class="ns-card ns-pro">
+              <h3>See the full plan</h3>
+              <ul class="ns-list">
+                <li>Shopping list with quantities and pot sizes</li>
+                <li>Where each plant goes, care and phases</li>
+                <li>Lawn rebate check</li>
+              </ul>
+              <div class="ns-cta"><a class="button secondary" href="/plan.html#sample">See the sample plan</a></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p><strong>About this demo:</strong> the designs were made in advance by YardViz from the sample photo, and the plants shown are typical of each style. Designs are concept images, not photos of finished work, and cost ranges are rough planning estimates, not bids.</p>
+      <p class="small"><a href="/">Home</a> · <a href="/rebate.html">Sacramento lawn rebate</a> · <a href="/landscapers.html">For landscapers</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a> · © 2026 YardViz</p>
+    </div>
+  </footer>
+  <script src="/compare.js" defer></script>
+  <script src="/demo.js" defer></script>
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d9de8f88e9864820b44b82a3a07962fb"}'></script>
+  <script src="/chat.js" defer></script>
+</body>
+</html>

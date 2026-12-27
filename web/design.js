@@ -13,7 +13,26 @@
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
-  var state = { me: null, photo: null, check: null, blob: null, editPrefs: null, pollTimer: null, design: null };
+  var state = { me: null, photo: null, check: null, blob: null, editPrefs: null, pollTimer: null, design: null, replace: {},
+                chosen: [], swaps: {}, adds: [] };
+
+  // v24.3: design.html?internal=on marks this device as the founder's, so its visits and designs stay
+  // out of the admin counts (and the account it signs in with, from any device). ?internal=off undoes it.
+  (function () {
+    var m = /[?&]internal=(on|off)/.exec(window.location.search);
+    if (!m) { return; }
+    document.cookie = "yv_internal=" + (m[1] === "on" ? "1; Max-Age=31536000" : "; Max-Age=0") + "; Path=/; Secure; SameSite=Lax";
+    state.flash = m[1] === "on" ? "This device is now left out of the YardViz counts." : "This device is counted again.";
+  })();
+
+  // v24: a style picked on the home page (/design.html?style=...) is the one the form starts with.
+  (function () {
+    var m = /[?&]style=([a-z_]+)/.exec(window.location.search);
+    if (m && document.querySelector('#design-form input[name=style][value="' + m[1] + '"]')) { state.startStyle = m[1]; }
+    if ((m || /[?&]internal=/.test(window.location.search)) && window.history && history.replaceState) {
+      history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+  })();
 
   // ---------- API ----------
   function api(path, options) {
@@ -55,6 +74,10 @@
 
   function route() {
     clearTimeout(state.pollTimer);
+    // A note carried across one page change ("Design deleted."), then gone.
+    $("#flash").hidden = !state.flash;
+    $("#flash").textContent = state.flash || "";
+    state.flash = null;
     var hash = window.location.hash;
     var d = /^#d=([0-9a-f]{32})$/.exec(hash);
     var p = /^#p=([0-9a-f]{32})$/.exec(hash);
@@ -66,9 +89,9 @@
     }
     else {
       showNew(true);
-      if (hash === "#sample") {
-        history.replaceState(null, "", window.location.pathname);
-        startSample();
+      if (hash === "#sample") {  // v24.2: the sample yard is the demo (old links and pins)
+        window.location.replace("/demo.html");
+        return;
       }
       if (hash === "#pass") {
         // "Get the Project Pass" from the home page or a result page goes straight to
@@ -94,7 +117,7 @@
       $(".account").hidden = false;
       $(".who").textContent = me.guest ? "" : me.email;
       $("#signout").textContent = me.guest ? "Sign in" : "Sign out";
-      route();
+      loadHome().then(route);
     }).catch(function () { /* 401 already showed the sign-in view */ });
     window.addEventListener("hashchange", route);
     $("#signout").addEventListener("click", function () {
@@ -124,20 +147,645 @@
     if (offer) {
       $("#pass-price").textContent = offer.price;
       $("#pass-per-day").textContent = offer.designs_per_day;
+      $("#pass-total").textContent = offer.designs_total || 60;
       $("#pass-days").textContent = offer.days;
     }
     var owned = $("#pass-owned");
     if (pass.active_until) {
       $("#pass-owned-title").textContent = "Your Project Pass is active";
-      $("#pass-owned-text").textContent = "Up to " + pass.designs_per_day + " designs a day until " +
-        pass.active_until_label + ". Thanks for supporting YardViz!";
+      $("#pass-owned-text").textContent = (pass.designs_left === null || pass.designs_left === undefined
+        ? "Up to " + pass.designs_per_day + " designs a day until "
+        : pass.designs_left + (pass.designs_left === 1 ? " design" : " designs") + " left on your Pass (up to " +
+          pass.designs_per_day + " a day) until ") + pass.active_until_label + ". Thanks for supporting YardViz!";
     } else if (pass.pending) {
       $("#pass-owned-title").textContent = "Payment received, thank you";
       $("#pass-owned-text").textContent = "We're switching on your Project Pass, usually within a few hours and " +
         "always within one business day. We'll email you when it's on. Your free designs work in the meantime.";
     }
     owned.hidden = !(pass.active_until || pass.pending);
+    renderPickPlants();
     return pass;
+  }
+
+  // ---------- My home (ADR-0020) ----------
+  var KINDS = [["front", "Front yard"], ["back", "Back yard"], ["left", "Left side yard"], ["right", "Right side yard"],
+               ["strip", "Parkway strip"]];
+  var CONNECTS = { front: ["left", "right", "strip"], back: ["left", "right"], left: ["front", "back"],
+                   right: ["front", "back"], strip: ["front"] };
+  var NEXT_ORDER = ["front", "back", "left", "right"];
+  var SIDE_KEEP = ["AC unit", "Side gate", "Trash bins", "Hose bib", "Gas and water meters"];
+
+  function loadHome() {
+    if (!state.me || state.me.guest || !state.me.email) { state.home = null; return Promise.resolve(null); }
+    return api("/api/home").then(function (r) { state.home = r.home; return r.home; },
+                                 function () { state.home = null; return null; });
+  }
+
+  function homeArea(id) {
+    return (state.home && state.home.areas.filter(function (a) { return a.id === id; })[0]) || null;
+  }
+
+  function kindLabel(kind) {
+    var k = KINDS.filter(function (x) { return x[0] === kind; })[0];
+    return k ? k[1] : "Area";
+  }
+
+  function slugArea(label) {
+    return "other-" + (String(label || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "area");
+  }
+
+  function guessArea(area) {
+    if (area === "side") { return homeArea("left") && !homeArea("right") ? "right" : "left"; }
+    return area === "front" || area === "back" ? area : null;
+  }
+
+  function areaOptions() {
+    var out = [], seen = {};
+    (state.home ? state.home.areas : []).forEach(function (a) {
+      out.push({ id: a.id, kind: a.kind, label: a.label, area: a });
+      seen[a.id] = true;
+    });
+    KINDS.forEach(function (k) { if (!seen[k[0]]) { out.push({ id: k[0], kind: k[0], label: k[1], area: null }); } });
+    out.push({ id: "other-new", kind: "other", label: "Add an area", add: true });
+    return out;
+  }
+
+  // What an area meets: named areas say for themselves (the "Does it meet another
+  // area?" choice); the front and back also meet the named areas that chose them.
+  function connectsFor(a) {
+    if (a.kind === "other") {
+      var r = $("#design-form input[name=connectsTo]:checked");
+      return r && r.value !== "none" ? [r.value] : [];
+    }
+    var h = homeArea(a.id);
+    if (h && h.connects_to) { return h.connects_to; }
+    var out = (CONNECTS[a.kind] || []).slice();
+    (state.home ? state.home.areas : []).forEach(function (x) {
+      if (x.kind === "other" && (x.connects_to || []).indexOf(a.id) >= 0) { out.push(x.id); }
+    });
+    return out;
+  }
+
+  function connectsNote(kind) {
+    var c = connectsFor({ id: kind, kind: kind }).map(homeArea).filter(function (a) { return a && a.pick; })[0];
+    return c ? "Connects to your " + c.label : "";
+  }
+
+  // ---------- views of one area (ADR-0021) ----------
+  var MAX_VIEWS = 4;
+  function viewsOf(a) { return (a && a.views) || []; }
+  function viewName(a, v) {
+    var i = viewsOf(a).indexOf(v);
+    return v.label || (i <= 0 ? "First view" : "View " + (i + 1));
+  }
+  // In a sentence: "your Left of the driveway view", or "your first view" when it has no name.
+  function viewPhrase(a, v) { return v.label ? v.label + " view" : viewName(a, v).toLowerCase(); }
+  function findView(a, id) { return viewsOf(a).filter(function (v) { return v.id === id; })[0] || null; }
+
+  function renderViews(a) {
+    var h = a.id === "other-new" ? null : homeArea(a.id);
+    var views = viewsOf(h).filter(function (v) { return v.versions > 0; });
+    var editing = !!state.formEdit && state.formEdit.area === a.id;
+    var set = $("#view-set");
+    set.hidden = !views.length || editing;
+    var box = $("#view-list");
+    box.textContent = "";
+    if (set.hidden) { onViewChange(); return; }
+    var guess = state.viewGuess && state.viewGuess.area === a.id ? state.viewGuess.view : null;
+    var wanted = state.nextView === "new" ? "new" : guess || (views.length < MAX_VIEWS ? "new" : views[0].id);
+    $("#view-legend").textContent = "Which view of your " + h.label.toLowerCase() + " is this photo?";
+    $("#view-intro").textContent = "A wide yard can take a few photos. Each one is a view, and all views of one yard " +
+      "are designed as one garden.";
+    var cards = views.map(function (v) { return { id: v.id, name: viewName(h, v), view: v }; });
+    if (views.length < MAX_VIEWS) {
+      cards.push({ id: "new", name: "A new view of your " + h.label.toLowerCase(), add: true });
+    }
+    cards.forEach(function (c) {
+      var label = document.createElement("label");
+      label.className = "area-card" + (c.add ? " area-add" : "");
+      var input = document.createElement("input");
+      input.type = "radio"; input.name = "view"; input.value = c.id;
+      input.checked = c.id === wanted;
+      label.appendChild(input);
+      var thumb = document.createElement("span");
+      thumb.className = "area-thumb";
+      thumb.setAttribute("aria-hidden", "true");
+      if (c.view && c.view.pick && c.view.pick.after_url) {
+        var img = document.createElement("img");
+        img.src = c.view.pick.after_url; img.alt = "";
+        thumb.appendChild(img);
+      } else { thumb.textContent = "+"; }
+      label.appendChild(thumb);
+      var text = document.createElement("span");
+      text.className = "area-text";
+      var name = document.createElement("strong");
+      name.textContent = c.name;
+      text.appendChild(name);
+      if (c.id === guess) {
+        var tag = document.createElement("span");
+        tag.className = "area-tag";
+        tag.textContent = "From your photo";
+        text.appendChild(tag);
+      }
+      var status = document.createElement("span");
+      status.className = "area-status";
+      status.textContent = c.add ? "A different spot, like by the porch or the other side of the driveway"
+        : c.view.versions + (c.view.versions === 1 ? " version" : " versions") + (c.view.pick ? " · ★ pick chosen" : "");
+      text.appendChild(status);
+      label.appendChild(text);
+      box.appendChild(label);
+    });
+    onViewChange();
+  }
+
+  // The view chosen for this photo: {id, isNew}, or null when the area has no views yet
+  // (its first photo is its first view) or this is a change to an existing design.
+  function chosenView() {
+    if ($("#view-set").hidden) {
+      var a = chosenArea();
+      return state.formEdit && state.formEdit.area === a.id ? { id: state.formEdit.view, isNew: false } : null;
+    }
+    var r = $("#design-form input[name=view]:checked");
+    return r ? { id: r.value, isNew: r.value === "new" } : { id: "", isNew: false };
+  }
+
+  function onViewChange() {
+    var a = chosenArea();
+    var h = homeArea(a.id);
+    var v = chosenView();
+    var isNew = !!(v && v.isNew);
+    $("#view-name-row").hidden = !isNew;
+    var first = viewsOf(h)[0];
+    $("#first-view-row").hidden = !isNew || !first || !!first.label;
+    var note = $("#view-note");
+    var other = h && viewsOf(h).filter(function (x) { return x.pick && (!v || x.id !== v.id); })[0];
+    note.textContent = !v || $("#view-set").hidden ? "" : isNew
+      ? "A new view starts from your " + h.label.toLowerCase() + "'s style, plants and materials, so it fits the views you already have."
+      : other ? "A new version of this view. It keeps matching your " + viewPhrase(h, other) + ": same plants, mulch and path."
+        : "A new version of this view.";
+    note.hidden = !note.textContent;
+    renderMatch(a, false, null);
+  }
+
+  function renderAreaPicker(selectedId, guessId) {
+    var box = $("#area-list");
+    box.textContent = "";
+    var options = areaOptions();
+    if (!options.some(function (o) { return o.id === selectedId; })) { selectedId = "front"; }
+    options.forEach(function (o) {
+      var label = document.createElement("label");
+      label.className = "area-card" + (o.add ? " area-add" : "");
+      var input = document.createElement("input");
+      input.type = "radio"; input.name = "area"; input.value = o.kind;
+      input.dataset.id = o.id; input.dataset.label = o.add ? "" : o.label;
+      input.checked = o.id === selectedId;
+      label.appendChild(input);
+      var thumb = document.createElement("span");
+      thumb.className = "area-thumb";
+      thumb.setAttribute("aria-hidden", "true");
+      if (o.area && o.area.pick && o.area.pick.after_url) {
+        var img = document.createElement("img");
+        img.src = o.area.pick.after_url; img.alt = "";
+        thumb.appendChild(img);
+      } else { thumb.textContent = "+"; }
+      label.appendChild(thumb);
+      var text = document.createElement("span");
+      text.className = "area-text";
+      var name = document.createElement("strong");
+      name.textContent = o.label;
+      text.appendChild(name);
+      if (o.id === guessId) {
+        var tag = document.createElement("span");
+        tag.className = "area-tag";
+        tag.textContent = "From your photo";
+        text.appendChild(tag);
+      }
+      var status = document.createElement("span");
+      status.className = "area-status";
+      var nViews = o.area ? viewsOf(o.area).length : 0;
+      status.textContent = o.add ? "Name it yourself, like Pool area" : o.area
+        ? (nViews > 1 ? nViews + " views · " : "") + o.area.versions + (o.area.versions === 1 ? " version" : " versions") +
+          (o.area.pick ? " · ★ pick chosen" : "")
+        : (connectsNote(o.kind) || "Not started");
+      text.appendChild(status);
+      label.appendChild(text);
+      box.appendChild(label);
+    });
+  }
+
+  function chosenArea() {
+    var r = $("#design-form input[name=area]:checked");
+    return r ? { id: r.dataset.id, kind: r.value, label: r.dataset.label } : { id: "front", kind: "front", label: "Front yard" };
+  }
+
+  function onAreaChange(initial, prefs) {
+    var a = chosenArea();
+    var form = $("#design-form");
+    $("#area-name-row").hidden = a.id !== "other-new";
+    $("#connects-row").hidden = a.kind !== "other";
+    if (a.kind === "other") {
+      var h = homeArea(a.id), c = (h && h.connects_to) || [];
+      setRadio(form, "connectsTo", c.indexOf("front") >= 0 ? "front" : c.indexOf("back") >= 0 ? "back" : "none");
+    }
+    var side = a.kind === "left" || a.kind === "right";
+    $("#side-set").hidden = !side;
+    syncSideKeep(side, prefs);
+    if (side && !prefs) {
+      var turf = $("input[name=features][value=synthetic_turf]", form);
+      if (turf) { turf.checked = false; }
+    }
+    state.matchPrefs = prefs;
+    renderViews(a);
+    updatePathHint();
+    updateBackHint();
+    renderAreaSummary();
+  }
+
+  function syncSideKeep(side, prefs) {
+    var box = $("#keep-options");
+    $$("label[data-side]", box).forEach(function (l) { l.remove(); });
+    if (side) {
+      var have = $$("input[name=keep]", box).map(function (i) { return i.value; });
+      SIDE_KEEP.forEach(function (name) {
+        if (have.indexOf(name) >= 0) { return; }
+        var label = document.createElement("label");
+        label.className = "chip";
+        label.dataset.side = "1";
+        var input = document.createElement("input");
+        input.type = "checkbox"; input.name = "keep"; input.value = name;
+        input.checked = prefs ? (prefs.keep || []).indexOf(name) >= 0 : name !== "Gas and water meters";
+        var span = document.createElement("span");
+        span.textContent = name;
+        label.appendChild(input); label.appendChild(document.createTextNode(" ")); label.appendChild(span);
+        box.appendChild(label);
+      });
+    }
+    $("#keep-set").hidden = !$$("input[name=keep]", box).length;
+  }
+
+  // What a new design matches: another view of the same area first (one garden),
+  // else the first connected area with a pick.
+  function matchSource(a) {
+    if (!state.home) { return null; }
+    var own = a.id === "other-new" ? null : homeArea(a.id);
+    var v = chosenView();
+    var other = viewsOf(own).filter(function (x) { return x.pick && (!v || x.id !== v.id); })[0];
+    if (own && other) {
+      return { id: own.id, label: own.label, within: true, viewId: other.id, viewLabel: other.label,
+               viewPhrase: viewPhrase(own, other), pick: other.pick };
+    }
+    var ids = connectsFor(a);
+    for (var i = 0; i < ids.length; i++) {
+      var h = homeArea(ids[i]);
+      if (h && h.pick && h.id !== a.id) { return { id: h.id, label: h.label, within: false, pick: h.pick }; }
+    }
+    return null;
+  }
+
+  function renderMatch(a, initial, prefs) {
+    prefs = prefs || state.matchPrefs || null;
+    var src = matchSource(a);
+    if (state.matchOn) { setMatch(false); }  // undo what the previous area's match added
+    state.matchSource = src;
+    $("#match-box").hidden = !src;
+    if (!src) { return; }
+    $("#match-img").src = src.pick.after_url || "";
+    $("#match-img").alt = src.within ? "Your " + src.viewPhrase : "Your " + src.label + " design";
+    $("#match-title").textContent = !src.within ? "Match my " + src.label
+      : src.viewLabel ? "Match my other view: " + src.viewLabel : "Match my " + src.viewPhrase;
+    setMatch(prefs ? !!prefs.match : true);
+  }
+
+  function setMatch(on) {
+    var src = state.matchSource;
+    state.matchOn = !!on && !!src;
+    $("#match-switch").setAttribute("aria-checked", String(state.matchOn));
+    if (!src) { return; }
+    $("#match-hint").textContent = !state.matchOn ? (src.within ? "Off: design this view on its own." : "Off: design this area on its own.")
+      : src.within ? "Same style, " + (hasPass() ? "plants" : "plant ideas") + ", mulch and path as your " + src.viewPhrase +
+        ", so your " + src.label.toLowerCase() + " is one garden."
+      : "Same style, " + (hasPass() ? "plants" : "plant ideas") + " and materials as your " + src.label + ", so they look like one garden.";
+    var form = $("#design-form");
+    if (state.matchOn) {
+      if (src.pick.style_key) { setRadio(form, "style", src.pick.style_key); }
+      if (hasPass() && window.YVPlants) {
+        window.YVPlants.load(true).then(function () {
+          if (!state.matchOn || state.matchSource !== src) { return; }
+          state.matchAdded = [];
+          (src.pick.plants || []).forEach(function (name) {
+            var p = window.YVPlants.find(name);
+            if (p && state.chosen.length < 8 && !state.chosen.some(function (c) { return c.id === p.id; })) {
+              state.chosen.push(p);
+              state.matchAdded.push(p.id);
+            }
+          });
+          renderChosen();
+          updateMoreSummary();
+        });
+      }
+    } else if (state.matchAdded && state.matchAdded.length) {
+      state.chosen = state.chosen.filter(function (c) { return state.matchAdded.indexOf(c.id) < 0; });
+      state.matchAdded = [];
+      renderChosen();
+      updateMoreSummary();
+    }
+  }
+
+  function renderHome(d) {
+    var guest = !!(state.me && state.me.guest);
+    var home = state.home;
+    var area = d.area_id ? homeArea(d.area_id) : null;
+    var view = area ? findView(area, d.view_id || "v1") : null;
+    var many = viewsOf(area).length > 1;
+    var pickBtn = $("#pick-btn");
+    pickBtn.hidden = guest || !view || d.status !== "done";
+    var picked = !!(view && view.pick && view.pick.id === d.id);
+    var placeName = area ? (many ? area.label + " · " + viewName(area, view) : area.label) : "this area";
+    pickBtn.setAttribute("aria-pressed", String(picked));
+    pickBtn.textContent = picked ? "★ My pick" : "☆ Make my pick";
+    pickBtn.title = picked ? "This is your pick for " + placeName : "Use this version for " + placeName;
+    $("#result-meta").textContent = (many && view ? viewName(area, view) + " · " : "") + (state.metaBase || "");
+    // Name or rename this view, once the area has more than one (v21.1).
+    $("#view-rename").hidden = guest || !many || !view;
+    $("#more-rename").hidden = $("#view-rename").hidden;
+    if (!$("#view-rename").hidden) {
+      var open = $("#view-rename-open");
+      open.textContent = view.label ? "Rename this view" : "Name this view";
+      $("#more-rename").textContent = open.textContent;
+      open.dataset.area = area.id;
+      open.dataset.view = view.id;
+      open.dataset.label = view.label || "";
+    }
+    var card = $("#home-card");
+    card.hidden = guest || !home || !home.areas.length;
+    if (card.hidden) { return; }
+    var picks = 0;
+    home.areas.forEach(function (a) { viewsOf(a).forEach(function (v) { if (v.pick) { picks += 1; } }); });
+    $("#home-count").textContent = home.areas.length + (home.areas.length === 1 ? " area" : " areas") +
+      (picks > home.areas.length ? " · " + picks + " views" : "");
+    var strip = $("#home-strip");
+    strip.textContent = "";
+    home.areas.forEach(function (a) {
+      var tiles = viewsOf(a).filter(function (v) { return v.pick; });
+      if (!tiles.length) { tiles = [null]; }
+      tiles.forEach(function (v) {
+        var pick = v ? v.pick : null;
+        var li = document.createElement("li");
+        var link = document.createElement(pick ? "a" : "span");
+        link.className = "home-tile" + (a.id === d.area_id && (!v || v.id === (d.view_id || "v1")) ? " current" : "");
+        if (pick) { link.href = "#d=" + pick.id; }
+        var thumb = document.createElement("span");
+        thumb.className = "home-thumb";
+        if (pick && pick.after_url) {
+          var img = document.createElement("img");
+          img.src = pick.after_url; img.alt = "";
+          thumb.appendChild(img);
+        }
+        link.appendChild(thumb);
+        var name = document.createElement("span");
+        name.className = "home-name";
+        name.textContent = (pick ? "★ " : "") + a.label;
+        if (v && viewsOf(a).length > 1) {
+          var sub = document.createElement("span");
+          sub.className = "home-sub";
+          sub.textContent = viewName(a, v);
+          name.appendChild(sub);
+        }
+        link.appendChild(name);
+        li.appendChild(link);
+        strip.appendChild(li);
+      });
+    });
+    // The whole-home plan (Project Pass) once there are two picks to put together.
+    var pass = !!(state.me && state.me.pass && state.me.pass.active_until);
+    $("#home-plan-link").hidden = picks < 2 || !pass;
+    $("#home-plan-pass").hidden = picks < 2 || pass || !passOffer();
+    var addView = $("#add-view");
+    addView.hidden = !area || viewsOf(area).length >= MAX_VIEWS || d.status !== "done";
+    if (!addView.hidden) {
+      addView.textContent = "+ Add another view of your " + area.label.toLowerCase();
+      addView.title = "For a wide yard: a photo from another spot, designed as part of the same garden";
+      addView.dataset.area = area.id;
+    }
+    var next = NEXT_ORDER.filter(function (k) { return !homeArea(k); })[0];
+    var nextBox = $("#next-area");
+    nextBox.hidden = !picked || !!home.next_later || !next;
+    if (nextBox.hidden) { return; }
+    var label = kindLabel(next);
+    var connects = area && connectsFor(area).indexOf(next) >= 0;
+    $("#next-title").textContent = "Design your " + label.toLowerCase();
+    $("#next-text").textContent = connects
+      ? "It connects to this one. We'll match these plants and materials so it looks like one garden."
+      : "Take a photo of it next. Your style and budget carry over; change them if you like.";
+    $("#next-go").textContent = "Design my " + label.toLowerCase();
+    $("#next-go").dataset.kind = next;
+    if (state.nextShown !== d.id) { state.nextShown = d.id; track("next_area_shown"); }
+  }
+
+  function wireHome() {
+    $("#area-list").addEventListener("change", function () { onAreaChange(false, null); });
+    $("#match-switch").addEventListener("click", function () { setMatch(!state.matchOn); });
+    $("#view-list").addEventListener("change", function () { state.nextView = null; onViewChange(); renderAreaSummary(); });
+    $$("#connects-row input[name=connectsTo]").forEach(function (r) {
+      r.addEventListener("change", function () { renderMatch(chosenArea(), false, null); });
+    });
+    $("#add-view").addEventListener("click", function () {
+      state.nextArea = this.dataset.area;
+      state.nextView = "new";
+      window.location.hash = "";
+      route();
+    });
+    $("#home-plan-pass").addEventListener("click", function () { window.location.hash = "pass"; });
+    wireDelete();
+    $("#view-rename-open").addEventListener("click", function () {
+      var form = $("#view-rename-form"), show = form.hidden;
+      form.hidden = !show;
+      this.setAttribute("aria-expanded", String(show));
+      setStatus($("#view-rename-status"), "");
+      if (show) { $("#view-rename-input").value = this.dataset.label; $("#view-rename-input").focus(); }
+    });
+    $("#view-rename-cancel").addEventListener("click", function () {
+      $("#view-rename-form").hidden = true;
+      $("#view-rename-open").setAttribute("aria-expanded", "false");
+    });
+    $("#view-rename-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var open = $("#view-rename-open"), label = $("#view-rename-input").value.trim(), statusEl = $("#view-rename-status");
+      if (label.length < 2) { return setStatus(statusEl, "Please give the view a name, for example \"Left of the driveway\".", "error"); }
+      var button = $("button[type=submit]", this);
+      button.disabled = true;
+      api("/api/home/view", { method: "POST", body: { area: open.dataset.area, view: open.dataset.view, label: label } })
+        .then(loadHome).then(function () {
+          $("#view-rename-form").hidden = true;
+          open.setAttribute("aria-expanded", "false");
+          if (state.design) { renderHome(state.design); }
+        })
+        .catch(function (err) { setStatus(statusEl, err.message, "error"); })
+        .then(function () { button.disabled = false; });
+    });
+    $("#pick-btn").addEventListener("click", function () {
+      var d = state.design, button = this;
+      if (button.getAttribute("aria-pressed") === "true") { return; }
+      button.disabled = true;
+      api("/api/home/pick", { method: "POST", body: { designId: d.id } }).then(loadHome).then(function () {
+        renderHome(d);
+      }).catch(function (err) { $("#variant-hint").textContent = err.message; }).then(function () { button.disabled = false; });
+    });
+    $("#next-later").addEventListener("click", function () {
+      $("#next-area").hidden = true;
+      if (state.home) { state.home.next_later = true; }
+      api("/api/home/later", { method: "POST" }).catch(function () {});
+    });
+    $("#next-go").addEventListener("click", function () {
+      track("next_area_clicked");
+      state.nextArea = this.dataset.kind;
+      window.location.hash = "";
+      route();
+    });
+  }
+
+  // ---------- deleting a design (v21.2) ----------
+  function wireDelete() {
+    $("#delete-open").addEventListener("click", function () {
+      var box = $("#delete-confirm"), show = box.hidden, d = state.design;
+      box.hidden = !show;
+      this.setAttribute("aria-expanded", String(show));
+      setStatus($("#delete-status"), "");
+      if (!show || !d) { return; }
+      var area = d.area_id ? homeArea(d.area_id) : null;
+      var view = area ? findView(area, d.view_id || "v1") : null;
+      var picked = !!(view && view.pick && view.pick.id === d.id);
+      var bits = ["Its images are deleted right away, and you can't undo it."];
+      if (d.share) { bits.push("Its share link will stop working."); }
+      var place = viewsOf(area).length > 1 ? "this view" : "this area";
+      if (picked && view.versions > 1) { bits.push("Your newest other version of " + place + " becomes your pick."); }
+      else if (picked) { bits.push("It's your only version of " + place + ", so " + place + " leaves My home."); }
+      bits.push("It doesn't give back today's design.");
+      $("#delete-detail").textContent = bits.join(" ");
+      $("#delete-yes").focus();
+    });
+    $("#delete-no").addEventListener("click", function () {
+      $("#delete-confirm").hidden = true;
+      $("#delete-open").setAttribute("aria-expanded", "false");
+      $("#delete-open").focus();
+    });
+    $("#problem-delete-btn").addEventListener("click", function () {
+      var id = state.problemId, button = this;
+      if (!id) { return; }
+      button.disabled = true;
+      setStatus($("#problem-status"), "Removing…");
+      api("/api/designs/" + id, { method: "DELETE" }).then(function () {
+        if (state.me && state.me.designs) {
+          state.me.designs = state.me.designs.filter(function (x) { return x.id !== id; });
+        }
+        state.problemId = null;
+        state.flash = "Removed from your designs.";
+        window.location.hash = "";
+      }).catch(function (err) {
+        setStatus($("#problem-status"), err.message, "error");
+      }).then(function () { button.disabled = false; });
+    });
+    $("#delete-yes").addEventListener("click", function () {
+      var d = state.design, button = this;
+      if (!d) { return; }
+      button.disabled = true;
+      setStatus($("#delete-status"), "Deleting…");
+      api("/api/designs/" + d.id, { method: "DELETE" }).then(function (r) {
+        if (state.me && state.me.designs) {
+          state.me.designs = state.me.designs.filter(function (x) { return x.id !== d.id; });
+        }
+        state.design = null;
+        if (r.next) {
+          state.flash = "Design deleted. " + (r.new_pick ? "This is now your pick" : "Here's your pick") + " for " +
+            (d.prefs.labels.area || "this area").toLowerCase() + ".";
+          window.location.hash = "d=" + r.next;
+        } else {
+          state.flash = "Design deleted.";
+          window.location.hash = "";
+        }
+      }).catch(function (err) {
+        setStatus($("#delete-status"), err.message, "error");
+      }).then(function () { button.disabled = false; });
+    });
+  }
+
+  // ---------- choose your own plants (Project Pass, ADR-0019) ----------
+  function hasPass() {
+    var me = state.me;
+    return !!(me && !me.guest && me.pass && me.pass.active_until);
+  }
+
+  function formPrefs() {
+    var form = $("#design-form");
+    var checked = function (name) { return $$("input[name=" + name + "]:checked", form).map(function (c) { return c.value; }); };
+    var sun = $("input[name=sun]:checked", form);
+    return { sun: sun ? sun.value : "not_sure", avoid: checked("avoid"), uses: checked("uses") };
+  }
+
+  function checkPlant(name) {
+    return api("/api/plants/check", { method: "POST", body: { name: name } });
+  }
+
+  function renderPickPlants() {
+    var box = $("#pick-plants");
+    if (!box || !state.me) { return; }
+    var open = hasPass();
+    box.hidden = false;
+    $("#pp-locked").hidden = open;
+    $("#pp-open").hidden = !open;
+    var offer = passOffer();
+    if (!open && offer) { $(".pp-price", box).textContent = offer.price; }
+    $("#pp-unlock").hidden = !open && !offer && !state.me.guest;
+    if (open && !state.picker) {
+      window.YVPlants.load(true);
+      state.picker = window.YVPlants.picker($("#pp-picker"), {
+        filters: true,
+        check: checkPlant,
+        prefs: formPrefs,
+        skip: function () { var s = {}; state.chosen.forEach(function (p) { s[p.id] = true; }); return s; },
+        onPick: function (plant) {
+          if (state.chosen.length >= 8) { $("#pp-count").textContent = "You can choose up to 8 plants. Remove one to add another."; return; }
+          state.chosen.push(plant);
+          renderChosen();
+        }
+      });
+    }
+    renderChosen();
+  }
+
+  function renderChosen() {
+    var list = $("#pp-chosen");
+    if (!list) { return; }
+    list.textContent = "";
+    var prefs = formPrefs();
+    state.chosen.forEach(function (plant, i) {
+      var li = document.createElement("li");
+      var chip = document.createElement("span");
+      chip.className = "pp-chip";
+      chip.appendChild(document.createTextNode(plant.name));
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "pp-remove";
+      remove.setAttribute("aria-label", "Remove " + plant.name);
+      remove.textContent = "×";
+      remove.addEventListener("click", function () {
+        state.chosen.splice(i, 1);
+        renderChosen();
+        $("#pp-count").textContent = plant.name + " removed. " + $("#pp-count").textContent;
+        if (state.picker) { state.picker.input.focus(); }
+      });
+      chip.appendChild(remove);
+      li.appendChild(chip);
+      var warn = window.YVPlants.warnings(plant, prefs);
+      if (warn.length) {
+        var w = document.createElement("span");
+        w.className = "pp-chip-warn";
+        w.textContent = warn.join(" ");
+        li.appendChild(w);
+      }
+      list.appendChild(li);
+    });
+    $("#pp-count").textContent = state.chosen.length ? "Your plants: " + state.chosen.length + " of 8" : "No plants chosen yet: we'll pick them for you.";
   }
 
   function refreshQuota() {
@@ -151,7 +799,6 @@
       : (pass.active_until ? "You've used today's designs. Come back tomorrow for more."
         : "You've used today's free designs. Come back tomorrow" + (passOffer() ? ", or get the Project Pass below." : " for more."));
     $("#quota-note").textContent = note;
-    $("#sample-btn").disabled = me.designs_left_today <= 0 || me.designs_enabled === false;
     $("#paused-note").hidden = me.designs_enabled !== false;
     var blocked = me.designs_left_today <= 0 || me.designs_enabled === false;
     $("#step-photo input[type=file]").disabled = blocked;
@@ -168,7 +815,7 @@
   }
 
   function showNew(reset) {
-    if (reset) { resetPhoto(); }
+    if (reset) { resetPhoto(); state.editView = null; state.editArea = null; state.formEdit = null; }
     refreshQuota();
     renderHistory(state.me.designs || []);
     showView("new");
@@ -199,6 +846,9 @@
     $("#cover-tool").hidden = true;
     $("#design-form").hidden = true;
     $("#step-area").hidden = true;
+    $("#step-plants").hidden = true;
+    state.suggestion = null; state.suggestionFor = null; state.replace = {};
+    state.formReady = false;
     $(".file-name").textContent = "No photo chosen";
     $("#step-photo input[type=file]").value = "";
     setStatus($("#photo-status"), "");
@@ -231,8 +881,10 @@
       if (h / w > MAX_ASPECT) { sh = Math.round(w * MAX_ASPECT); sy = Math.round((h - sh) / 2); }
       var scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
       var canvas = document.createElement("canvas");
-      canvas.width = Math.max(MIN_SIDE, Math.round(sw * scale / 64) * 64);
-      canvas.height = Math.max(MIN_SIDE, Math.round(sh * scale / 64) * 64);
+      // v25: keep the photo's own shape. Rounding each side to a multiple of 64 (an old image model's
+      // rule) stretched a 16:9 phone photo by almost 4%.
+      canvas.width = Math.round(sw * scale);
+      canvas.height = Math.round(sh * scale);
       canvas.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
       return { canvas: canvas, portrait: h > w, warnings: localChecks(canvas) };
     }).catch(function (err) {
@@ -320,28 +972,10 @@
     if (state.me.guest) { state.me.guest_started = true; }
     showCheck(result);
     if (result.verdict === "ok" || (result.verdict === "warn" && !(result.privacy || []).length)) {
-      openArea(result, null, null);
+      openQuick(result);
     }
   }
 
-  // The sample yard (ADR-0017): a ready-checked photo, for visitors without one handy.
-  function startSample() {
-    var statusEl = $("#photo-status");
-    if (state.me.designs_left_today <= 0) { return; }
-    resetPhoto();
-    $(".photo-row").hidden = false;
-    $(".file-name").textContent = "Sample yard";
-    showCheck({ verdict: "checking" });
-    setStatus(statusEl, "");
-    api("/api/sample", { method: "POST", body: { agree: true } }).then(function (result) {
-      $(".preview").src = result.photoUrl;
-      checked(result);
-      $("#step-photo").scrollIntoView({ block: "start", behavior: "smooth" });
-    }).catch(function (err) {
-      $(".photo-row").hidden = true;
-      setStatus(statusEl, err.message, "error");
-    });
-  }
 
   var PRIVACY_WORDS = { people: "people", house_number: "a house number", license_plate: "a license plate" };
 
@@ -470,7 +1104,7 @@
     $("#open-cover").addEventListener("click", openCover);
     $("#privacy-ok").addEventListener("click", function () {
       $(".privacy-box").hidden = true;
-      openArea(state.check, null, null);
+      openQuick(state.check);
     });
   }
 
@@ -517,6 +1151,24 @@
       tctx.fillRect(0, 0, tint.width, tint.height);
       vctx.clearRect(0, 0, view.width, view.height);
       vctx.drawImage(tint, 0, 0, view.width, view.height);
+      // Plants: yellow = being replaced, white dashed = kept (protected).
+      [[tool.keptOutlines, "#ffffff", true], [tool.outlines, "#F2C14E", false]].forEach(function (set) {
+        (set[0] || []).forEach(function (pts) {
+          if (pts.length < 3) { return; }
+          vctx.beginPath();
+          pts.forEach(function (pt, i) {
+            var x = pt[0] / 1000 * view.width, y = pt[1] / 1000 * view.height;
+            if (i) { vctx.lineTo(x, y); } else { vctx.moveTo(x, y); }
+          });
+          vctx.closePath();
+          var w = Math.max(2, view.width / 300);
+          vctx.lineWidth = w;
+          vctx.setLineDash(set[2] ? [w * 4, w * 3] : []);
+          vctx.strokeStyle = set[1];
+          vctx.stroke();
+        });
+      });
+      vctx.setLineDash([]);
       if (tool.cursor) {
         var r = radius() * view.width / mask.width;
         vctx.beginPath();
@@ -551,8 +1203,8 @@
       mctx.globalCompositeOperation = "source-over";
     }
 
-    function fillPolygons(areas) {
-      mctx.globalCompositeOperation = "source-over";
+    function fillPolygons(areas, erase) {
+      mctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
       mctx.fillStyle = "#ffffff";
       (areas || []).forEach(function (a) {
         var pts = a.points || [];
@@ -565,6 +1217,7 @@
         mctx.closePath();
         mctx.fill();
       });
+      mctx.globalCompositeOperation = "source-over";
       draw();
     }
 
@@ -668,25 +1321,158 @@
     }
   }
 
-  function suggestArea(photoId, message) {
-    var button = $("#area-auto");
-    var status = $("#area-status");
-    if (!photoId) { return Promise.resolve(); }
-    button.disabled = true;
-    status.textContent = message || "Marking the lawn and beds…";
-    return api("/api/photos/" + photoId + "/area", { method: "POST", body: {} }).then(function (result) {
-      var areas = result.areas || [];
-      if (areas.length) {
-        areaTool.snapshot();
-        areaTool.fillPolygons(areas);
-        updateStatus();
-        status.textContent += " We marked the lawn and beds; check the edges.";
-      } else {
-        status.textContent = result.message || "Please paint the areas you want redesigned.";
-      }
+  // The suggestion (areas and plants) is fetched once per photo; the server keeps it too.
+  // One request per photo, shared by everyone who asks while it's on its way (v23).
+  function loadSuggestion(photoId) {
+    if (state.suggestion && state.suggestionFor === photoId) { return Promise.resolve(state.suggestion); }
+    if (state.suggestionPending && state.pendingFor === photoId) { return state.suggestionPending; }
+    state.pendingFor = photoId;
+    state.suggestionPending = api("/api/photos/" + photoId + "/area", { method: "POST", body: {} }).then(function (result) {
+      return { areas: result.areas || [], plants: result.plants || [], sqft: result.sqft || null, message: result.message || "" };
     }).catch(function () {
-      status.textContent = "We couldn't mark it automatically. Please paint the areas you want redesigned.";
+      return { areas: [], plants: [], message: "We couldn't mark it automatically. Please paint the areas you want redesigned." };
+    }).then(function (sug) {
+      if (state.pendingFor === photoId) { state.suggestionPending = null; state.pendingFor = null; }
+      if (state.photo === photoId) { state.suggestion = sug; state.suggestionFor = photoId; }
+      return sug;
+    });
+    return state.suggestionPending;
+  }
+
+  function plantsBy(choice) {
+    var plants = (state.suggestion && state.suggestion.plants) || [];
+    return plants.filter(function (pl) { return !!state.replace[pl.id] === (choice === "replace"); });
+  }
+
+  function suggestArea() {
+    var button = $("#area-auto"), status = $("#area-status");
+    button.disabled = true;
+    status.textContent = "Marking the lawn and beds…";
+    return loadSuggestion(state.photo).then(function (sug) {
+      areaTool.snapshot();
+      if (sug.areas.length) { areaTool.fillPolygons(sug.areas); }
+      areaTool.fillPolygons(plantsBy("replace"));
+      areaTool.fillPolygons(plantsBy("keep"), true);
+      updateStatus();
+      if (sug.areas.length) { status.textContent += " We marked the lawn and beds; check the edges."; }
+      else { status.textContent = sug.message || "Please paint the areas you want redesigned."; }
     }).then(function () { button.disabled = false; });
+  }
+
+  // ---------- step 2: keep or replace the plants we found ----------
+  function openPlants(check, prefs, maskUrl) {
+    var step = $("#step-plants");
+    state.areaCheck = check;
+    state.areaPrefs = prefs;
+    state.areaMaskUrl = maskUrl || null;
+    $("#design-form").hidden = true;
+    $("#step-area").hidden = true;
+    step.hidden = true;
+    var fromForm = state.formReady;
+    $("#plants-next").textContent = fromForm && state.quickTarget === "plants" ? "Done: back to my choices" : "Continue";
+    loadSuggestion(state.photo).then(function (sug) {
+      if (!fromForm) {
+        state.replace = {};
+        var labels = state.editReplaceLabels || [];
+        sug.plants.forEach(function (pl) { if (labels.indexOf(pl.label) >= 0) { state.replace[pl.id] = true; } });
+        state.editReplaceLabels = null;
+      }
+      if (!sug.plants.length) {
+        if (fromForm && state.quickTarget === "plants") { backToForm("We didn't find any plants to replace in this photo."); return; }
+        openArea(check, prefs, maskUrl);
+        return;
+      }
+      $("#plants-photo").src = check.photoUrl || $(".preview").src;
+      renderPlants();
+      step.hidden = false;
+      step.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function renderPlants() {
+    var plants = state.suggestion.plants;
+    var svg = $("#plants-svg"), list = $("#plant-list");
+    var ns = "http://www.w3.org/2000/svg";
+    svg.innerHTML = ""; list.innerHTML = "";
+    plants.forEach(function (pl, i) {
+      var replace = !!state.replace[pl.id];
+      var poly = document.createElementNS(ns, "polygon");
+      poly.setAttribute("points", pl.points.map(function (pt) { return pt[0] + "," + pt[1]; }).join(" "));
+      poly.setAttribute("fill", replace ? "rgba(242,193,78,0.35)" : "rgba(255,255,255,0.08)");
+      poly.setAttribute("stroke", replace ? "#F2C14E" : "#ffffff");
+      poly.setAttribute("stroke-width", "3");
+      poly.setAttribute("vector-effect", "non-scaling-stroke");
+      if (!replace) { poly.setAttribute("stroke-dasharray", "8 6"); }
+      svg.appendChild(poly);
+
+      var li = document.createElement("li");
+      li.className = "plant-row" + (replace ? " replace" : "");
+      var n = document.createElement("span"); n.className = "plant-num"; n.textContent = String(i + 1);
+      var name = document.createElement("span"); name.className = "plant-name"; name.textContent = pl.label;
+      var seg = document.createElement("div"); seg.className = "plant-seg"; seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", "Keep or replace " + pl.label);
+      ["keep", "replace"].forEach(function (choice) {
+        var b = document.createElement("button");
+        b.type = "button"; b.setAttribute("data-choice", choice);
+        b.textContent = choice === "keep" ? "Keep" : "Replace";
+        b.setAttribute("aria-pressed", String((choice === "replace") === replace));
+        b.addEventListener("click", function () {
+          if (choice === "replace") { state.replace[pl.id] = true; } else { delete state.replace[pl.id]; }
+          renderPlants();
+          var again = $$(".plant-row")[i];
+          if (again) { $("button[data-choice=" + choice + "]", again).focus(); }
+        });
+        seg.appendChild(b);
+      });
+      li.appendChild(n); li.appendChild(name); li.appendChild(seg);
+      list.appendChild(li);
+    });
+    renderPlantTags(plants);
+    $("#plant-note").hidden = plantsBy("replace").length === 0;
+  }
+
+  // Numbers on the photo, as HTML so they stay round whatever the photo's shape.
+  function renderPlantTags(plants) {
+    var wrap = $(".plants-wrap");
+    $$(".plant-tag", wrap).forEach(function (el) { el.remove(); });
+    plants.forEach(function (pl, i) {
+      var cx = 0, top = 1000;
+      pl.points.forEach(function (pt) { cx += pt[0]; top = Math.min(top, pt[1]); });
+      var tag = document.createElement("span");
+      tag.className = "plant-tag" + (state.replace[pl.id] ? " replace" : "");
+      tag.textContent = String(i + 1);
+      tag.style.left = (cx / pl.points.length / 10) + "%";
+      tag.style.top = Math.max(3, top / 10) + "%";
+      tag.setAttribute("aria-hidden", "true");
+      wrap.appendChild(tag);
+    });
+  }
+
+  // ---------- step 3: what should change ----------
+  function areaRoute() {
+    var checked = $("input[name=route]:checked");
+    return checked ? checked.value : "mark";
+  }
+
+  function tipsHidden() {
+    try { return window.localStorage.getItem("yv_area_tips_hidden") === "1"; } catch (e) { return false; }
+  }
+
+  function showTips(force) {
+    if (!force && (tipsHidden() || state.tipsShown)) { return; }
+    state.tipsShown = true;
+    $("#area-tips-hide").checked = tipsHidden();
+    $("#area-tips").hidden = false;
+    $("#area-tips-ok").focus();
+  }
+
+  function applyRoute() {
+    var mark = areaRoute() === "mark";
+    $("#area-mark").hidden = !mark;
+    if (mark) {
+      areaTool.resize();
+      showTips(false);
+    }
   }
 
   function openArea(check, prefs, maskUrl) {
@@ -697,32 +1483,60 @@
     step.hidden = false;
     state.areaCheck = check;
     state.areaPrefs = prefs;
+    var wanted = state.editRoute || "mark";
+    state.editRoute = null;
+    $$("input[name=route]").forEach(function (r) { r.checked = r.value === wanted; });
+    $("#area-mark").hidden = wanted !== "mark";
+    areaTool.outlines = plantsBy("replace").map(function (pl) { return pl.points; });
+    areaTool.keptOutlines = plantsBy("keep").map(function (pl) { return pl.points; });
     var src = check.photoUrl || $(".preview").src;
     photo.onload = function () {
+      photo.onload = null;
       areaTool.setup(photo.naturalWidth, photo.naturalHeight);
       areaTool.badge();
       updateStatus();
       if (maskUrl) {
         areaTool.loadMaskUrl(maskUrl).then(function (ok) {
-          if (ok) { updateStatus(); } else { suggestArea(state.photo); }
+          if (ok) { updateStatus(); } else { suggestArea(); }
         });
       } else {
-        suggestArea(state.photo);
+        suggestArea();
       }
+      if (wanted === "mark") { showTips(false); }
     };
     photo.src = src;
-    if (photo.complete && photo.naturalWidth && photo.src === src) { photo.onload(); }
+    if (photo.complete && photo.naturalWidth && photo.onload) { photo.onload(); }
+    step.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function wireArea() {
     areaTool.wire();
-    $("#area-auto").addEventListener("click", function () { suggestArea(state.photo); });
+    $("#area-auto").addEventListener("click", suggestArea);
+    $("#plants-next").addEventListener("click", function () {
+      if (state.formReady && state.quickTarget === "plants") { backToForm(); return; }
+      openArea(state.areaCheck, state.areaPrefs, state.areaMaskUrl);
+    });
+    $$("input[name=route]").forEach(function (r) { r.addEventListener("change", applyRoute); });
+    $("#area-help").addEventListener("click", function () { showTips(true); });
+    $("#area-tips-ok").addEventListener("click", function () {
+      try {
+        if ($("#area-tips-hide").checked) { window.localStorage.setItem("yv_area_tips_hidden", "1"); }
+        else { window.localStorage.removeItem("yv_area_tips_hidden"); }
+      } catch (e) { /* private browsing: just close */ }
+      $("#area-tips").hidden = true;
+      $("#area-help").focus();
+    });
+    $("#area-tips").addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { $("#area-tips-ok").click(); }
+    });
     $("#area-next").addEventListener("click", function () {
-      if (areaTool.coverage() < 0.005) {
+      if (areaRoute() === "mark" && areaTool.coverage() < 0.005) {
         $("#area-status").textContent = "Please mark at least one area to redesign.";
         return;
       }
+      if (state.formReady) { backToForm(); return; }  // marking from "More choices": back to the choices, as they were
       openPreferences(state.areaCheck, state.areaPrefs);
+      useMeasuredSize();
       $("#design-form").scrollIntoView({ behavior: "smooth", block: "start" });
     });
     $("#mask-show").addEventListener("change", function () { $("#compare-mask").hidden = !this.checked; });
@@ -738,10 +1552,92 @@
     $$("input[name=" + name + "]", form).forEach(function (c) { c.checked = (values || []).indexOf(c.value) >= 0; });
   }
 
+  // Features that belong to one yard, not to the homeowner: not carried from a front yard to a back yard.
+  var YARD_FEATURES = ["patio_seating", "path_walkway", "shade_tree", "vegetable_beds", "fire_pit", "synthetic_turf"];
+  var DEFAULTS = { budget: "not_sure", upkeep: "not_sure", colors: "no_pref", change: "balanced" };
+
+  function labelOf(form, name, value) {
+    var input = $("input[name=\"" + name + "\"][value=\"" + value + "\"]", form);
+    var text = input && (input.parentNode.querySelector("strong") || input.parentNode.querySelector("span:not(.swatch)"));
+    return text ? text.textContent.trim() : value;
+  }
+
+  /** The choices that came from the last design, and a line that says so (v19.1). */
+  function carryOver(form, last, area) {
+    var carried = {};
+    Object.keys(last || {}).forEach(function (k) { carried[k] = last[k]; });
+    var yard = function (a) { return a === "left" || a === "right" || a === "side" ? "side" : a; };
+    if (last && last.from_area && area && yard(last.from_area) !== yard(area)) {
+      carried.features = (last.features || []).filter(function (f) { return YARD_FEATURES.indexOf(f) < 0; });
+    }
+    var names = [];
+    if (carried.style) { names.push(labelOf(form, "style", carried.style)); }
+    ["budget", "upkeep", "colors", "change"].forEach(function (k) {
+      if (carried[k] && carried[k] !== DEFAULTS[k]) { names.push(labelOf(form, k, carried[k])); }
+    });
+    ["uses", "features", "avoid"].forEach(function (k) {
+      (carried[k] || []).forEach(function (v) { names.push(labelOf(form, k, v)); });
+    });
+    $("#carried").hidden = !names.length;
+    $("#carried-list").textContent = names.join(", ");
+    return carried;
+  }
+
+  function clearCarried() {
+    var form = $("#design-form");
+    $$("input[name=style]", form).forEach(function (r) { r.checked = false; });
+    Object.keys(DEFAULTS).forEach(function (k) { setRadio(form, k, DEFAULTS[k]); });
+    ["uses", "features", "avoid"].forEach(function (k) { setChecks(form, k, []); });
+    $("#carried").hidden = true;
+    state.pathSuggested = false;
+    updatePathHint();
+    updateBackHint();
+    updateLawnHint();
+    updateMoreSummary();
+    $("#design-form").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /** "Path or walkway": say why it's suggested, and where to paint it when the homeowner marks the area. */
+  function updatePathHint() {
+    var form = $("#design-form");
+    var hint = $("#path-hint");
+    if (!hint) { return; }
+    var on = !!$("input[name=features][value=path_walkway]:checked", form);
+    var lines = [];
+    if (on && state.pathSuggested) { lines.push(state.pathSuggested); }
+    if (on && areaRoute() === "mark") {
+      lines.push("You're choosing the area yourself, so the path can only go where you painted: include the strip " +
+                 "from the sidewalk (or driveway) to the porch steps in step 3.");
+    }
+    hint.hidden = !lines.length;
+    hint.textContent = lines.join(" ");
+  }
+
+  /** A back yard without somewhere to sit looks like a front yard (v26). Suggested, never added without asking:
+      it changes the cost. */
+  function updateBackHint() {
+    var form = $("#design-form"), hint = $("#back-hint");
+    if (!hint) { return; }
+    var patio = $("input[name=features][value=patio_seating]", form);
+    var fire = $("input[name=features][value=fire_pit]", form);
+    hint.hidden = chosenArea().kind !== "back" || (fire.checked && !patio.checked);
+    $("#back-hint-text").textContent = patio.checked
+      ? "A patio or seating area is part of this design and its cost estimate."
+      : "Back yards usually work best with somewhere to sit. It adds to the cost estimate.";
+    $("#back-hint-btn").textContent = patio.checked ? "Take it out" : "Add a patio or seating area";
+  }
+
   function openPreferences(check, prefs) {
     var form = $("#design-form");
     var fill = check.prefill || {};
-    var last = prefs || state.me.last_prefs || {};
+    // A style picked on the home page wins over last time's (and isn't listed as carried over).
+    var fromHome = !prefs && state.startStyle;
+    var lastPrefs = Object.assign({}, state.me.last_prefs || {});
+    if (fromHome) { delete lastPrefs.style; }
+    var last = prefs || carryOver(form, lastPrefs, fill.area);
+    var homeStyle = fromHome ? state.startStyle : null;
+    if (fromHome) { last = Object.assign({}, last, { style: homeStyle }); state.startStyle = null; }
+    if (prefs) { $("#carried").hidden = true; }
     // Choices remembered from last time (style, budget, uses...), then this photo's findings.
     setRadio(form, "style", last.style);
     setRadio(form, "budget", last.budget || "not_sure");
@@ -752,11 +1648,40 @@
     setChecks(form, "avoid", last.avoid);
     setRadio(form, "change", last.change || "balanced");
     form.elements.notes.value = (prefs && prefs.notes) || "";
-    // Fine-tune stays folded for a first design; open it when choices from before live inside it.
-    $(".fine-tune", form).open = ((last.uses || []).length + (last.features || []).length + (last.avoid || []).length) > 0 ||
-      (last.upkeep && last.upkeep !== "not_sure") || (last.colors && last.colors !== "no_pref") || !!(prefs && prefs.notes);
+    // "More choices" stays folded for a new photo (v23); changing a design opens it.
+    state.moreTracked = false;
+    if (prefs) { openMore(); } else { $("#more-choices").open = false; }
 
-    setRadio(form, "area", (prefs && prefs.area) || fill.area || "front");
+    // Changing an existing design keeps its view; a new photo asks which view it is.
+    state.formEdit = prefs && state.editView ? { view: state.editView, area: state.editArea } : null;
+    state.editView = null;
+    state.editArea = null;
+    var guess = guessArea(fill.area);
+    // A photo from a spot you've designed before (ADR-0021): that area and view.
+    state.viewGuess = !prefs && !state.nextArea && check.view_guess && homeArea(check.view_guess.area) ? check.view_guess : null;
+    if (state.viewGuess) { guess = state.viewGuess.area; }
+    var selected = prefs ? (prefs.area === "other" ? slugArea(prefs.area_label) : prefs.area)
+      : (state.nextArea || guess || "front");
+    state.nextArea = null;
+    renderAreaPicker(selected, guess);
+    var seen = state.viewGuess ? homeArea(state.viewGuess.area) : null;
+    var seenView = seen ? findView(seen, state.viewGuess.view) : null;
+    $("#area-guess").hidden = !guess || !!prefs;
+    $("#area-guess").textContent = seenView ? "This looks like a spot you've designed before: your " + seen.label.toLowerCase() +
+      (viewsOf(seen).length > 1 ? " (" + viewName(seen, seenView) + ")" : "") + ". Change it if it's a new spot."
+      : guess ? "From your photo, this looks like " +
+      (fill.area === "side" ? "a side yard" : "your " + (fill.area === "back" ? "back" : "front") + " yard") +
+      ". Change it if we got it wrong." : "";
+    setRadio(form, "sideUse", (prefs && prefs.side_use) || "path");
+    // No proper walk to the front door in the photo: suggest one (the homeowner can untick it).
+    state.pathSuggested = false;
+    if (!prefs && (fill.area || "front") === "front" && (fill.entry_walk === "none" || fill.entry_walk === "narrow")) {
+      setChecks(form, "features", (last.features || []).concat(["path_walkway"]));
+      state.pathSuggested = fill.entry_walk === "none"
+        ? "Suggested from your photo: there's no walk from the street to your front door. Untick it if you'd rather not."
+        : "Suggested from your photo: the way to your front door looks narrow. Untick it if you'd rather not.";
+    }
+    updatePathHint();
     setRadio(form, "sun", (prefs && prefs.sun) || fill.sun || "not_sure");
     var sunHint = $(".sun-hint", form);
     sunHint.hidden = !fill.sun;
@@ -797,8 +1722,231 @@
       keepBox.appendChild(label);
     });
     $("#keep-set").hidden = candidates.length === 0;
+    $("#view-name").value = "";
+    $("#first-view-name").value = "";
+    onAreaChange(true, prefs);
+    if (homeStyle) {  // matching another area would switch the style: keep the one picked on the home page
+      setRadio(form, "style", homeStyle);
+      onStyleChange(homeStyle);
+    }
+    state.nextView = null;
+    state.formReady = true;
+    renderSubmitNote();
+    state.lawnNote = null;
+    updateLawnHint();
+    $("#area-set").hidden = true;
+    $("#area-change").setAttribute("aria-expanded", "false");
+    updateRouteRow();
+    updateMoreSummary();
     form.hidden = false;
     setStatus($(".form-status", form), "");
+  }
+
+  // ---------- the quick start (v23) ----------
+  // A new photo goes straight to three choices: area (from the photo), style and
+  // budget. Every plant we found is kept and YardViz decides what changes; both,
+  // and everything else, are under "More choices".
+  function openQuick(check) {
+    state.replace = {};
+    setRoute("auto");
+    areaTool.reset();
+    $("#step-plants").hidden = true;
+    $("#step-area").hidden = true;
+    openPreferences(check, null);
+    $("#design-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    fetchOutlines();
+  }
+
+  // The plant outlines protect the plants you keep, so they're asked for while you
+  // choose a style; the design waits for them if they're still on their way.
+  function fetchOutlines() {
+    var photo = state.photo;
+    loadSuggestion(photo).then(function () {
+      if (state.photo === photo && state.formReady) { useMeasuredSize(); updateRouteRow(); updateMoreSummary(); }
+    });
+  }
+
+  // v25.3: the outlines come with a size measured from the photo (the garage door is the ruler). It
+  // replaces the first estimate, unless the homeowner typed their own number.
+  function measuredSize() {
+    var size = state.suggestion && state.suggestionFor === state.photo && state.suggestion.sqft;
+    return size && chosenArea().kind === "front" ? Math.round((size[0] + size[1]) / 2 / 10) * 10 : null;
+  }
+  function useMeasuredSize() {
+    var form = $("#design-form"), field = form.elements.sqft, mid = measuredSize();
+    if (!mid || state.estimateValue === null || parseInt(field.value, 10) !== state.estimateValue) { return; }
+    state.estimateValue = mid;
+    field.value = mid;
+    $(".estimate-hint", form).textContent = "Measured from your photo: about " + state.suggestion.sqft[0].toLocaleString() + "–" +
+      state.suggestion.sqft[1].toLocaleString() + " sq ft. Please confirm or adjust it. It drives the cost estimate.";
+  }
+
+  // v23.1: matching copies the other view's plants and materials, so a different
+  // style turns it off (the server skips it too) rather than blending two styles.
+  function onStyleChange(style) {
+    var src = state.matchSource;
+    if (state.matchOn && src && src.pick && src.pick.style_key && src.pick.style_key !== style) {
+      setMatch(false);
+      $("#match-hint").textContent = "Off, because you picked a different style from your " +
+        (src.within ? src.viewPhrase : src.label) + ". Turn it on to use the same style and plants.";
+    }
+    var form = $("#design-form");
+    if (style === "family_lawn_lite" && !$("#lawn-set").hidden) {
+      var lawn = $("input[name=lawn]:checked", form);
+      if (lawn && lawn.value === "replace_all") {
+        setRadio(form, "lawn", "replace_part");
+        state.lawnNote = "Family lawn-lite keeps a small lawn, so we set this to \"Replace part of it\".";
+      }
+    }
+  }
+
+  function lawnConflict() {
+    var form = $("#design-form"), style = $("input[name=style]:checked", form), lawn = $("input[name=lawn]:checked", form);
+    return !$("#lawn-set").hidden && style && style.value === "family_lawn_lite" && lawn && lawn.value === "replace_all";
+  }
+
+  function updateLawnHint() {
+    var hint = $("#lawn-hint");
+    var text = lawnConflict() ? "Family lawn-lite keeps a small lawn. Choose \"Replace part of it\", or another style for no lawn."
+      : state.lawnNote || "";
+    state.lawnNote = null;
+    hint.textContent = text;
+    hint.hidden = !text;
+  }
+
+  function openMore() {
+    var more = $("#more-choices");
+    if (!more.open) { state.moreAuto = true; more.open = true; }
+  }
+
+  function renderSubmitNote() {
+    var me = state.me || {}, left = me.designs_left_today || 0;
+    var count = left + (left === 1 ? " design" : " designs") + " left today";
+    $("#submit-note").textContent = hasPass() ? "About a minute · " + count
+      : me.guest ? "Free · about a minute · no email needed"
+      : "Free · about a minute · " + count;
+  }
+
+  function backToForm(message) {
+    $("#step-plants").hidden = true;
+    $("#step-area").hidden = true;
+    $("#design-form").hidden = false;
+    openMore();
+    updateRouteRow();
+    updateMoreSummary();
+    setStatus($("#route-status"), message || "");
+    $("#route-set").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function setRoute(value) {
+    $$("input[name=route]").forEach(function (r) { r.checked = r.value === value; });
+  }
+
+  function plantPhrase(n) { return n + (n === 1 ? " plant" : " plants"); }
+
+  function updateRouteRow() {
+    var mark = areaRoute() === "mark" && areaTool.ready;
+    var loaded = !!(state.suggestion && state.suggestionFor === state.photo);
+    var kept = plantsBy("keep").length, replaced = plantsBy("replace").length;
+    var plantsLine = !loaded ? "Finding the plants in your photo…"
+      : replaced ? "Replacing " + plantPhrase(replaced) + (kept ? ", keeping " + plantPhrase(kept) : "") + "."
+      : kept ? "Keeping all " + plantPhrase(kept) + " we found."
+      : "";
+    $("#route-summary").textContent = (mark
+      ? "You marked " + Math.max(1, Math.round(areaTool.coverage() * 100)) + "% of the photo. Anything you didn't mark stays exactly as in your photo."
+      : "YardViz decides: we redesign the lawn and beds and keep the house, garage and driveway.") +
+      (plantsLine ? " " + plantsLine : "");
+    $("#route-plants").hidden = loaded && kept + replaced === 0;
+    $("#route-plants").textContent = replaced ? "Change which plants" : "Replace some plants";
+    $("#route-mark").textContent = mark ? "Edit my marking" : "Mark the area myself";
+    $("#route-auto").hidden = !mark;
+  }
+
+  function updateMoreSummary() {
+    var form = $("#design-form"), f = form.elements, bits = [];
+    var sqft = parseInt(f.sqft.value, 10);
+    if (sqft) { bits.push("About " + sqft.toLocaleString() + " sq ft"); }
+    if (!$("#lawn-set").hidden) {
+      var lawn = $("input[name=lawn]:checked", form);
+      if (lawn) { bits.push(labelOf(form, "lawn", lawn.value).toLowerCase().replace(" it", " the lawn")); }
+    }
+    var replaced = plantsBy("replace").length;
+    var keptPlants = plantsBy("keep").length + $$("input[name=keep]:checked", form).length;
+    if (replaced) { bits.push("replacing " + plantPhrase(replaced)); }
+    else if (keptPlants) { bits.push("keeping what we found"); }
+    bits.push(areaRoute() === "mark" && areaTool.ready ? "you marked the area" : "YardViz decides what changes");
+    var extras = $$("input[name=features]:checked", form).map(function (c) { return c.value; });
+    var walk = !!state.pathSuggested && extras.indexOf("path_walkway") >= 0;
+    if (walk) { bits.push("a walk to your door, suggested from your photo"); }
+    var others = extras.length - (walk ? 1 : 0);
+    if (others) { bits.push(others + (walk ? " more" : "") + (others === 1 ? " extra" : " extras")); }
+    if (hasPass() && state.chosen.length) { bits.push(state.chosen.length + " of your plants"); }
+    var text = bits.join(" · ");
+    $("#more-summary").textContent = text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function renderAreaSummary() {
+    var a = chosenArea(), h = homeArea(a.id);
+    var name = a.id === "other-new" ? ($("#area-name").value.trim() || "A new area") : a.label;
+    var v = chosenView(), view = h && v && !v.isNew ? findView(h, v.id) : null;
+    $("#area-summary-name").textContent = name + (view && viewsOf(h).length > 1 ? " · " + viewName(h, view) : "");
+    var fromPhoto = state.viewGuess ? state.viewGuess.area === a.id
+      : guessArea((state.check && state.check.prefill || {}).area) === a.id;
+    $("#area-summary-note").textContent = state.formEdit ? "" : fromPhoto ? "from your photo" : "";
+    var img = $("#area-summary-img"), src = (state.check && state.check.photoUrl) || $(".preview").src;
+    if (src && img.getAttribute("src") !== src) { img.src = src; }
+    img.hidden = !src;
+  }
+
+  function wireQuick() {
+    $("#area-change").addEventListener("click", function () {
+      var set = $("#area-set"), show = set.hidden;
+      set.hidden = !show;
+      this.setAttribute("aria-expanded", String(show));
+      this.textContent = show ? "Done" : "Change";
+      if (show) { var r = $("#design-form input[name=area]:checked"); if (r) { r.focus(); } }
+    });
+    $("#area-name").addEventListener("input", renderAreaSummary);
+    $("#route-plants").addEventListener("click", function () {
+      track("plants_step_opened");
+      state.quickTarget = "plants";
+      setStatus($("#route-status"), "");
+      openPlants(state.check, null, null);
+    });
+    $("#route-mark").addEventListener("click", function () {
+      track("mark_step_opened");
+      state.quickTarget = "area";
+      setStatus($("#route-status"), "");
+      if (areaRoute() === "mark" && areaTool.ready) {  // already marked: show it again, as it was
+        $("#design-form").hidden = true;
+        $("#step-area").hidden = false;
+        areaTool.resize();
+        $("#step-area").scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      state.editRoute = "mark";
+      openArea(state.check, null, null);
+    });
+    $("#route-auto").addEventListener("click", function () {
+      setRoute("auto");
+      areaTool.reset();
+      state.replace = {};
+      updateRouteRow();
+      updateMoreSummary();
+    });
+    $("#more-choices").addEventListener("toggle", function () {
+      // Counted once per form, only when someone opens it (not when we open it for them).
+      if (this.open && state.formReady && !state.moreTracked && !state.moreAuto) { state.moreTracked = true; track("more_choices_opened"); }
+      state.moreAuto = false;
+    });
+    var form = $("#design-form");
+    form.addEventListener("change", function (event) {
+      var t = event.target;
+      if (t.name === "style") { onStyleChange(t.value); }
+      if (t.name === "style" || t.name === "lawn") { updateLawnHint(); }
+      updateMoreSummary();
+    });
+    form.addEventListener("input", function (event) { if (event.target.name === "sqft") { updateMoreSummary(); } });
   }
 
   function reopenPhoto(photoId) {
@@ -813,10 +1961,17 @@
       $(".file-name").textContent = "Your earlier photo";
       showCheck(check);
       $(".privacy-box").hidden = true;
-      openArea(check, state.editPrefs, state.editMaskUrl);
+      if (state.editRoute === "mark" || state.editMaskUrl || (state.editReplaceLabels || []).length) {
+        openPlants(check, state.editPrefs, state.editMaskUrl);
+      } else {
+        setRoute("auto");
+        openPreferences(check, state.editPrefs);
+        fetchOutlines();
+        state.editRoute = null;
+        state.editReplaceLabels = null;
+      }
       state.editPrefs = null;
       state.editMaskUrl = null;
-      $("#step-area").scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function (err) {
       showNew(true);
       setStatus($("#photo-status"), err.message, "error");
@@ -831,7 +1986,17 @@
       var f = form.elements;
       var sqft = parseInt(f.sqft.value, 10);
       if (!state.photo) { return setStatus(statusEl, "Please choose a photo of your yard.", "error"); }
-      if (!(sqft >= 50 && sqft <= 20000)) { return setStatus(statusEl, "Please enter a size between 50 and 20,000 sq ft.", "error"); }
+      if (lawnConflict()) {
+        openMore();
+        updateLawnHint();
+        $("#lawn-set").scrollIntoView({ behavior: "smooth", block: "center" });
+        return setStatus(statusEl, "Family lawn-lite keeps a small lawn: choose \"Replace part of it\", or another style.", "error");
+      }
+      if (!(sqft >= 50 && sqft <= 20000)) {
+        openMore();
+        f.sqft.focus();
+        return setStatus(statusEl, "Please enter a size between 50 and 20,000 sq ft (under More choices).", "error");
+      }
       var checked = function (name) { return $$("input[name=" + name + "]:checked", form).map(function (c) { return c.value; }); };
       var body = {
         photoId: state.photo,
@@ -842,19 +2007,63 @@
         sun: f.sun.value, upkeep: f.upkeep.value, colors: f.colors.value,
         avoid: checked("avoid"), change: f.change.value, notes: f.notes.value.trim()
       };
-      if (areaTool.ready) {
+      var chosenA = chosenArea();
+      body.area = chosenA.kind;
+      if (chosenA.kind === "other") {
+        body.areaLabel = chosenA.id === "other-new" ? $("#area-name").value.trim() : chosenA.label;
+        if (body.areaLabel.length < 2) {
+          $("#area-set").hidden = false;
+          $("#area-change").setAttribute("aria-expanded", "true");
+          $("#area-name").focus();
+          return setStatus(statusEl, "Please name this area, for example \"Pool area\".", "error");
+        }
+      }
+      if (chosenA.kind === "left" || chosenA.kind === "right") { body.sideUse = f.sideUse.value; }
+      if (chosenA.kind === "other") { body.connectsTo = f.connectsTo.value || "none"; }
+      var cv = chosenView();
+      if (cv) {
+        if (!cv.id) {
+          $("#view-set").scrollIntoView({ behavior: "smooth", block: "center" });
+          return setStatus(statusEl, "Please choose which view of this area the photo shows.", "error");
+        }
+        body.view = cv.isNew ? "new" : cv.id;
+        if (cv.isNew) {
+          body.viewLabel = $("#view-name").value.trim();
+          if (body.viewLabel.length < 2) {
+            $("#view-name").focus();
+            return setStatus(statusEl, "Please name this view, for example \"Right of the driveway\".", "error");
+          }
+          if (!$("#first-view-row").hidden && $("#first-view-name").value.trim()) {
+            body.firstViewLabel = $("#first-view-name").value.trim();
+          }
+        }
+      }
+      if (state.matchOn && state.matchSource) {
+        body.match = state.matchSource.id;
+        if (state.matchSource.within) { body.matchView = state.matchSource.viewId; }
+      }
+      body.route = areaRoute();
+      body.replace = plantsBy("replace").map(function (pl) { return pl.id; });
+      if (hasPass() && state.chosen.length) { body.plants = state.chosen.map(function (pl) { return pl.id; }); }
+      if (body.route === "mark" && areaTool.ready) {
         if (areaTool.coverage() < 0.005) {
-          $("#step-area").scrollIntoView({ behavior: "smooth", block: "start" });
-          return setStatus(statusEl, "Please mark at least one area to redesign (step 2).", "error");
+          openMore();
+          $("#route-set").scrollIntoView({ behavior: "smooth", block: "center" });
+          return setStatus(statusEl, "Please mark at least one area to redesign, or let YardViz decide (under More choices).", "error");
         }
         body.mask = areaTool.exportMask();
       }
       var button = $("button[type=submit]", form);
       button.disabled = true;
       setStatus(statusEl, "Starting your design…");
-      api("/api/designs", { method: "POST", body: body }).then(function (result) {
+      // The plant outlines asked for in the quick start (v23): the server reads them to keep your plants.
+      var outlines = state.suggestionPending && state.pendingFor === state.photo ? state.suggestionPending : Promise.resolve();
+      outlines.then(function () {
+        if (body.sqftFromEstimate && measuredSize()) { body.sqft = measuredSize(); }
+        return api("/api/designs", { method: "POST", body: body });
+      }).then(function (result) {
         state.me.designs_left_today = Math.max(0, state.me.designs_left_today - 1);
-        state.me.last_prefs = body;
+        state.me.last_prefs = Object.assign({}, body, { from_area: body.area });
         window.location.hash = "d=" + result.id;
       }).catch(function (err) {
         setStatus(statusEl, err.message, "error");
@@ -868,6 +2077,9 @@
       if (d.status === "done") { state.progressStarted = null; return renderResult(d); }
       if (d.status === "rejected" || d.status === "failed") {
         $("#problem-text").textContent = d.message || "Something went wrong. Please try another photo.";
+        state.problemId = id;
+        $("#problem-delete").hidden = false;
+        setStatus($("#problem-status"), "");
         return showView("problem");
       }
       showProgress(d.status);
@@ -878,6 +2090,7 @@
       state.pollTimer = setTimeout(function () { loadDesign(id, startedAt); }, POLL_MS);
     }).catch(function (err) {
       $("#problem-text").textContent = err.message;
+      $("#problem-delete").hidden = true;
       showView("problem");
     });
   }
@@ -951,6 +2164,7 @@
     fillList($("#materials"), a.materials, function (li, t) { li.textContent = t; });
     $("#care").textContent = a.care || "";
     $("#care-title").hidden = !a.care;
+    var lockQty = !!passOffer();  // no Pass on sale, or already bought: nothing to lock
     fillList($("#plants"), a.plants, function (li, plant) {
       var strong = document.createElement("strong");
       var look = document.createElement("a");
@@ -961,15 +2175,44 @@
       look.textContent = plant.name;
       strong.appendChild(look);
       li.appendChild(strong);
+      if (plant.chosen) {
+        var mine = document.createElement("span");
+        mine.className = "pp-mine";
+        mine.textContent = "Your pick";
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(mine);
+      }
       if (plant.water) {
         var badge = document.createElement("span");
         badge.className = "water water-" + plant.water.replace(" ", "-");
-        badge.textContent = plant.water + " water";
+        badge.textContent = plant.water === "not rated" ? "water not rated" : plant.water + " water";
+        if (plant.water_source) { badge.title = "Water use from WUCOLS (UC Davis) for the Central Valley"; }
         li.appendChild(document.createTextNode(" "));
         li.appendChild(badge);
       }
+      if (plant.existing) {  // v24.3: kept, not bought
+        var kept = document.createElement("span");
+        kept.className = "pp-mine plant-kept";
+        kept.textContent = "Already in your yard";
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(kept);
+      }
       if (plant.why) { li.appendChild(document.createTextNode(" — " + plant.why)); }
+      if (lockQty && !plant.existing) {
+        var lock = document.createElement("span");
+        lock.className = "plant-lock";
+        lock.setAttribute("role", "img");
+        lock.setAttribute("aria-label", "How many and pot size: with the Project Pass");
+        lock.innerHTML = LOCK_SVG + '<span class="rp-bar"></span>';
+        li.appendChild(lock);
+      }
     });
+    $("#plants-qty-head").hidden = !lockQty;
+    var qtyNote = $("#plants-qty-note");
+    var hasPassNow = !!(state.me && state.me.pass && state.me.pass.active_until);
+    qtyNote.hidden = !(lockQty || hasPassNow);
+    qtyNote.textContent = hasPassNow ? "How many of each, pot sizes and materials are in your project plan."
+      : "How many of each and pot sizes come with the Project Pass.";
     $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
     $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";
     fillList($("#estimate-parts"), d.estimate_parts, function (li, part) {
@@ -987,32 +2230,27 @@
         (e.over_budget ? " Still over, so the plan suggests what to do first." : " The ballpark now fits your budget.");
     }
     var fit = $("#fit-budget"), left = state.me ? state.me.designs_left_today : 0;
-    if (d.prefs.budget_fit) { fit.hidden = true; }
-    fit.hidden = !e.over_budget || !!d.prefs.budget_fit;
-    if (e.over_budget) {
+    var gap = ["partial", "edge", "over"].indexOf(budgetStatus(e, d.prefs)) >= 0;
+    fit.hidden = !gap || !!d.prefs.budget_fit;
+    if (gap) {
       $("#fit-budget-btn").textContent = "Redesign this to fit my " + d.prefs.labels.budget + " budget";
       $("#fit-budget-btn").disabled = left <= 0;
       $("#fit-budget-hint").textContent = left > 0
         ? "Makes a new version with lighter choices, such as fewer extras or a smaller change. Uses 1 of today's " + left + " designs."
         : "No designs left today. Come back tomorrow" + (passOffer() ? ", or get the Project Pass for more." : ".");
     }
-    var rebate = $("#rebate-line");
-    rebate.hidden = !(d.grass_sqft > 0);
-    if (d.grass_sqft > 0) {
-      rebate.textContent = "";
-      rebate.appendChild(document.createTextNode("Replacing about " + Number(d.grass_sqft).toLocaleString() +
-        " sq ft of grass? City of Sacramento water customers may get up to " +
-        money(Math.min(5000, Math.round(d.grass_sqft * 2.5))) + " back. "));
-      var link = document.createElement("a");
-      link.href = "/rebate.html";
-      link.textContent = "See if you qualify";
-      rebate.appendChild(link);
-    }
+    renderRebate(d);
     $("#estimate-note").textContent = e.note || "";
-    var budgetLine = $("#budget-line");
-    budgetLine.textContent = e.budget && p.budget !== "not_sure"
-      ? (e.over_budget ? "Above your budget of " + e.budget + "." : "Within or near your budget of " + e.budget + ".") : "";
-    budgetLine.className = "budget-line" + (e.over_budget ? " over" : "");
+    // v24.1: say plainly how the ballpark compares with the budget (the launch plan's release test).
+    var budgetLine = $("#budget-line"), status = budgetStatus(e, p);
+    var yours = "your budget (" + String(e.budget || "").replace(/^Under /, "under ") + ")";
+    budgetLine.textContent = !status ? ""
+      : status === "within" ? "Fits " + yours + "."
+      : status === "partial" ? "Only " + money(e.low) + " – " + money(e.budget_max) + " of this range fits " + yours +
+        ". The high end is about " + money(e.budget_gap_max) + " over."
+      : status === "edge" ? "Only the lowest estimate fits " + yours + "."
+      : "Over " + yours + (e.budget_gap_min ? " by at least " + money(e.budget_gap_min) : "") + ".";
+    budgetLine.className = "budget-line" + (status === "over" || status === "edge" ? " over" : status === "partial" ? " near" : "");
     $("#phasing").hidden = !a.phasing;
     $("#phasing").textContent = a.phasing ? "Doing it in phases: " + a.phasing : "";
 
@@ -1022,10 +2260,28 @@
     $("#variant-hint").textContent = left > 0 ? "Each new version uses 1 of today's " + left + " remaining designs."
       : guest ? "Save this design below to make more today." : "No designs left today.";
     $("#variant-pass").hidden = guest || left > 0 || !passOffer();
-    if (guest && e.over_budget && left <= 0) {
+    if (guest && gap && left <= 0) {
       $("#fit-budget-hint").textContent = "Save this design below to make a budget version today.";
     }
     renderSave(d);
+    renderChangePlants(d);
+    if (d.match && d.match.label) {
+      $("#result-meta").textContent += d.match.within
+        ? " · Matched to your other view" + (d.match.view_label ? ": " + d.match.view_label : "")
+        : " · Matched to your " + d.match.label;
+    }
+    state.metaBase = $("#result-meta").textContent;
+    $("#delete-open").hidden = !!d.quote_requested;  // landscapers have it: kept (the server says so too)
+    $("#delete-open").setAttribute("aria-expanded", "false");
+    $("#delete-confirm").hidden = true;
+    $("#view-rename").hidden = true;
+    $("#view-rename-form").hidden = true;
+    $("#more-rename").hidden = true;
+    setMore(false);
+    $("#design-details").open = false;
+    $("#pick-btn").hidden = true;
+    $("#home-card").hidden = true;
+    loadHome().then(function () { if (state.design && state.design.id === d.id) { renderHome(d); } });
     $("#edit-btn").disabled = !d.photo_id;
 
     state.shareOpen = false;
@@ -1033,8 +2289,12 @@
     renderPassOffer(d);
     track("result_viewed");
 
-    $("#quote-card").hidden = guest;
+    // v24: quotes open from "I want professional help"; the card stays closed until then.
+    $("#quote-card").hidden = true;
     var done = !!d.quote_requested;
+    $("#pro-btn").hidden = done;
+    $("#pro-done").hidden = !done;
+    setStatus($("#pro-status"), "");
     $("#quote-done").hidden = !done;
     $("#quote-form").hidden = true;
     $("#quote-open").hidden = done;
@@ -1042,6 +2302,150 @@
     $("#quote-intro").hidden = done;
     $("#quote-form").dataset.designId = d.id;
     showView("result");
+  }
+
+  // ---------- change the plants in a finished design (ADR-0019) ----------
+  function renderChangePlants(d) {
+    var a = d.analysis || {};
+    var guest = !!(state.me && state.me.guest);
+    state.swaps = {};
+    state.adds = [];
+    var changed = $("#pp-changed");
+    changed.hidden = !(d.plant_changes && d.plant_changes.length);
+    changed.textContent = changed.hidden ? "" : "Changed in this version: " + d.plant_changes.join("; ") + ".";
+    var box = $("#pp-change");
+    box.hidden = guest || !(a.plants && a.plants.length);
+    if (box.hidden) { return; }
+    var open = hasPass();
+    $("#pp-change-open").hidden = !open;
+    $("#pp-change-locked").hidden = open || !passOffer();
+    $("#pp-change-panel").hidden = true;
+    $("#pp-change-open").setAttribute("aria-expanded", "false");
+    if (open) { window.YVPlants.load(true); renderSwaps(); }
+  }
+
+  function changeList() {
+    var out = [];
+    Object.keys(state.swaps).forEach(function (from) { out.push(from + " → " + state.swaps[from].name); });
+    state.adds.forEach(function (p) { out.push("Added " + p.name); });
+    return out;
+  }
+
+  function renderSwaps() {
+    var a = (state.design && state.design.analysis) || {};
+    var list = $("#pp-swaps");
+    list.textContent = "";
+    (a.plants || []).forEach(function (plant) {
+      var li = document.createElement("li");
+      li.className = "pp-swap" + (state.swaps[plant.name] ? " swapped" : "");
+      var row = document.createElement("div");
+      row.className = "pp-swap-row";
+      var name = document.createElement("span");
+      name.className = "pp-swap-name";
+      name.textContent = plant.name;
+      if (state.swaps[plant.name]) {
+        var arrow = document.createElement("strong");
+        arrow.textContent = " → " + state.swaps[plant.name].name;
+        name.appendChild(arrow);
+      }
+      row.appendChild(name);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary";
+      btn.textContent = state.swaps[plant.name] ? "Undo" : "Swap";
+      btn.setAttribute("aria-label", (state.swaps[plant.name] ? "Undo the swap for " : "Swap ") + plant.name);
+      var box = document.createElement("div");
+      box.className = "pp-swap-box";
+      box.hidden = true;
+      btn.addEventListener("click", function () {
+        if (state.swaps[plant.name]) { delete state.swaps[plant.name]; renderSwaps(); return; }
+        if (Object.keys(state.swaps).length >= 4) { $("#pp-summary").textContent = "You can swap up to 4 plants at a time."; return; }
+        $$(".pp-swap-box", list).forEach(function (b) { b.hidden = true; b.textContent = ""; });
+        box.hidden = false;
+        window.YVPlants.picker(box, {
+          label: "Swap " + plant.name + " for…",
+          check: checkPlant, autofocus: true,
+          prefs: function () { return state.design.prefs; },
+          skip: function () { var s = {}; s[plant.name] = true; return s; },
+          onPick: function (picked) { state.swaps[plant.name] = picked; renderSwaps(); }
+        });
+      });
+      row.appendChild(btn);
+      li.appendChild(row);
+      li.appendChild(box);
+      list.appendChild(li);
+    });
+    var adds = $("#pp-adds");
+    adds.textContent = "";
+    state.adds.forEach(function (p, i) {
+      var li = document.createElement("li");
+      var chip = document.createElement("span");
+      chip.className = "pp-chip";
+      chip.appendChild(document.createTextNode("Add " + p.name));
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "pp-remove";
+      remove.setAttribute("aria-label", "Don't add " + p.name);
+      remove.textContent = "×";
+      remove.addEventListener("click", function () { state.adds.splice(i, 1); renderSwaps(); });
+      chip.appendChild(remove);
+      li.appendChild(chip);
+      adds.appendChild(li);
+    });
+    var changes = changeList();
+    var left = state.me ? state.me.designs_left_today : 0;
+    $("#pp-summary").textContent = changes.length ? changes.length + (changes.length === 1 ? " change: " : " changes: ") + changes.join("; ") : "";
+    $("#pp-make").disabled = !changes.length || left <= 0;
+    $("#pp-make-hint").textContent = left > 0 ? "Uses 1 of today's " + left + " remaining designs. Your plan and shopping list update too."
+      : "No designs left today. Come back tomorrow.";
+    $("#pp-add-open").hidden = state.adds.length >= 4;
+  }
+
+  function wireChangePlants() {
+    $("#pp-change-open").addEventListener("click", function () {
+      var panel = $("#pp-change-panel");
+      panel.hidden = !panel.hidden;
+      this.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+    $("#pp-change-pass").addEventListener("click", function () { window.location.hash = "pass"; });
+    $("#pp-add-open").addEventListener("click", function () {
+      var box = $("#pp-add-box");
+      window.YVPlants.picker(box, {
+        label: "Add a plant", check: checkPlant, autofocus: true,
+        prefs: function () { return state.design.prefs; },
+        skip: function () { var s = {}; state.adds.forEach(function (p) { s[p.id] = true; }); return s; },
+        onPick: function (picked) { state.adds.push(picked); box.textContent = ""; renderSwaps(); $("#pp-add-open").focus(); }
+      });
+    });
+    $("#pp-make").addEventListener("click", function () {
+      var button = this;
+      button.disabled = true;
+      var body = {
+        swap: Object.keys(state.swaps).map(function (from) { return { from: from, to: state.swaps[from].id }; }),
+        add: state.adds.map(function (p) { return p.id; })
+      };
+      $("#pp-make-hint").textContent = "Starting your new version…";
+      api("/api/designs/" + state.design.id + "/plants", { method: "POST", body: body }).then(function (r) {
+        state.me.designs_left_today = Math.max(0, state.me.designs_left_today - 1);
+        window.location.hash = "d=" + r.id;
+      }).catch(function (err) {
+        $("#pp-make-hint").textContent = err.message;
+        button.disabled = false;
+      });
+    });
+    $("#pp-unlock").addEventListener("click", function () { window.location.hash = "pass"; });
+    $("#design-form").addEventListener("change", function (e) {
+      if (e.target && /^(sun|avoid|uses)$/.test(e.target.name)) { renderChosen(); }
+      if (e.target && e.target.name === "features") { updatePathHint(); updateBackHint(); }
+    });
+    $("#carried-clear").addEventListener("click", clearCarried);
+    $("#back-hint-btn").addEventListener("click", function () {
+      var patio = $("input[name=features][value=patio_seating]", $("#design-form"));
+      patio.checked = !patio.checked;
+      patio.dispatchEvent(new Event("change", { bubbles: true }));
+      updateMoreSummary();
+    });
+    $$("input[name=route]").forEach(function (r) { r.addEventListener("change", updatePathHint); });
   }
 
   function wireResultActions() {
@@ -1073,6 +2477,10 @@
     $("#edit-btn").addEventListener("click", function () {
       state.editPrefs = state.design.prefs;
       state.editMaskUrl = state.design.mask_url || null;
+      state.editRoute = state.design.route || null;
+      state.editReplaceLabels = state.design.replace_labels || null;
+      state.editView = state.design.view_id || null;
+      state.editArea = state.design.area_id || null;
       window.location.hash = "p=" + state.design.photo_id;
     });
   }
@@ -1170,39 +2578,30 @@
     });
   }
 
+  function budgetStatus(e, p) {
+    if (!e || !e.budget || !p || p.budget === "not_sure") { return ""; }
+    return e.budget_status || (e.over_budget ? "over" : "within");
+  }
+
   // ---------- Project Pass on the result ----------
   var offerSeen = null;
+  // v24: the "I'll do it myself" side of the two choices under the design.
   function renderPassOffer(d) {
     var pass = (state.me && state.me.pass) || {};
-    var offer = passOffer(), card = $("#result-pass"), owned = $("#result-plan");
-    card.hidden = !offer;
-    owned.hidden = !pass.active_until;
+    var offer = passOffer(), card = $("#next-step");
     $("#rp-open").href = "/plan.html#d=" + d.id;
+    $("#rp-open").hidden = !pass.active_until;
+    $("#rp-btn").hidden = !offer;
+    $("#rp-fine").hidden = !offer;
+    $("#rp-sample").hidden = !!pass.active_until;
+    setStatus($("#rp-status"), !offer && !pass.active_until ? "The Project Pass isn't available right now." : "");
+    if (pass.active_until) { $("#rp-kicker").textContent = "Project Pass · active until " + pass.active_until_label; }
     if (!offer) { return; }
     $(".rp-price").textContent = offer.price;
-    $("#rp-btn").textContent = "Unlock my project plan — " + offer.price;
+    $("#rp-btn").textContent = "Get my plan — " + offer.price;
     $(".rp-per-day").textContent = offer.designs_per_day;
+    $(".rp-total").textContent = offer.designs_total || 60;
     $(".rp-days").textContent = offer.days;
-    var rows = $("#rp-rows");
-    rows.innerHTML = "";
-    var plants = ((d.analysis || {}).plants || []).slice(0, 3);
-    plants.forEach(function (p) {
-      var tr = document.createElement("tr");
-      var name = document.createElement("td");
-      name.textContent = p.name;
-      tr.appendChild(name);
-      tr.appendChild(lockedCell());
-      tr.appendChild(lockedCell());
-      rows.appendChild(tr);
-    });
-    for (var i = 0; i < 3; i++) {
-      var tr = document.createElement("tr");
-      tr.className = "rp-ghost";
-      tr.appendChild(lockedCell(true));
-      tr.appendChild(lockedCell());
-      tr.appendChild(lockedCell());
-      rows.appendChild(tr);
-    }
     if ("IntersectionObserver" in window) {
       if (offerSeen) { offerSeen.disconnect(); }
       offerSeen = new IntersectionObserver(function (entries) {
@@ -1212,13 +2611,88 @@
     } else { track("pass_offer_seen"); }
   }
 
-  function lockedCell(wide) {
-    var td = document.createElement("td");
-    var bar = document.createElement("span");
-    bar.className = "rp-bar" + (wide ? " rp-bar-wide" : "");
-    bar.setAttribute("aria-label", "Unlocks with the Project Pass");
-    td.appendChild(bar);
-    return td;
+  // ---------- the rebate offer (v22) ----------
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  var REBATE_DEADLINE = Date.UTC(2027, 2, 1, 8);  // the City's Feb 28, 2027 deadline, end of day in Pacific time
+  var rebateSeen = null;
+
+  function renderRebate(d) {
+    var box = $("#rebate-offer");
+    // v24.1: no stale offer once the City's deadline has passed (recheck the program, then update this date).
+    box.hidden = !(d.grass_sqft > 0) || Date.now() >= REBATE_DEADLINE;
+    setStatus($("#rebate-status"), "");
+    if (box.hidden) { return; }
+    var amount = money(Math.min(5000, Math.round(d.grass_sqft * 2.5)));
+    // v24.3: one of three statuses, from the same checks as the rebate pack. The City's rebate is only
+    // for City of Sacramento water customers, so every status says so.
+    var rs = d.rebate_status || { status: "unchecked", changes: [] };
+    var n = (rs.changes || []).length;
+    box.className = "rebate-offer is-" + rs.status;
+    $("#rebate-offer-head").textContent = rs.status === "met"
+      ? "Preliminary rebate requirements met. If your water comes from the City of Sacramento, it may pay up to " + amount + " back."
+      : rs.status === "changes"
+        ? "Your design needs " + n + (n === 1 ? " change" : " changes") + " to meet the City's rebate rules: " +
+          rs.changes.join("; ").toLowerCase() + "."
+        : "Replacing about " + Number(d.grass_sqft).toLocaleString() + " sq ft of grass? If your water comes from the " +
+          "City of Sacramento, it may pay up to " + amount + " back, if the design meets the City's rules.";
+    var open = Date.now() < REBATE_DEADLINE;
+    var offer = passOffer(), pass = (state.me && state.me.pass) || {};
+    $("#rebate-offer-text").textContent =
+      (rs.status === "changes" ? "Once they're fixed, City of Sacramento water customers could get up to " + amount + ". "
+        : rs.status === "unchecked" ? "The City needs at least 60% plant coverage at maturity, with very low or low water plants. " : "") +
+      (open ? "Apply by February 28, 2027." : "Check the City's current rebate before you apply.") +
+      " Other water providers have their own programs, or none." +
+      (pass.active_until ? " Your rebate pack has the plant coverage worksheet and the City's steps."
+        : offer ? " The rebate pack checks this design against the City's rules and drafts the worksheet." : "");
+    var btn = $("#rebate-btn"), link = $("#rebate-open");
+    btn.hidden = !offer;
+    link.hidden = !pass.active_until;
+    if (offer) { btn.textContent = "Get my rebate pack · " + offer.price; btn.disabled = false; }
+    if (pass.active_until) { link.href = "/plan.html#d=" + d.id; link.textContent = "Open my rebate pack"; }
+    if (offer && "IntersectionObserver" in window) {
+      if (rebateSeen) { rebateSeen.disconnect(); }
+      rebateSeen = new IntersectionObserver(function (entries) {
+        if (entries.some(function (e) { return e.isIntersecting; })) { track("rebate_offer_seen"); rebateSeen.disconnect(); }
+      }, { threshold: 0.5 });
+      rebateSeen.observe(box);
+    }
+  }
+
+  // Unlock with the Pass from anywhere on the result page. The Pass belongs to an
+  // account, so a guest saves the design (and signs in) first.
+  function unlockPass(button, status) {
+    if (state.me && state.me.guest) {
+      setStatus($("#save-status"), "Save your design first. Then you can unlock the project plan from your account.", "");
+      $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
+      $("#save-email").focus({ preventScroll: true });
+      return;
+    }
+    startCheckout(button, status, null);
+  }
+
+  // ---------- More: the less-used actions (v22) ----------
+  function setMore(open) {
+    $("#more-list").hidden = !open;
+    $("#more-btn").setAttribute("aria-expanded", String(open));
+  }
+
+  function wireMore() {
+    $("#more-btn").addEventListener("click", function () { setMore($("#more-list").hidden); });
+    $("#more-list").addEventListener("click", function (event) {
+      if (event.target.closest("button")) { setMore(false); }
+    });
+    document.addEventListener("click", function (event) {
+      if (!$("#more-list").hidden && !event.target.closest(".more-wrap")) { setMore(false); }
+    });
+    $(".more-wrap").addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !$("#more-list").hidden) { setMore(false); $("#more-btn").focus(); }
+    });
+    $("#more-rename").addEventListener("click", function () { $("#view-rename-open").click(); });
+    $("#rebate-btn").addEventListener("click", function () {
+      track("rebate_offer_clicked");
+      unlockPass($("#rebate-btn"), $("#rebate-status"));
+    });
   }
 
   // ---------- Project Pass ----------
@@ -1237,24 +2711,31 @@
   }
 
   function wirePass() {
-    $("#sample-btn").addEventListener("click", startSample);
     $("#pass-btn").addEventListener("click", function () { startCheckout($("#pass-btn"), $("#pass-status"), $("#pass-card")); });
     $("#rp-btn").addEventListener("click", function () {
       track("pass_offer_clicked");
-      if (state.me && state.me.guest) {
-        // The Pass belongs to an account: save the design (and sign in) first.
-        setStatus($("#save-status"), "Save your design first. Then you can unlock the project plan from your account.", "");
-        $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
-        $("#save-email").focus({ preventScroll: true });
-        return;
-      }
-      startCheckout($("#rp-btn"), $("#rp-status"), null);
+      unlockPass($("#rp-btn"), $("#rp-status"));
     });
     $("#share-toggle").addEventListener("click", function () {
       state.shareOpen = $("#share-card").hidden;
       $("#share-card").hidden = !state.shareOpen;
       this.setAttribute("aria-expanded", String(state.shareOpen));
       if (state.shareOpen) { $("#share-card").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    });
+    $("#pro-btn").addEventListener("click", function () {
+      track("pro_choice_clicked");
+      if (state.me && state.me.guest) {
+        setStatus($("#pro-status"), "Save this design with your email first, then ask for quotes.", "");
+        setStatus($("#save-status"), "Save your design first. Then you can ask licensed landscapers for quotes.", "");
+        $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
+        $("#save-email").focus({ preventScroll: true });
+        return;
+      }
+      $("#quote-card").hidden = false;
+      if ($("#quote-form").hidden) { $("#quote-open").click(); }
+      $("#quote-card").scrollIntoView({ block: "start", behavior: "smooth" });
+      var first = $("#quote-form input[name=name]");
+      if (first) { first.focus({ preventScroll: true }); }
     });
     $("#quote-open").addEventListener("click", function () {
       var form = $("#quote-form"), open = form.hidden;
@@ -1271,6 +2752,8 @@
         setStatus($("#pass-status"), "");
         $("#rp-btn").disabled = false;
         setStatus($("#rp-status"), "");
+        $("#rebate-btn").disabled = false;
+        setStatus($("#rebate-status"), "");
       }
     });
   }
@@ -1300,8 +2783,16 @@
         var input = document.createElement("input");
         input.type = "checkbox"; input.name = "partner"; input.value = partner.id;
         var text = document.createElement("span");
-        text.textContent = partner.name + (partner.cities ? " · " + partner.cities : "") + (partner.license ? " · CSLB #" + partner.license : "");
+        text.textContent = partner.name + (partner.cities ? " · " + partner.cities : "");
         label.appendChild(input); label.appendChild(text);
+        if (partner.license) {  // v24.3: check the license yourself, on the CSLB site
+          var lic = document.createElement("a");
+          lic.href = "https://www.cslb.ca.gov/OnlineServices/CheckLicenseII/LicenseDetail.aspx?LicNum=" + encodeURIComponent(partner.license);
+          lic.target = "_blank"; lic.rel = "noopener";
+          lic.textContent = "CSLB #" + partner.license;
+          label.appendChild(document.createTextNode(" · "));
+          label.appendChild(lic);
+        }
         box.appendChild(label);
       });
     }).catch(function () { /* partners are optional */ });
@@ -1327,6 +2818,7 @@
       };
       if (!body.name) { return setStatus(statusEl, "Please enter your name.", "error"); }
       if (!/^\d{5}$/.test(body.zip)) { return setStatus(statusEl, "Please enter a 5-digit ZIP code.", "error"); }
+      if (!body.timeline) { f.timeline.focus(); return setStatus(statusEl, "Please choose when you'd like to start.", "error"); }
       if (!body.partnerIds.length && !body.matchMe) { return setStatus(statusEl, "Pick a landscaper, or ask us to match you.", "error"); }
       if (!body.consent) { return setStatus(statusEl, "Please agree to share your request with the landscapers.", "error"); }
       var button = $("button[type=submit]", form);
@@ -1337,6 +2829,8 @@
         $("#quote-done").hidden = false;
         $("#quote-open").hidden = true;
         $("#quote-intro").hidden = true;
+        $("#pro-btn").hidden = true;
+        $("#pro-done").hidden = false;
       }).catch(function (err) {
         setStatus(statusEl, err.message, "error");
       }).then(function () { button.disabled = false; });
@@ -1354,6 +2848,10 @@
   wirePass();
   wireSave();
   wireArea();
+  wireQuick();
+  wireChangePlants();
+  wireHome();
+  wireMore();
   loadPartners();
   start();
 })();

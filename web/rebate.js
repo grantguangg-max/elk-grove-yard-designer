@@ -7,7 +7,7 @@
 
   var RATE = 2.5;
   var CAP = 5000;
-  var DEADLINE = Date.UTC(2027, 1, 28, 8); // end of Feb 28, 2027 in Pacific time
+  var DEADLINE = Date.UTC(2027, 2, 1, 8); // end of Feb 28, 2027 in Pacific time (midnight PST, March 1)
 
   // ---------- who sends your water bill ----------
   var options = document.querySelectorAll(".rb-option");
@@ -17,8 +17,49 @@
       var pick = button.getAttribute("data-provider");
       options.forEach(function (b) { b.setAttribute("aria-pressed", String(b === button)); });
       answers.forEach(function (a) { a.hidden = a.getAttribute("data-answer") !== pick; });
+      showFigures(pick);
     });
   });
+
+  // v24: the calculator uses the City of Sacramento's rates, so it shows figures only
+  // for City customers; other answers explain why there's no number.
+  var PICK_TEXT = {
+    county: "Sacramento County Water Agency's rebate is paused, so there's no rebate to estimate right now.",
+    other: "This calculator uses the City of Sacramento's rebate. Your provider's program has its own amounts and rules: check your water bill or the County's Purveyor Lookup."
+  };
+  var CLOSED = Date.now() >= DEADLINE;  // v24.1: no stale figures after the City's deadline
+  PICK_TEXT.city = "The City's application deadline of February 28, 2027 has passed. Check the City's grass conversion page for a new round.";
+  function showFigures(pick) {
+    var figures = document.getElementById("rb-figures"), note = document.getElementById("rb-pick");
+    if (!figures || !note) { return; }
+    var show = pick === "city" && !CLOSED;
+    figures.hidden = !show;
+    note.hidden = show;
+    if (PICK_TEXT[pick]) { note.textContent = PICK_TEXT[pick]; }
+    // v24.3: the phone banner follows the answer instead of repeating "up to $5,000".
+    var banner = document.getElementById("rb-mobile-text");
+    if (banner && showFigures.cityHTML === undefined) { showFigures.cityHTML = banner.innerHTML; }
+    if (banner && pick === "city" && !CLOSED) { banner.innerHTML = showFigures.cityHTML; }
+    if (banner && pick !== "city") {
+      banner.textContent = pick === "county" ? "County rebate paused · design free anyway" : "Check your provider's rebate";
+    } else if (banner && CLOSED) {
+      banner.textContent = "City rebate deadline passed";
+    }
+  }
+  if (CLOSED) {
+    var banner0 = document.getElementById("rb-mobile-text");
+    if (banner0) { banner0.textContent = "City rebate deadline passed"; }
+  }
+  if (CLOSED) {
+    var city = document.querySelector('[data-answer="city"]');
+    if (city) {
+      city.querySelector("h3").textContent = "The City's rebate deadline has passed.";
+      var text = city.querySelector("p:not(.rb-kicker)");
+      if (text) { text.textContent = "Applications were due February 28, 2027. Check the City's grass conversion page for a new round. A water-wise yard still lowers your water bill and upkeep."; }
+      var kicker = city.querySelector(".rb-kicker");
+      if (kicker) { kicker.hidden = true; }
+    }
+  }
 
   // ---------- rebate calculator ----------
   var input = document.getElementById("rb-sqft");

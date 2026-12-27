@@ -33,6 +33,9 @@ def aws(monkeypatch):
     }
     for k, v in env.items():
         monkeypatch.setenv(k, v)
+    import funnel
+    funnel.request_internal = False
+    funnel._internal.update(pks=set(), at=0.0)
     with mock_aws():
         common.reset_clients()
         boto3.client("dynamodb", region_name=REGION).create_table(

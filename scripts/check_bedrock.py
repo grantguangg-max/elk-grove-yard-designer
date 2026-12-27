@@ -81,7 +81,7 @@ def check_gemini():
         {"text": "Replace the green lawn with a California native garden of sage, manzanita and "
                  "decomposed granite. Keep the house exactly the same."}]}],
         "generationConfig": {"responseModalities": ["IMAGE"]}}
-    model = CONTEXT.get("geminiModel", "gemini-3.1-flash-image")
+    model = CONTEXT.get("geminiModel", "gemini-nano-banana-3")
     url = f"https://generativelanguage.googleapis.com/v1/models/{model}:generateContent"
     request = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json", "x-goog-api-key": key})

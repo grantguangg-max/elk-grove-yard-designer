@@ -120,11 +120,15 @@
             <p class="rb-calc-help">Don't know it yet? Each YardViz design shows a ballpark cost for your yard.</p>
           </div>
           <div class="rb-calc-result">
-            <p class="rb-label">Estimated City rebate</p>
-            <p class="rb-amount" id="rb-amount" aria-live="polite">$2,000</p>
-            <p id="rb-note">800 sq ft × $2.50 per square foot</p>
-            <p class="rb-label">Possible cost after the rebate</p>
-            <p class="rb-net" id="rb-net" aria-live="polite">$8,000</p>
+            <!-- v24: no figures until the City of Sacramento is picked as the provider -->
+            <p class="rb-pick" id="rb-pick" aria-live="polite">Pick your water provider in <a href="#qualify">Does your home qualify?</a> first. This estimate is for City of Sacramento water customers.</p>
+            <div id="rb-figures" hidden>
+              <p class="rb-label">Estimated City rebate</p>
+              <p class="rb-amount" id="rb-amount" aria-live="polite">$2,000</p>
+              <p id="rb-note">800 sq ft × $2.50 per square foot</p>
+              <p class="rb-label">Possible cost after the rebate</p>
+              <p class="rb-net" id="rb-net" aria-live="polite">$8,000</p>
+            </div>
             <a class="button" href="/design.html">See what my yard could look like</a>
             <p class="rb-fine">Assumes your costs are eligible. The rebate is paid against receipts, so it's never more than you spend. Approval, inspections and available funding decide the final amount.</p>
           </div>
@@ -206,7 +210,7 @@
   </footer>
 
   <div class="rb-mobile-cta">
-    <span>Up to $5,000 · <span class="rb-days-left rb-days-short">Apply by Feb 28</span></span>
+    <span id="rb-mobile-text">City customers: up to $5,000 · <span class="rb-days-left rb-days-short">Apply by Feb 28</span></span>
     <a class="button" href="/design.html">Design free</a>
   </div>
 

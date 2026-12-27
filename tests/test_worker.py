@@ -24,7 +24,7 @@ PLAN = {
     "materials": ["flagstone path"], "phasing": "", "care": "Prune twice a year.",
     "visual_details": "flagstone path curving to the oak",
     "screening_plants": ["large shrub in front of the porch window"],
-    "focal_point": "a stone birdbath in the middle of the main bed",
+    "focal_point": "a multi-trunk redbud in the middle of the main bed",
 }
 RENDER_COLORS = [(200, 40, 40), (40, 40, 200)]  # render 1 red, render 2 blue
 
@@ -147,15 +147,14 @@ def test_gemini_follows_the_designers_brief_and_uses_preferences(design, monkeyp
     d = item(design)
     assert d["status"] == "done" and d["quality"]["method"] == "gemini"
     brief = design["calls"]["renders"][0]["instruction"]
-    assert "KEEP EXACTLY AS THEY ARE" in brief and "the open doorway with everything inside it" in brief
-    assert "nothing planted, built or placed in front of it" in brief and "no added shutters" in brief
+    assert "KEEP EXACTLY THE SAME" in brief and "an open garage and what is in it" in brief
     assert "white SUV in the garage" in brief and "the large oak tree" in brief  # plan + homeowner keep items
-    assert "- strip between the driveway and the front walk: 3 lavender, 5 salvia" in brief
+    assert "strip between the driveway and the front walk: 3 lavender, 5 salvia" in brief
     assert d["design_key"] == f"designs/{DESIGN_ID}.jpg"
     obj = design["s3"].get_object(Bucket=BUCKET, Key=d["design_key"])
     assert obj["ContentType"] == "image/jpeg"
     assert d["analysis"]["zones"][0]["where"].startswith("strip between")
-    assert "pollinator cottage" in brief and "purple" in brief and "Keep healthy trees" in brief  # style, colors, change
+    assert "Pollinator cottage style" in brief and "purple" in brief and "Keep healthy trees" in brief  # style, colors, change
     assert "Budget: $5,000-$15,000" in design["calls"]["plan"] and "We love lavender" in design["calls"]["plan"]
     assert d["quality"]["passed"] is True and d["quality"]["renders"] == 1
 
@@ -223,9 +222,9 @@ def test_gemini_request_format(monkeypatch):
 
     monkeypatch.setattr(gemini.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(gemini, "api_key", lambda: "k123")
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.1-flash-image")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-nano-banana-3")
     assert gemini.edit_image(b"jpegbytes", "do it") == (b"out", "image/png")
-    assert sent["url"] == "https://generativelanguage.googleapis.com/v1/models/gemini-3.1-flash-image:generateContent"
+    assert sent["url"] == "https://generativelanguage.googleapis.com/v1/models/gemini-nano-banana-3:generateContent"
     assert sent["headers"]["X-goog-api-key"] == "k123"
     parts = sent["body"]["contents"][0]["parts"]
     assert parts[0]["inline_data"]["mime_type"] == "image/jpeg" and parts[1]["text"] == "do it"
@@ -258,11 +257,12 @@ def test_unreadable_gemini_image_fails_and_alerts(design, monkeypatch, capsys):
 def test_brief_always_has_the_full_keep_checklist_and_the_hidden_plants(design):
     run()
     brief = design["calls"]["renders"][0]["instruction"]
-    for words in ("number of panes", "sidewalk panel and joint line", "street trees with their stakes",
-                  "no crop or zoom", "must not cover the sidewalk"):
-        assert words in brief
-    assert "Never reveal or redraw" in brief and "large shrub in front of the porch window" in brief
-    assert "Focal point: a stone birdbath" in brief and "about three years after planting" in brief
+    # This plan names only the car: the standard list fills in the rest.
+    for words in ("roof, walls, windows, front door", "every existing tree", "No crop and no zoom", "the full width of the public sidewalk",
+                  "Nothing grows, sits or spills onto the driveway"):
+        assert words in brief, words
+    assert "at full height, so nothing behind them is invented: large shrub in front of the porch window" in brief
+    assert "about three years after planting" in brief
 
 
 def test_plan_asks_for_a_designed_garden_with_local_plants(design):
@@ -279,7 +279,8 @@ def test_revealing_hidden_parts_of_the_house_fails_and_the_retry_keeps_the_plant
         {**GOOD_REVIEW, "hidden_revealed": True, "issues": "porch shrub removed"}, dict(GOOD_REVIEW)]
     run()
     second = design["calls"]["renders"][1]["instruction"]
-    assert "removed plants that hide part of the house" in second and "porch shrub removed" in second
+    assert "Put these back exactly as they are in the second image" in second and "porch shrub removed" in second
+    assert len(design["calls"]["renders"][1]["extra"]) == 1      # the photo goes along, to put it back from
     assert item(design)["quality"]["passed"] is True and item(design)["quality"]["renders"] == 2
 
 
@@ -289,7 +290,7 @@ def test_changed_paving_fails_with_a_clear_note(design):
     run()
     q = item(design)["quality"]
     assert q["passed"] is False and "sidewalk or curb" in q["note"]
-    assert "keep plants off them" in design["calls"]["renders"][1]["instruction"]
+    assert "Plants or beds cover paving" in design["calls"]["renders"][1]["instruction"]
 
 
 def test_older_reviews_without_the_new_keys_still_pass():

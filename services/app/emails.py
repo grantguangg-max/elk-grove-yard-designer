@@ -139,6 +139,56 @@ def quote_request(to, partner_name, request, design, before, after, reply_to):
     )
 
 
+def home_quote_request(to, partner_name, request, views, total, attachments, reply_to):
+    """A whole-home quote request (ADR-0021): every picked view, one email.
+    views: [{"name": "Front yard · Left of the driveway", "design": item}]."""
+    low = sum(int((v["design"].get("estimate") or {}).get("low", 0)) for v in views)
+    high = sum(int((v["design"].get("estimate") or {}).get("high", 0)) for v in views)
+    pairs = [
+        ("Homeowner", request["name"]),
+        ("Email", request["email"]),
+        ("Phone", request.get("phone")),
+        ("ZIP code", request["zip"]),
+        ("Timeline", request.get("timeline")),
+        ("Notes for landscapers", request.get("notes")),
+        ("YardViz ballpark, all areas below", f"${low:,}-${high:,}" if high else ""),
+        ("Landscapers chosen", request.get("partner_names")),
+    ]
+    areas = []
+    for n, v in enumerate(views, 1):
+        d, est = v["design"], v["design"].get("estimate") or {}
+        prefs, lab = d.get("prefs") or {}, (d.get("prefs") or {}).get("labels") or {}
+        areas.append((f"{n}. {v['name']}", ", ".join(x for x in [
+            lab.get("style", ""), f"about {prefs.get('sqft')} sq ft" if prefs.get("sqft") else "",
+            f"budget {lab.get('budget')}" if lab.get("budget") else "",
+            f"ballpark ${int(est.get('low', 0)):,}-${int(est.get('high', 0)):,}" if est.get("high") else "",
+            ("keep: " + ", ".join(prefs.get("keep") or [])) if prefs.get("keep") else ""] if x)))
+    more = (f"\n\nThe homeowner has {total} designed views in all; the first {len(views)} are attached."
+            if total > len(views) else "")
+    greeting = f"Hi {partner_name}," if partner_name else "Hi,"
+    text = (
+        f"{greeting}\n\nA homeowner asked for a quote for several areas of their home through YardViz. For each "
+        "area, their photo and the YardViz design concept are attached, numbered as below.\n\n"
+        + _lines(pairs) + "\n\nAreas:\n" + _lines(areas) + more + "\n\n"
+        "The designs are concept images and the ballparks are rough planning estimates, not bids. Please contact "
+        "the homeowner directly; reply-to is set to their email.\n\n"
+        f"YardViz\n{site()}\n"
+    )
+    html = (
+        f"<p>{esc(greeting)}</p><p>A homeowner asked for a quote for several areas of their home through YardViz. "
+        "For each area, their photo and the YardViz design concept are attached, numbered as below.</p>"
+        f'<table cellpadding="4">{_rows(pairs)}</table><p><strong>Areas</strong></p>'
+        f'<table cellpadding="4">{_rows(areas)}</table>' + (f"<p>{esc(more.strip())}</p>" if more else "")
+        + "<p>The designs are concept images and the ballparks are rough planning estimates, not bids. Please "
+        "contact the homeowner directly; reply-to is set to their email.</p>"
+        f'<p>YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>'
+    )
+    send_with_attachments(
+        to, f"Quote request: {len(views)} areas of a home in {request['zip']} (YardViz)", text, html,
+        attachments, reply_to=reply_to,
+    )
+
+
 def quote_confirmation(to, name, partner_names, matched_by_yardviz):
     who = (
         f"We sent your request to: {partner_names}."
@@ -164,12 +214,12 @@ def quote_confirmation(to, name, partner_names, matched_by_yardviz):
     send_simple(to, "We received your quote request", text, html, reply_to=sender())
 
 
-def pass_active(to, until_label, designs_per_day):
+def pass_active(to, until_label, designs_per_day, designs_total=60):
     """Sent when a Project Pass is turned on (by scripts/grant_pass.py, later by the webhook)."""
     start = f"{site()}/design.html"
     text = (
         "Hi,\n\nThanks for buying the YardViz Project Pass. It's active now, until "
-        f"{until_label}: you can create up to {designs_per_day} designs a day, and every design now has a printable plan, "
+        f"{until_label}: you can create up to {designs_total} designs (up to {designs_per_day} a day), and every design now has a printable plan, "
         "a DIY shopping list with quantities and a lawn rebate pack. Open any design and choose \"Open my project plan\".\n\n"
         f"Start a design: {start}\n\n"
         "If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.\n\n"
@@ -177,7 +227,7 @@ def pass_active(to, until_label, designs_per_day):
     )
     html = (
         "<p>Hi,</p><p>Thanks for buying the YardViz Project Pass. It's active now, until "
-        f"<strong>{esc(until_label)}</strong>: you can create up to {int(designs_per_day)} designs a day, and every design "
+        f"<strong>{esc(until_label)}</strong>: you can create up to {int(designs_total)} designs (up to {int(designs_per_day)} a day), and every design "
         "now has a printable plan, a DIY shopping list with quantities and a lawn rebate pack. Open any design and choose "
         "<em>Open my project plan</em>.</p>"
         f'<p><a href="{esc(start)}">Start a design</a></p>'

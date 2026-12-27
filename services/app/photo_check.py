@@ -7,10 +7,15 @@ Order, cheapest first, each step able to stop:
      frame is yard, light/framing, front or back, sun, size estimate, things
      worth keeping, and privacy flags (people, house number, license plate).
 The pass/warn/reject rules are in code (decide()), not left to the model.
+look() fingerprints the photo so a second photo of the same spot can be told
+apart from a new view of the yard (ADR-0021).
 """
+import io
+
 from ai import ask_json
 from common import client, log
 from jpeg_tools import BadImage, clean_jpeg
+from options import without_lawn
 
 MIN_SIDE = 320
 MAX_ASPECT = 2.5
@@ -33,6 +38,24 @@ def clean(raw):
     return photo, width, height
 
 
+def look(photo):
+    """A 64-bit difference hash ("dHash") of the photo, as 16 hex digits: shrink to
+    9 x 8 grey pixels and note, for each pixel, whether it's brighter than the one
+    to its right. Two photos from the same spot differ in few bits; no AI call.
+    None if the photo can't be read."""
+    try:
+        from PIL import Image
+        grey = Image.open(io.BytesIO(photo)).convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+    except (ImportError, OSError, ValueError):
+        return None
+    px = grey.tobytes()  # one byte per grey pixel, row by row
+    bits = 0
+    for row in range(8):
+        for col in range(8):
+            bits = (bits << 1) | int(px[row * 9 + col] > px[row * 9 + col + 1])
+    return f"{bits:016x}"
+
+
 def moderate(photo):
     labels = client("rekognition").detect_moderation_labels(
         Image={"Bytes": photo}, MinConfidence=80
@@ -50,17 +73,21 @@ SYSTEM = (
 QUESTION = """Look at this photo and return one JSON object with exactly these keys:
 "is_yard": true if it shows the outdoor yard, garden or landscaped area of a home; false otherwise.
 "yard_fraction": number 0-1, share of the image that shows ground-level yard or garden area that could be landscaped.
-"area_guess": "front", "back" or "unsure".
+"area_guess": "front", "back", "side" (a narrow side yard between the house and a fence) or "unsure".
 "lighting": "good", "dim" or "harsh".
 "framing": "good" (whole area visible), "partial" (some of it cut off) or "poor".
 "obstruction": short phrase if something big blocks the view (a car, a trash bin, a person), else "".
 "garage_open": true if a garage door is open.
 "sun_guess": "full_sun", "part_shade", "shade" or "unsure", judged from shadows, trees and structures.
-"sqft_low", "sqft_high": whole numbers, a realistic range for the landscapable area visible in the photo, in square feet.
+"yard_width_ft", "yard_depth_ft": numbers, the ground you could landscape measured as one rectangle: how wide it is, left to right, on this lot only, and how deep, from the house wall to the sidewalk (or to the curb if there is no sidewalk). Measure against things of known size: a two-car garage door is 16 ft wide, a one-car door 8 to 9 ft, a front door 3 ft wide and 7 ft tall, a sidewalk 4 to 5 ft. Photos stretch depth: a front yard that looks deep is usually 15 to 25 ft.
+"yard_share": number 0-1, how much of that rectangle is lawn, beds or bare soil, leaving out the driveway, walks, patio and porch.
+"strip_sqft": whole number, the planting strip between the sidewalk and the curb if there is one, else 0.
 "sqft_confidence": "low", "medium" or "high".
 "sqft_basis": short phrase naming the reference you used (for example "two-car driveway about 18 ft wide").
 "has_lawn": true if there is grass lawn.
-"keep_candidates": up to 5 short names (2-4 words) of existing features a homeowner might want to keep, such as "Large oak tree" or "Brick walkway". Only things clearly visible.
+"shows_side_yard": true if a front or back yard photo also clearly shows a side yard (as on a corner lot).
+"entry_walk": for a front yard with the front door visible: "none" if no paved walk leads to the front door (people would cross the driveway, lawn or beds), "narrow" if the only walk is under about 3 ft wide or a small landing off the driveway, "good" if a clear walk at least 3 ft wide leads from the sidewalk or driveway to the door; "not_visible" if no front door is visible or this is a back yard. A paved walk from the driveway along the front of the house to the door counts as a walk, even if shrubs hide part of it.
+"keep_candidates": up to 5 short names (2-4 words) of existing features a homeowner might want to keep, such as "Large oak tree" or "Brick walkway". Include the walk to the front door if there is one (for example "Front walk"). Never the lawn: that is asked separately. Only things clearly visible.
 "people_visible": true if any person is visible.
 "house_number_visible": true if a street or house number is readable.
 "license_plate_visible": true if a vehicle license plate is readable.
@@ -71,6 +98,33 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 
 def ask_model(photo):
     return ask_json([photo], SYSTEM, QUESTION, max_tokens=900, temperature=0.2)
+
+
+# v25: a front yard estimated from the street kept coming out far too deep (3,100 sq ft for a tract
+# lot, which put its cost at $50,000 to $118,000). Above this, a front yard needs high confidence.
+FRONT_MAX_SQFT = 2000
+
+
+def yard_size(low, high, area, confidence):
+    if low <= 0 or high < low or high > 20000:
+        return 0, 0
+    if area == "front" and confidence != "high" and high > FRONT_MAX_SQFT:
+        return min(low, round(FRONT_MAX_SQFT * low / high, -1)), FRONT_MAX_SQFT
+    return low, high
+
+
+def measured_size(answer):
+    """v25.2: square feet from the width, depth and share the model measured, not from its guess at an
+    area: told "500 to 1,500 sq ft is usual", it answered 1,000 for five different homes."""
+    def num(key):
+        try:
+            return max(0.0, float(answer.get(key) or 0))
+        except (TypeError, ValueError):
+            return 0.0
+    area_ = num("yard_width_ft") * num("yard_depth_ft") * min(1.0, num("yard_share")) + min(600.0, num("strip_sqft"))
+    if area_ >= 50:
+        return int(round(area_ * 0.85, -1)), int(round(area_ * 1.15, -1))
+    return int(num("sqft_low")), int(num("sqft_high"))
 
 
 def decide(answer):
@@ -112,10 +166,9 @@ def decide(answer):
     if answer.get("license_plate_visible"):
         privacy.append("license_plate")
 
-    low, high = int(num("sqft_low")), int(num("sqft_high"))
-    if low <= 0 or high < low or high > 20000:
-        low = high = 0
-    keep = [str(k).strip()[:40] for k in (answer.get("keep_candidates") or []) if str(k).strip()][:5]
+    low, high = measured_size(answer)
+    low, high = (int(v) for v in yard_size(low, high, answer.get("area_guess"), answer.get("sqft_confidence")))
+    keep = without_lawn([str(k).strip()[:40] for k in (answer.get("keep_candidates") or []) if str(k).strip()])[:5]
     return {
         "verdict": "warn" if warnings or privacy else "ok",
         "warnings": warnings,
@@ -123,7 +176,7 @@ def decide(answer):
         "summary": str(answer.get("summary") or "")[:200],
         "tip": str(answer.get("tip") or "")[:200],
         "prefill": {
-            "area": answer.get("area_guess") if answer.get("area_guess") in ("front", "back") else None,
+            "area": answer.get("area_guess") if answer.get("area_guess") in ("front", "back", "side") else None,
             "sun": answer.get("sun_guess") if answer.get("sun_guess") in ("full_sun", "part_shade", "shade") else None,
             "sqft_low": low,
             "sqft_high": high,
@@ -131,5 +184,9 @@ def decide(answer):
             "sqft_basis": str(answer.get("sqft_basis") or "")[:100],
             "has_lawn": bool(answer.get("has_lawn")),
             "keep_candidates": keep,
+            # ADR-0019 addendum: suggest a path to the front door when there's none.
+            "entry_walk": answer.get("entry_walk") if answer.get("entry_walk") in ("none", "narrow", "good") else None,
+            # ADR-0020: counted only, to learn how often one photo shows two areas.
+            "shows_side_yard": bool(answer.get("shows_side_yard")),
         },
     }

@@ -51,7 +51,8 @@
   }
 
   // ---------- markup ----------
-  var button = el("button", { type: "button", className: "yvc-button", "aria-expanded": "false", "aria-controls": "yvc-panel" });
+  var button = el("button", { type: "button", className: "yvc-button", "aria-expanded": "false", "aria-controls": "yvc-panel",
+                              "aria-label": "Questions? Open the help chat" });
   button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg><span>Questions?</span>';
   var panel = el("section", { className: "yvc-panel", id: "yvc-panel", role: "dialog", "aria-label": "YardViz help chat", hidden: "" });
   panel.innerHTML =

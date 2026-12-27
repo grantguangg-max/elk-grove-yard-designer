@@ -181,7 +181,8 @@ def _date(ts):
 def render(share_id, design):
     e = html.escape
     area, style = _labels(design)
-    a = design.get("analysis") or {}
+    import plan  # v24.3: kept plants marked, phasing without its own prices
+    a = plan.public_analysis(design)
     est = design.get("estimate") or {}
     prefs = design.get("prefs") or {}
     link = url(share_id)
@@ -192,6 +193,7 @@ def render(share_id, design):
     plants = "".join(
         f'<li><strong>{e(p.get("name", ""))}</strong>'
         + (f' <span class="water water-{e(p["water"].replace(" ", "-"))}">{e(p["water"])} water</span>' if p.get("water") else "")
+        + (' <span class="plant-kept">already in the yard</span>' if p.get("existing") else "")
         + (f' — {e(p.get("why", ""))}' if p.get("why") else "") + "</li>"
         for p in (a.get("plants") or [])[:8] if p.get("name"))
     cost = ""

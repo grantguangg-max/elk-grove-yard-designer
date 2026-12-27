@@ -7,6 +7,7 @@ The rebate figures are arithmetic from the design's size and lawn choice.
 """
 import json
 import math
+import re
 from decimal import Decimal
 import os
 
@@ -76,21 +77,91 @@ def _clean(raw, allowed_names):
     return {"plants": plants, "materials": materials, "tips": tips}
 
 
-def shopping(design):
-    """The design's shopping list, made on first use and saved."""
+# v24.3: what a design keeps isn't bought, and only the estimate gives prices.
+_KEPT = r"\b(existing|retain|retained|retaining|keep|kept|keeping|already there|stays|remain|remains)\b"
+_NUM = r"\$\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?[kK]\b)?"
+_AMOUNT = re.compile(r"(?:\s*\(|\s+)(?:for |at |costing |costs? |of )?(?:about |around |roughly |approximately |approx\. |~)?"
+                     + _NUM + r"(?:\s*(?:-|–|to)\s*" + _NUM.replace(r"\$\s?", r"\$?\s?") + r")?\)?")
+
+
+def existing_names(plants, zones):
+    """Names of plants the design keeps rather than plants (a zone says "Orange tree (existing young tree
+    retained)"). They belong in the picture, not on the shopping list."""
+    text = " ".join(str(z.get("design", "")) + " " + str(z.get("where", "")) for z in zones or [] if isinstance(z, dict))
+    found = set()
+    for p in plants or []:
+        name = str(p.get("name", "")) if isinstance(p, dict) else str(p)
+        core = re.escape(re.sub(r"\s*\(.*?\)", "", name).strip())
+        if not core:
+            continue
+        near = rf"(?i)\b{core}\b[^.;]{{0,40}}{_KEPT}|{_KEPT}[^.;]{{0,30}}\b{core}\b"
+        if re.search(near, text):
+            found.add(name)
+    return found
+
+
+def strip_amounts(text):
+    """Phasing in words only: the costs come from the estimate, so a model's own figures can't disagree."""
+    out = _AMOUNT.sub("", str(text or ""))
+    out = re.sub(r",\s*([:;.])", r"\1", re.sub(r"\s+([,.;:])", r"\1", re.sub(r"\s{2,}", " ", out)))
+    return out.strip()
+
+
+def public_analysis(design):
+    """The plan as shown, with v24.3's rules applied to designs made before them: plants the
+    design keeps are marked, and phasing has no prices of its own."""
+    a = dict(design.get("analysis") or {})
+    if not a:
+        return a
+    kept = existing_names(a.get("plants"), a.get("zones"))
+    a["plants"] = [{**p, "existing": True} if p.get("name") in kept and not p.get("chosen") else p
+                   for p in a.get("plants") or []]
+    if a.get("phasing"):
+        a["phasing"] = strip_amounts(a["phasing"])
+    return a
+
+
+def has_list(design):
+    """True if the design's shopping list is made (and current), or it has no plants to list."""
     if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
-        return design["shopping"]
-    names = [p.get("name") for p in (design.get("analysis") or {}).get("plants") or [] if p.get("name")]
-    if not names:
-        return {"plants": [], "materials": [], "tips": []}
-    raw = ai.ask_json([], SYSTEM, _question(design), max_tokens=1200, temperature=0.2)
-    result = _clean(raw, names)
+        return True
+    return not _names(design)
+
+
+def _names(design):
+    """The plants to buy: everything the plan lists except plants the design keeps (v24.3)."""
+    a = design.get("analysis") or {}
+    plants = [p for p in a.get("plants") or [] if p.get("name")]
+    kept = {p["name"] for p in plants if p.get("existing")} | existing_names(plants, a.get("zones"))
+    return [p["name"] for p in plants if p["name"] not in kept]
+
+
+def make_list(design):
+    """Ask the model for the list (no saving: the whole-home plan calls this from threads)."""
+    raw = ai.ask_json([], SYSTEM, _question(design), max_tokens=2500, temperature=0.2, label="shopping")
+    result = _clean(raw, _names(design))
     result["generated_at"] = now()
     result["version"] = LIST_VERSION
+    return result
+
+
+def save_list(design, result):
     table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET shopping = :s",
                         ExpressionAttributeValues={":s": json.loads(json.dumps(result), parse_float=Decimal)})
     log("shopping_list_made", design=design["pk"][7:], plants=len(result["plants"]))
     return result
+
+
+def shopping(design):
+    """The design's shopping list, made on first use and saved. Lists saved before v24.3
+    may name a plant the design keeps: it's left off here, not bought."""
+    if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
+        buy = set(_names(design))
+        saved = design["shopping"]
+        return {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]}
+    if not _names(design):
+        return {"plants": [], "materials": [], "tips": []}
+    return save_list(design, make_list(design))
 
 
 def _num(v):
@@ -104,20 +175,26 @@ def rebate(design, shop):
     """Rough City of Sacramento rebate figures and the City's project checks (the City decides)."""
     prefs = design.get("prefs") or {}
     grass = estimate.grass_sqft(prefs) if prefs.get("sqft") else 0
-    water = {p.get("name"): p.get("water", "") for p in (design.get("analysis") or {}).get("plants") or []}
-    rows, coverage, count, thirsty = [], 0.0, 0, []
+    listed = {p.get("name"): p for p in (design.get("analysis") or {}).get("plants") or []}
+    rows, coverage, count, thirsty, unchecked = [], 0.0, 0, [], []
     for p in shop.get("plants") or []:
         qty = int(_num(p.get("quantity")))
         each = math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2
-        w = water.get(p.get("name"), "")
-        eligible = w != "moderate"
+        w = listed.get(p.get("name"), {}).get("water", "")
+        # Designs since v21.1 say whether the water use was checked (WUCOLS); a rating only the
+        # AI gave isn't counted. Older designs don't say, and keep counting as before.
+        maybe = listed.get(p.get("name"), {}).get("water_checked") is False and w in ("very low", "low", "")
+        eligible = w not in ("moderate", "high", "not rated") and not maybe  # "" = an older design without a rating
         if eligible:
             coverage += qty * each
             count += qty
+        elif maybe:
+            unchecked.append(p.get("name"))
         else:
             thirsty.append(p.get("name"))
         rows.append({"name": p.get("name"), "botanical_name": p.get("botanical_name", ""), "water": w,
-                     "each_sqft": int(round(each)), "quantity": qty, "total_sqft": int(round(qty * each)), "eligible": eligible})
+                     "each_sqft": int(round(each)), "quantity": qty, "total_sqft": int(round(qty * each)),
+                     "eligible": eligible, **({"unchecked": True} if maybe else {})})
     pct = int(round(100 * coverage / grass)) if grass else None
     checks = []
     if grass:
@@ -126,9 +203,8 @@ def rebate(design, shop):
              "detail": f"About {pct}% of the {grass:,} sq ft converted, counting only very low and low water plants."
                        + ("" if pct >= COVERAGE_TARGET else " Add plants or choose wider-growing ones before you apply.")},
             {"label": "At least 5 plants", "ok": count >= 5, "detail": f"{count} eligible plants on the list."},
-            {"label": "Only very low or low water plants", "ok": not thirsty,
-             "detail": "All plants on the list are very low or low water." if not thirsty else
-                       "Swap these moderate-water plants, which aren't eligible: " + ", ".join(thirsty) + "."},
+            {"label": "Only very low or low water plants", "ok": not thirsty and not unchecked,
+             "detail": water_detail(thirsty, unchecked)},
             {"label": "No artificial turf", "ok": "synthetic_turf" not in (prefs.get("features") or []),
              "detail": "Artificial turf doesn't qualify." if "synthetic_turf" in (prefs.get("features") or [])
                        else "This design has none."},
@@ -143,6 +219,49 @@ def rebate(design, shop):
         "worksheet": rows,
         "lawn_choice": ((prefs.get("labels") or {}).get("lawn") or prefs.get("lawn") or ""),
     }
+
+
+def saved_shopping(design):
+    """The saved shopping list (kept plants left off), or None. Never asks the model."""
+    if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
+        return shopping(design)
+    return None
+
+
+def rebate_status(design):
+    """v24.3: one honest line about the City rebate for the result page. "met" only when the full
+    checks ran (a shopping list exists); "changes" when a check fails, even without a list (thirsty
+    plants, turf); otherwise "unchecked". None when the design replaces no grass."""
+    prefs = design.get("prefs") or {}
+    grass = estimate.grass_sqft(prefs) if prefs.get("sqft") else 0
+    if not grass:
+        return None
+    a = public_analysis(design)
+    shop = saved_shopping(design)
+    if shop is not None:
+        checks = rebate({**design, "analysis": a}, shop)["checks"]
+        failing = [c["label"] for c in checks if not c["ok"]]
+    else:
+        buy = [p for p in a.get("plants") or [] if not p.get("existing")]
+        thirsty = [p for p in buy if p.get("water") in ("moderate", "high", "not rated")
+                   or (p.get("water_checked") is False and p.get("water") in ("very low", "low"))]
+        failing = (["Only very low or low water plants"] if thirsty else []) + \
+                  (["No artificial turf"] if "synthetic_turf" in (prefs.get("features") or []) else [])
+    status = "changes" if failing else ("met" if shop is not None else "unchecked")
+    return {"status": status, "changes": failing, "estimate": int(min(REBATE_CAP, grass * REBATE_RATE)),
+            "grass_sqft": grass}
+
+
+def water_detail(thirsty, unchecked):
+    if not thirsty and not unchecked:
+        return "All plants on the list are very low or low water."
+    parts = []
+    if thirsty:
+        parts.append("Swap these plants, which aren't very low or low water: " + ", ".join(thirsty) + ".")
+    if unchecked:
+        parts.append("We couldn't confirm the water use of " + ", ".join(unchecked) + ", so they aren't counted. "
+                     "Look them up in WUCOLS (Region 2) before you apply, or swap them.")
+    return " ".join(parts)
 
 
 def _presign(key, filename=None):
@@ -162,9 +281,9 @@ def full_plan(design):
         "created_at": design.get("created_at"),
         "expires_at": design.get("expires_at"),
         "prefs": prefs,
-        "analysis": design.get("analysis") or {},
+        "analysis": public_analysis(design),
         "estimate": design.get("estimate") or {},
-        "estimate_parts": estimate.parts(prefs) if prefs.get("sqft") and prefs.get("style") in estimate.STYLE_RATES else [],
+        "estimate_parts": estimate.parts(prefs, design.get("estimate")) if prefs.get("sqft") and prefs.get("style") in estimate.STYLE_RATES else [],
         "image_size": design.get("image_size"),
         "before_url": _presign(before),
         "after_url": _presign(design["design_key"]),

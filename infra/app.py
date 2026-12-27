@@ -41,8 +41,8 @@ config = {
     "notifyEmail": required_context("notifyEmail", "grant@yardviz.com"),
     "textModelId": required_context("textModelId", "us.anthropic.claude-haiku-4-5-20251001-v1:0"),
     "textModelRegion": required_context("textModelRegion", "us-east-2"),
-    # Gemini 3.1 Flash Image edits the photo, following Claude's brief (ADR-0009).
-    "geminiModel": required_context("geminiModel", "gemini-3.1-flash-image"),
+    # Google's Nano Banana 3 edits the photo, following Claude's brief (ADR-0009, ADR-0032).
+    "geminiModel": required_context("geminiModel", "gemini-nano-banana-3"),
     "geminiKeyParameter": required_context("geminiKeyParameter", "/yardviz/gemini-api-key"),
     "dailyDesignsPerUser": int(app.node.try_get_context("dailyDesignsPerUser") or 3),
     "dailyDesignsTotal": int(app.node.try_get_context("dailyDesignsTotal") or 20),

@@ -25,6 +25,22 @@
     }
   };
   var current = "california_native";
+  var NAMES = {
+    california_native: "California native", modern_low_maintenance: "Modern low-maintenance",
+    pollinator_cottage: "Pollinator cottage", family_lawn_lite: "Family lawn-lite"
+  };
+
+  // v24: a style picked here is the style the design form starts with.
+  function carryStyle(style) {
+    document.querySelectorAll("a[data-cta]").forEach(function (a) {
+      a.href = (a.getAttribute("data-cta") === "sample" ? "/demo.html" : "/design.html") + "?style=" + style;
+    });
+    var start = document.getElementById("showcase-start");
+    if (start) {
+      document.getElementById("showcase-style").textContent = NAMES[style] || "this style";
+      start.hidden = false;
+    }
+  }
 
   function pick(style, first) {
     current = style;
@@ -52,7 +68,7 @@
   }
 
   buttons.forEach(function (b) {
-    b.addEventListener("click", function () { pick(b.getAttribute("data-style"), false); });
+    b.addEventListener("click", function () { pick(b.getAttribute("data-style"), false); carryStyle(b.getAttribute("data-style")); });
   });
 
   fetch("/examples/examples.json", { cache: "no-cache" })
@@ -81,4 +97,35 @@
     })
     .catch(function () {})
     .then(start);
+})();
+
+// v24.3: count clicks on the home page's design buttons (once a day per visitor, on the server).
+(function () {
+  "use strict";
+  document.querySelectorAll("a[data-cta]").forEach(function (a) {
+    a.addEventListener("click", function () {
+      try {
+        fetch("/api/event", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "home_cta_clicked" }), keepalive: true }).catch(function () {});
+      } catch (e) { /* ignore */ }
+    });
+  });
+})();
+
+// v24: on phones, keep "Design my yard free" one tap away once the hero buttons
+// scroll off, and out of the way at the closing call to action.
+(function () {
+  "use strict";
+  var bar = document.getElementById("sticky-cta");
+  var hero = document.getElementById("hero-actions");
+  var end = document.getElementById("end-cta");
+  if (!bar || !hero || !("IntersectionObserver" in window)) return;
+  var heroSeen = true, endSeen = false;
+  function update() {
+    var show = !heroSeen && !endSeen;
+    bar.hidden = !show;
+    document.body.classList.toggle("sticky-on", show);
+  }
+  new IntersectionObserver(function (entries) { heroSeen = entries[0].isIntersecting; update(); }).observe(hero);
+  if (end) { new IntersectionObserver(function (entries) { endSeen = entries[0].isIntersecting; update(); }).observe(end); }
 })();

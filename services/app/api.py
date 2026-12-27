@@ -28,6 +28,12 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/sample                 start from the sample yard photo (no upload needed)
   POST /api/photos/{id}/area       suggest the area to redesign (Gemini segmentation; ADR-0018)
   GET  /api/unsubscribe            stop design follow-ups and update emails (link in each email)
+  POST /api/plants/check           Project Pass: look up a plant that isn't on the list (ADR-0019)
+  GET  /api/plants/extra           Project Pass: typed-in plants Grant has approved
+  POST /api/designs/{id}/plants    Project Pass: swap or add plants in a finished design (a new version)
+  GET  /api/home                   My home: the areas and the picked design for each (ADR-0020)
+  POST /api/home/pick              star a design as its area's pick
+  POST /api/home/later             hide the next-area card until the next pick
 
 Guests (ADR-0017): visitors can make a first design before giving an email. Choosing
 a photo (or the sample yard) starts a guest session: a GUEST#<id> record with the
@@ -47,6 +53,10 @@ Data lives in one DynamoDB table (single-table design):
   CHATLOG#<id>                 help chat conversation, 30-day TTL (see chat.py)
   GUEST#<id>                   guest (no email yet), 7-day TTL
   FOLLOWUP#<user>              design follow-up emails due (see followups.py)
+  PLANT#x-<slug>               a typed-in plant checked by the text model: pending, approved or rejected
+  PLANTQ#<slug of what was typed>  which PLANT# (or none) a typed name led to, so it's only asked once
+  PLANTS#APPROVED              the approved typed-in plants, as the picker shows them
+  HOME#<id>                    My home: areas, picks (see homes.py)
 
 Error codes avoid 403/404: CloudFront replaces those with the site's 404 page.
 """
@@ -68,12 +78,16 @@ from botocore.exceptions import ClientError
 import emails
 import estimate
 import passes
+import ai
 import chat
 import followups
+import homes
+import home_plan
 import funnel
 import options
 import photo_check
 import plan
+import plants
 import sharing
 from common import client, email_id, json_response, log, now, redirect, sha256, table, today, viewer_ip
 from options import InvalidPrefs, validate_prefs
@@ -132,10 +146,21 @@ def handler(event, context):
         "POST /api/sample": start_sample,
         "POST /api/photos/{id}/area": suggest_area,
         "GET /api/unsubscribe": unsubscribe,
+        "POST /api/plants/check": check_plant,
+        "GET /api/plants/extra": extra_plants,
+        "POST /api/designs/{id}/plants": change_plants,
+        "GET /api/home": get_home,
+        "POST /api/home/pick": pick_design,
+        "POST /api/home/later": next_area_later,
+        "GET /api/home/plan": whole_home_plan,
+        "POST /api/home/quote": whole_home_quote,
+        "POST /api/home/view": rename_view,
+        "DELETE /api/designs/{id}": delete_design,
     }
     fn = routes.get(route)
     if not fn:
         return json_response(400, {"error": "Unknown request."})
+    funnel.request_internal = _cookies(event).get("yv_internal") == "1"  # v24.3: the founder's own devices
     try:
         return fn(event)
     except BadRequest as err:
@@ -396,6 +421,11 @@ def _claim_guest(user, guest_pk):
                         ExpressionAttributeValues={":c": "claimed", ":now": now(), ":gone": now() + 86400})
     funnel.count("guest_saved", user["pk"])
     log("guest_claimed", id=user["pk"][:12], designs=len(moved))
+    try:
+        fresh_user = table().get_item(Key={"pk": user["pk"]}).get("Item") or user
+        homes.adopt(fresh_user, [d for d in (table().get_item(Key={"pk": f"DESIGN#{i}"}).get("Item") for i in moved) if d])
+    except ClientError as err:
+        log("home_adopt_error", code=_code(err))
     if moved:
         fresh = table().get_item(Key={"pk": user["pk"]}).get("Item") or user
         try:
@@ -414,6 +444,8 @@ def me(event):
         user = None
     if not user or _is_guest(user):
         return json_response(200, _guest_me(user))
+    if funnel.request_internal and user["pk"] not in funnel.internal_pks():
+        funnel.mark_internal(user["pk"])  # v24.3: this account's counts stay out from any device
     used = _quota_used(user["pk"])
     limit = _daily_limit(user)
     return json_response(200, {
@@ -570,13 +602,27 @@ def check_photo(event):
     s3.put_object(Bucket=bucket, Key=clean_key, Body=photo, ContentType="image/jpeg")
     s3.delete_object(Bucket=bucket, Key=key)
     t = now()
+    look = photo_check.look(photo)
     table().put_item(Item={
         "pk": f"PHOTO#{photo_id}", "owner": user["pk"], "clean_key": clean_key,
         "size": f"{width}x{height}", "check": result, "created_at": t,
         "expires_at": t + (GUEST_TTL if _is_guest(user) else PHOTO_TTL),
+        **({"look": look} if look else {}),
     })
     log("photo_checked", photo=photo_id, verdict=result["verdict"], privacy=result["privacy"])
-    return json_response(200, {**result, "photoId": photo_id, "photoUrl": _presign_get(clean_key)})
+    funnel.count("photo_checked", user["pk"])
+    if (result.get("prefill") or {}).get("shows_side_yard"):
+        funnel.count("photo_two_areas")
+    return json_response(200, {**result, "photoId": photo_id, "photoUrl": _presign_get(clean_key),
+                               "view_guess": _view_guess(user, look)})
+
+
+def _view_guess(user, look):
+    """Which area and view a new photo looks like (ADR-0021), for the "Which view?" step."""
+    if _is_guest(user) or not user.get("home_id") or not look:
+        return None
+    home = homes.get(user["home_id"])
+    return homes.guess_view(home, look) if home and home.get("owner") == user["pk"] else None
 
 
 def _count_photo_check(user, event):
@@ -624,13 +670,73 @@ def start_sample(event):
                          cookies=cookies)
 
 
-def _store_mask(photo, data):
+AREA_FIELDS = ("route", "mask_key", "mask_view_key", "mask_coverage", "keep_mask_key", "replace_labels", "keep_labels",
+               "walk_labels")
+
+
+def _design_area(photo, form):
+    """What the design may change (ADR-0018): the route, the marked area, and the
+    plants to keep or replace. Returns the design's area fields, or None."""
+    route = str(form.get("route") or ("mark" if form.get("mask") else "auto"))
+    if route not in ("auto", "mark"):
+        raise BadRequest("Please choose how to pick the area.")
+    import area
+    saved = photo.get("area") if photo.get("area") is not None else (photo.get("check") or {}).get("area_suggestion")
+    _, plants = area.split(saved)
+    walks = area.walks(saved)
+    replace_ids = {str(i) for i in (form.get("replace") or []) if isinstance(i, str)}
+    replaced = [p for p in plants if p["id"] in replace_ids]
+    kept = [p for p in plants if p["id"] not in replace_ids]
+    fields = {"route": route}
+    if replaced:
+        fields["replace_labels"] = [p["label"] for p in replaced]
+    if kept:
+        fields["keep_labels"] = [p["label"] for p in kept]
+    if route == "auto" and not kept and not walks:
+        return fields if replaced else None
+    width, height = _photo_size(photo)
+    # Kept plants, and the existing walks, landings and steps (v23.1), stay the photo's own pixels.
+    keep_mask = area.from_polygons([p["points"] for p in kept], width, height) if kept else None
+    if walks:
+        from PIL import ImageChops
+        paved = area.walk_mask([w["points"] for w in walks], width, height)
+        keep_mask = paved if keep_mask is None else ImageChops.lighter(keep_mask, paved)
+        fields["walk_labels"] = [w["label"] for w in walks]
+    if route == "mark":
+        if not form.get("mask"):
+            raise BadRequest("Please mark at least one area to redesign.")
+        fields.update(_store_mask(photo, form.get("mask"), add=[p["points"] for p in replaced], remove=keep_mask))
+    if keep_mask is not None:
+        png = area.to_png(keep_mask)
+        key = f"clean/masks/{photo['pk'][6:]}-{hashlib.sha256(png).hexdigest()[:12]}-keep.png"
+        client("s3").put_object(Bucket=os.environ["MEDIA_BUCKET"], Key=key, Body=png, ContentType="image/png")
+        fields["keep_mask_key"] = key
+    return fields
+
+
+def _photo_size(photo):
+    try:
+        width, height = (int(v) for v in str(photo.get("size") or "").lower().split("x"))
+        scale = min(1.0, 1024 / max(width, height))
+        return max(32, round(width * scale)), max(32, round(height * scale))
+    except ValueError:
+        return 1024, 768
+
+
+def _store_mask(photo, data, add=(), remove=None):
     """Save the marked area that came with a design (ADR-0018). Returns the design's mask fields."""
     try:
         import area  # Pillow: only loaded when a mask arrives
         mask, png, covered = area.decode_mask(data)
     except ValueError:
         raise BadRequest("We couldn't read the area you marked. Please mark it again.")
+    if add or remove is not None:
+        from PIL import ImageChops
+        if add:
+            mask = ImageChops.lighter(mask, area.from_polygons(add, mask.width, mask.height))
+        if remove is not None:
+            mask = ImageChops.subtract(mask, area.fit(remove, mask.size))
+        png, covered = area.to_png(mask), area.coverage(mask)
     if covered < area.MIN_COVERAGE:
         raise BadRequest("Please mark at least one area to redesign.")
     bucket = os.environ["MEDIA_BUCKET"]
@@ -642,18 +748,24 @@ def _store_mask(photo, data):
             "mask_coverage": Decimal(str(round(covered, 4)))}
 
 
+AREA_VERSION = 3  # 2: outlines include the walks (v23.1); 3: and the doors the yard is measured from (v25.3)
+
+
 def suggest_area(event):
     """The automatic "mark the lawn and beds for me" (ADR-0018). Never fails hard:
     with no suggestion, the homeowner paints the area."""
     user = _require_actor(event)
     photo = _owned(event, user, "PHOTO", "Photo")
     saved = photo.get("area") if photo.get("area") is not None else (photo.get("check") or {}).get("area_suggestion")
-    if saved is not None:
-        return json_response(200, {"areas": saved})
+    # Saved before plants (v17) or walks (v23.1) were asked for: ask again, once.
+    stale = photo.get("area") is not None and (any("kind" not in item for item in saved)
+                                               or int(photo.get("area_v") or 1) < AREA_VERSION)
+    if saved is not None and not stale:
+        return json_response(200, _suggestion(saved, photo))
     day = today()
     if not _within(f"QUOTA#{day}#AREA#{user['pk']}", int(os.environ.get("DAILY_AREA_SUGGESTIONS_PER_USER", "10"))) \
             or not _within(f"QUOTA#{day}#AREA#ALL", int(os.environ.get("DAILY_AREA_SUGGESTIONS_TOTAL", "300"))):
-        return json_response(200, {"areas": [], "message": "Please paint the areas you want redesigned."})
+        return json_response(200, {"areas": [], "plants": [], "message": "Please paint the areas you want redesigned."})
     try:
         import area
         import gemini
@@ -661,10 +773,23 @@ def suggest_area(event):
         areas = area.clean_polygons(gemini.segment_yard(_shrink(jpeg)))
     except Exception as err:  # noqa: BLE001 - any failure falls back to painting by hand
         log("area_suggest_error", error=type(err).__name__, detail=str(err)[:200])
-        return json_response(200, {"areas": [], "message": "We couldn't mark it automatically. Please paint the areas you want redesigned."})
-    table().update_item(Key={"pk": photo["pk"]}, UpdateExpression="SET area = :a", ExpressionAttributeValues={":a": areas})
+        return json_response(200, {"areas": [], "plants": [],
+                                   "message": "We couldn't mark it automatically. Please paint the areas you want redesigned."})
+    table().update_item(Key={"pk": photo["pk"]}, UpdateExpression="SET area = :a, area_v = :v",
+                        ExpressionAttributeValues={":a": areas, ":v": AREA_VERSION})
     log("area_suggested", areas=len(areas))
-    return json_response(200, {"areas": areas})
+    return json_response(200, _suggestion(areas, photo))
+
+
+def _suggestion(saved, photo):
+    import area
+    areas, plants = area.split(saved)
+    out = {"areas": areas, "plants": plants}
+    if ((photo.get("check") or {}).get("prefill") or {}).get("area") == "front":
+        size = area.sqft_range(saved, *_photo_size(photo))
+        if size:
+            out["sqft"] = list(size)
+    return out
 
 
 def _shrink(jpeg, side=1024):
@@ -699,12 +824,13 @@ def get_photo(event):
     user = _require_actor(event)
     photo = _owned(event, user, "PHOTO", "Photo")
     return json_response(200, {**photo["check"], "photoId": photo["pk"][6:],
-                               "photoUrl": _presign_get(photo["clean_key"])})
+                               "photoUrl": _presign_get(photo["clean_key"]),
+                               "view_guess": _view_guess(user, photo.get("look"))})
 
 
 def create_design(event):
     user = _require_actor(event)
-    form = _body(event)
+    form = _body(event, limit=MAX_DESIGN_BODY)
     photo_id = str(form.get("photoId", ""))
     if not DESIGN_ID_RE.match(photo_id):
         raise BadRequest("Please upload your photo again.")
@@ -715,16 +841,29 @@ def create_design(event):
         prefs = validate_prefs(form, photo["check"].get("prefill", {}).get("keep_candidates", []))
     except InvalidPrefs as err:
         raise BadRequest(PREF_ERRORS.get(str(err), "Please check your choices."))
+    if form.get("plants"):
+        if not _has_pass(user):
+            raise BadRequest("Choosing your own plants comes with the Project Pass.")
+        try:
+            prefs["plants"] = plants.resolve(form["plants"], _typed_plant, prefs)
+        except plants.PlantError as err:
+            raise BadRequest(str(err))
+    seen = (photo["check"].get("prefill") or {}).get("area")
+    if prefs["area"] == "other" and seen in options.PHOTO_SHOWS:
+        prefs["photo_area"] = seen  # a named area's path follows what the photo shows (v21.1)
     _check_can_design(user)
     _consume_quota(user, event)
     if _is_guest(user):
         funnel.count("guest_design", user["pk"])
     elif not user.get("design_ids"):
         funnel.count("first_design", user["pk"])
-    marked = _store_mask(photo, form.get("mask")) if form.get("mask") else None
-    design_id = _queue_design(user, photo, prefs, mask=marked)
+    marked = _design_area(photo, form)
+    extra = _home_fields(user, prefs, form)
+    design_id = _queue_design(user, photo, prefs, mask=marked, extra=extra)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
-    last = {k: v for k, v in prefs.items() if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun")}
+    last = {k: v for k, v in prefs.items()
+            if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun", "plants", "photo_area")}
+    last["from_area"] = prefs["area"]  # a back yard doesn't inherit the front yard's turf or path (v19.1)
     table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET last_prefs = :p",
                         ExpressionAttributeValues={":p": last})
     return json_response(200, {"id": design_id})
@@ -736,6 +875,8 @@ PREF_ERRORS = {
     "style": "Please choose a style.",
     "budget": "Please choose a budget, or Not sure yet.",
     "keep": "Please check what you'd like to keep.",
+    "area_label": "Please name this area, for example \"Pool area\".",
+    "sideUse": "Please choose what this side yard is for.",
 }
 
 
@@ -757,14 +898,14 @@ def create_variant(event):
         prefs["labels"] = options.labels(prefs)
     _check_can_design(user)
     _consume_quota(user, event)
-    marked = {k: design[k] for k in ("mask_key", "mask_view_key", "mask_coverage") if k in design} or None
-    new_id = _queue_design(user, photo, prefs, variant_of=design["pk"][7:], mask=marked)
+    marked = {k: design[k] for k in AREA_FIELDS if k in design} or None
+    new_id = _queue_design(user, photo, prefs, variant_of=design["pk"][7:], mask=marked, extra=_same_area(design))
     if changes:
         log("budget_fit_variant", design=new_id, fits=fits, changes=len(changes))
     return json_response(200, {"id": new_id, "changes": changes, "fits": fits})
 
 
-def _queue_design(user, photo, prefs, variant_of=None, mask=None):
+def _queue_design(user, photo, prefs, variant_of=None, mask=None, extra=None):
     design_id = uuid.uuid4().hex
     t = now()
     item = {
@@ -776,10 +917,16 @@ def _queue_design(user, photo, prefs, variant_of=None, mask=None):
     }
     if _is_guest(user):
         item["guest"] = True
+    if photo.get("look"):
+        item["look"] = photo["look"]
     if variant_of:
         item["variant_of"] = variant_of
     if mask:
         item.update(mask)
+    if extra:
+        item.update(extra)
+    if funnel.is_internal(user["pk"]):
+        item["internal"] = True  # the worker's counts for it stay out too (v24.3)
     table().put_item(Item=item)
     table().update_item(Key={"pk": photo["pk"]}, UpdateExpression="SET used = :t",
                         ExpressionAttributeValues={":t": True})
@@ -789,7 +936,8 @@ def _queue_design(user, photo, prefs, variant_of=None, mask=None):
         ExpressionAttributeValues={":empty": [], ":id": [design_id]},
     )
     client("sqs").send_message(QueueUrl=os.environ["QUEUE_URL"], MessageBody=json.dumps({"id": design_id}))
-    log("design_queued", design=design_id, style=prefs["style"], variant=bool(variant_of), marked=bool(mask))
+    log("design_queued", design=design_id, style=prefs["style"], variant=bool(variant_of), marked=bool(mask),
+        chosen_plants=len(prefs.get("plants") or []), edit=bool(extra and extra.get("edit_of")))
     return design_id
 
 
@@ -811,12 +959,22 @@ def get_design(event):
         "shareable": design["status"] == "done" and bool(design.get("before_key")),
         "guest": bool(design.get("guest")),
         "mask_url": _presign_get(design["mask_view_key"]) if design.get("mask_view_key") else None,
+        "route": design.get("route"),
+        "replace_labels": list(design.get("replace_labels") or []),
         "expires_at": int(design.get("expires_at", 0)),
+        "chosen_plants": [{k: c.get(k) for k in ("id", "name", "botanical", "water", "warnings")}
+                          for c in (design["prefs"].get("plants") or [])],
+        "edit_of": design.get("edit_of"),
+        "plant_changes": _plant_changes(design),
+        "area_id": design.get("area_id"),
+        "view_id": design.get("view_id") or (homes.FIRST if design.get("area_id") else None),
+        "match": _match_summary(design["prefs"].get("match")),
     }
     if design["status"] == "done":
         out.update({
-            "analysis": design.get("analysis"),
-            "estimate": design.get("estimate"),
+            "analysis": plan.public_analysis(design),
+            "rebate_status": plan.rebate_status(design),
+            "estimate": _with_budget_fit(design),
             "quality": design.get("quality"),
             # Designs made since v6 have a matching "before" saved with them (same
             # size, lined up); older ones fall back to the uploaded photo.
@@ -825,6 +983,88 @@ def get_design(event):
             "image_size": design.get("image_size"),
         })
     return json_response(200, out)
+
+
+def delete_design(event):
+    """Delete a design the homeowner doesn't want (v21.2): its record, its images, its
+    share link, its place in My home and in the account's list. The photo stays until it
+    expires (other versions use it), and the day's design isn't given back."""
+    user = _require_actor(event)
+    design = _owned(event, user, "DESIGN", "Design")
+    design_id = design["pk"][7:]
+    if design["status"] in ("queued", "processing"):
+        raise BadRequest("Please wait until this design is finished, then delete it.")
+    if "quote_at" in design or _in_home_quote(user, design_id):
+        raise BadRequest("Landscapers have this design from your quote request, so we keep it. "
+                         "Email grant@yardviz.com if you'd like it removed.")
+    try:
+        table().delete_item(Key={"pk": design["pk"]},
+                            ConditionExpression="#s IN (:d, :f, :r) AND attribute_not_exists(quote_at)",
+                            ExpressionAttributeNames={"#s": "status"},
+                            ExpressionAttributeValues={":d": "done", ":f": "failed", ":r": "rejected"})
+    except ClientError as err:
+        if _code(err) == "ConditionalCheckFailedException":
+            raise BadRequest("This design just changed. Please reload the page.")
+        raise
+    if design.get("share_id"):
+        table().delete_item(Key={"pk": f"SHARE#{design['share_id']}"})
+    keys = [k for k in (design.get("design_key"), design.get("before_key")) if k and k.startswith("designs/")]
+    if keys:
+        client("s3").delete_objects(Bucket=os.environ["MEDIA_BUCKET"],
+                                    Delete={"Objects": [{"Key": k} for k in keys], "Quiet": True})
+    _drop_design_id(user, design_id)
+    next_id, new_pick = None, False
+    if design.get("home_id") and design.get("area_id") and design["home_id"] == user.get("home_id"):
+        vid = design.get("view_id") or homes.FIRST
+        home = homes.get(design["home_id"]) or {}
+        view = homes.view_of((home.get("areas") or {}).get(design["area_id"]), vid)
+        others = _view_designs(user, design["area_id"], vid, design_id)
+        homes.forget(design["home_id"], design["area_id"], vid, design_id, others[0] if others else None)
+        if view and view["pick"] == design_id:  # the pick moves to the newest other version
+            next_id, new_pick = (others[0]["pk"][7:], True) if others else (None, False)
+        elif view:
+            next_id = view["pick"]  # show the view's pick
+    funnel.count("design_deleted", user["pk"])
+    log("design_deleted", design=design_id, status=design["status"], shared=bool(design.get("share_id")),
+        new_pick=new_pick)
+    return json_response(200, {"ok": True, "next": next_id, "new_pick": new_pick})
+
+
+def _in_home_quote(user, design_id):
+    home = homes.get(user.get("home_id")) if user.get("home_id") else None
+    return bool(home and design_id in ((home.get("quote") or {}).get("designs") or []))
+
+
+def _drop_design_id(user, design_id):
+    """Take the id out of the account's list (a list item is removed by its index)."""
+    for _ in range(2):
+        ids = list((table().get_item(Key={"pk": user["pk"]}).get("Item") or {}).get("design_ids") or [])
+        if design_id not in ids:
+            return
+        i = ids.index(design_id)
+        try:
+            table().update_item(Key={"pk": user["pk"]}, UpdateExpression=f"REMOVE design_ids[{i}]",
+                                ConditionExpression=f"design_ids[{i}] = :id", ExpressionAttributeValues={":id": design_id})
+            return
+        except ClientError as err:
+            if _code(err) != "ConditionalCheckFailedException":
+                raise
+
+
+def _view_designs(user, aid, vid, skip):
+    """The account's other finished designs of this view, newest first."""
+    ids = [i for i in (user.get("design_ids") or []) if i != skip][-100:]
+    if not ids:
+        return []
+    name = table().name
+    got = table().meta.client.batch_get_item(RequestItems={name: {
+        "Keys": [{"pk": f"DESIGN#{i}"} for i in ids],
+        "ProjectionExpression": "pk, #o, #s, area_id, view_id, created_at, look",
+        "ExpressionAttributeNames": {"#o": "owner", "#s": "status"}}})
+    found = [d for d in got.get("Responses", {}).get(name, [])
+             if d.get("owner") == user["pk"] and d.get("status") == "done" and d.get("area_id") == aid
+             and (d.get("view_id") or homes.FIRST) == vid]
+    return sorted(found, key=lambda d: int(d.get("created_at", 0)), reverse=True)
 
 
 def share_design(event):
@@ -847,7 +1087,7 @@ def unshare_design(event):
 def _estimate_parts(design):
     prefs = design.get("prefs") or {}
     try:
-        return estimate.parts(prefs) if design.get("status") == "done" else []
+        return estimate.parts(prefs, design.get("estimate")) if design.get("status") == "done" else []
     except (KeyError, ValueError, TypeError):
         return []
 
@@ -929,38 +1169,8 @@ def request_quote(event):
         raise BadRequest("Your design isn't ready yet.")
     if "quote_at" in design:
         raise BadRequest("You've already requested quotes for this design.")
-    form = _body(event)
-    name = " ".join(str(form.get("name", "")).split())[:80]
-    phone = str(form.get("phone", "")).strip()[:20]
-    zip_code = str(form.get("zip", "")).strip()
-    timeline = str(form.get("timeline", "")).strip()[:40]
-    notes = " ".join(str(form.get("notes", "")).split())[:1000]
-    partner_ids = form.get("partnerIds") or []
-    match_me = form.get("matchMe") is True
-    if not name:
-        raise BadRequest("Please enter your name.")
-    if phone and not PHONE_RE.match(phone):
-        raise BadRequest("Please check your phone number.")
-    if not ZIP_RE.match(zip_code):
-        raise BadRequest("Please enter a 5-digit ZIP code.")
-    partners = {p["id"]: p for p in _load_partners()}
-    if not isinstance(partner_ids, list) or len(partner_ids) > 3 or any(p not in partners for p in partner_ids):
-        raise BadRequest("Please pick up to three landscapers.")
-    if not partner_ids and not match_me:
-        raise BadRequest("Pick at least one landscaper, or ask us to match you.")
-    if form.get("consent") is not True:
-        raise BadRequest("Please agree to share your request with the landscapers.")
-
+    request, chosen = _quote_form(user, _body(event))
     t = now()
-    chosen = [partners[p] for p in partner_ids]
-    partner_names = ", ".join(p["name"] for p in chosen)
-    request = {
-        "name": name, "email": user["email"], "phone": phone, "zip": zip_code,
-        "timeline": timeline, "notes": notes, "partner_ids": partner_ids,
-        "partner_names": partner_names, "match_me": match_me,
-        "consent_text": "Share my photo, design and contact details with the landscapers I picked "
-                        "(and, if I asked, with up to three licensed landscapers YardViz matches me with).",
-    }
     try:
         table().update_item(
             Key={"pk": design["pk"]},
@@ -978,21 +1188,65 @@ def request_quote(event):
     before = s3.get_object(Bucket=bucket, Key=design.get("before_key") or design["clean_key"])["Body"].read()
     after = s3.get_object(Bucket=bucket, Key=design["design_key"])["Body"].read()
     design = {**design, "after_subtype": "png" if design["design_key"].endswith(".png") else "jpeg"}
+    failed = _send_quote(chosen, request, user,
+                         lambda to, partner_name: emails.quote_request(to, partner_name, request, design, before, after,
+                                                                       reply_to=user["email"]))
+    log("quote_requested", design=design["pk"][7:], partners=len(chosen), match_me=request["match_me"], failed=failed)
+    funnel.count("quote_requested", user["pk"])
+    return json_response(200, {"ok": True})
+
+
+def _send_quote(chosen, request, user, send):
+    """Send to each landscaper picked and to YardViz, then confirm to the homeowner. Returns failures."""
     recipients = [(p["email"], p["name"]) for p in chosen]
     recipients.append((os.environ["NOTIFY_EMAIL"], ""))  # YardViz always gets a copy
     failed = 0
     for to, partner_name in recipients:
         try:
-            emails.quote_request(to, partner_name, request, design, before, after, reply_to=user["email"])
+            send(to, partner_name)
         except ClientError as err:
             failed += 1
-            log("quote_email_error", design=design["pk"][7:], code=_code(err))
+            log("quote_email_error", code=_code(err))
     try:
-        emails.quote_confirmation(user["email"], name, partner_names, match_me)
+        emails.quote_confirmation(user["email"], request["name"], request["partner_names"], request["match_me"])
     except ClientError as err:
         log("quote_confirm_error", code=_code(err))
-    log("quote_requested", design=design["pk"][7:], partners=len(chosen), match_me=match_me, failed=failed)
-    return json_response(200, {"ok": True})
+    return failed
+
+
+def _quote_form(user, form, what="this design"):
+    """The quote request form, checked: (request to store, partners chosen)."""
+    name = " ".join(str(form.get("name", "")).split())[:80]
+    phone = str(form.get("phone", "")).strip()[:20]
+    zip_code = str(form.get("zip", "")).strip()
+    timeline = str(form.get("timeline", "")).strip()[:40]
+    if timeline not in QUOTE_TIMELINES:  # v24.1: chosen by the homeowner, never a preset
+        raise BadRequest("Please choose when you'd like to start.")
+    notes = " ".join(str(form.get("notes", "")).split())[:1000]
+    partner_ids = form.get("partnerIds") or []
+    match_me = form.get("matchMe") is True
+    if not name:
+        raise BadRequest("Please enter your name.")
+    if phone and not PHONE_RE.match(phone):
+        raise BadRequest("Please check your phone number.")
+    if not ZIP_RE.match(zip_code):
+        raise BadRequest("Please enter a 5-digit ZIP code.")
+    partners = {p["id"]: p for p in _load_partners()}
+    if not isinstance(partner_ids, list) or len(partner_ids) > 3 or any(p not in partners for p in partner_ids):
+        raise BadRequest("Please pick up to three landscapers.")
+    if not partner_ids and not match_me:
+        raise BadRequest("Pick at least one landscaper, or ask us to match you.")
+    if form.get("consent") is not True:
+        raise BadRequest("Please agree to share your request with the landscapers.")
+    chosen = [partners[p] for p in partner_ids]
+    photos = "photos, these designs" if what == "these designs" else "photo, design"
+    return {
+        "name": name, "email": user["email"], "phone": phone, "zip": zip_code,
+        "timeline": timeline, "notes": notes, "partner_ids": partner_ids,
+        "partner_names": ", ".join(p["name"] for p in chosen), "match_me": match_me,
+        "consent_text": f"Share my {photos} and contact details with the landscapers I picked "
+                        "(and, if I asked, with up to three licensed landscapers YardViz matches me with).",
+    }, chosen
 
 
 def _owned(event, user, kind, label):
@@ -1033,16 +1287,25 @@ def _daily_limit(user):
     if _is_guest(user):
         return int(os.environ.get("DAILY_DESIGNS_PER_GUEST", "1"))
     free = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3"))
-    return max(free, passes.designs_per_day()) if passes.active_until(user) else free
+    if not passes.active_until(user):
+        return free
+    left = passes.designs_left(user)
+    if left is None:  # a Pass bought before totals (v24.3): as sold
+        return max(free, passes.designs_per_day())
+    # Up to the daily maximum while the Pass has designs left; the free limit always.
+    return max(free, min(passes.designs_per_day(), _quota_used(user["pk"]) + left))
 
 
 def _limit_message(user, limit):
     if _is_guest(user):
         more = int(os.environ.get("DAILY_DESIGNS_PER_USER", "3")) - limit
         return f"That's today's free trial design. Save it with your email to get {more} more today."
+    if passes.active_until(user) and passes.designs_left(user) == 0:
+        return (f"You've used all {passes.total_designs()} designs on your Project Pass, and today's {limit} free "
+                "designs. Come back tomorrow for more free designs.")
     if not passes.active_until(user) and passes.payment_link():
         return (f"You've used today's {limit} free designs. Come back tomorrow, or get the "
-                f"Project Pass for {passes.designs_per_day()} designs a day.")
+                f"Project Pass for up to {passes.total_designs()} designs over {passes.days()} days.")
     return f"You've reached today's limit of {limit} designs. Please come back tomorrow."
 
 
@@ -1086,6 +1349,8 @@ def _consume_quota(user, event=None):
              int(os.environ.get("DAILY_GUEST_DESIGNS_PER_IP", "2")),
              "Free trial designs from your network are used up today. Enter your email to keep designing.")
     take(f"QUOTA#{day}#{user_pk}", user_limit, _limit_message(user, user_limit))
+    if not _is_guest(user):
+        passes.use_design(user)  # v24.3: one design off a Pass that has a total
 
 
 def _increment(pk, limit):
@@ -1116,13 +1381,431 @@ def _decrement(pk):
     )
 
 
+# ---------------- choosing plants (ADR-0019) ----------------
+
+PLANT_TEXT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 '’.,×()&-]{1,59}$")
+MAX_SWAPS = 4
+
+
+def _has_pass(user):
+    return bool(user) and not _is_guest(user) and bool(passes.active_until(user))
+
+
+def _require_pass(event, what):
+    user = _require_user(event)
+    if not _has_pass(user):
+        raise BadRequest(f"{what} comes with the Project Pass.")
+    return user
+
+
+def _typed_plant(pid):
+    """A typed-in plant saved by check_plant, or None if unknown or rejected."""
+    item = table().get_item(Key={"pk": f"PLANT#{pid}"}).get("Item")
+    if not item or item.get("status") == "rejected":
+        return None
+    plant = _from_dynamo(item["plant"])
+    plant["source"] = "approved" if item.get("status") == "approved" else "ai"
+    return plant
+
+
+def _from_dynamo(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {k: _from_dynamo(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_from_dynamo(v) for v in value]
+    return value
+
+
+def _to_dynamo(value):
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, dict):
+        return {k: _to_dynamo(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_to_dynamo(v) for v in value]
+    return value
+
+
+def check_plant(event):
+    """Look up a plant the homeowner typed. Listed plants and names asked before cost
+    nothing; anything new is checked once by the text model and saved for everyone."""
+    user = _require_pass(event, "Checking your own plants")
+    text = " ".join(str(_body(event).get("name", "")).split())[:60]
+    if not PLANT_TEXT_RE.match(text):
+        raise BadRequest("Please type a plant name, like \"Japanese maple\".")
+    listed = plants.find(text)
+    if listed:
+        return json_response(200, {"plant": plants.public(listed), "listed": True})
+    asked_key = {"pk": f"PLANTQ#{plants.slug(text)}"}
+    asked = table().get_item(Key=asked_key).get("Item")
+    if asked:
+        return _plant_answer(asked.get("plant_id"))
+    day = today()
+    per_user = int(os.environ.get("DAILY_PLANT_CHECKS_PER_USER", "20"))
+    total = int(os.environ.get("DAILY_PLANT_CHECKS_TOTAL", "200"))
+    mine, everyone = f"QUOTA#{day}#PLANTCHECK#{user['pk']}", f"QUOTA#{day}#PLANTCHECK#ALL"
+    if not _increment(everyone, total):
+        raise BadRequest("Plant lookups are busy today. Please pick from the list, or try again tomorrow.")
+    if not _increment(mine, per_user):
+        _decrement(everyone)
+        raise BadRequest(f"You've looked up {per_user} new plants today. Please pick from the list, or try again "
+                         "tomorrow.")
+    try:
+        found = plants.check_typed(text, ai.ask_json)
+    except (ValueError, KeyError, ClientError) as err:
+        _decrement(everyone)
+        _decrement(mine)
+        log("plant_check_failed", error=type(err).__name__)
+        raise BadRequest("We couldn't look that up right now. Please try again in a minute.")
+    ttl = now() + 90 * 86400
+    if found is None:
+        table().put_item(Item={**asked_key, "plant_id": "", "query": text, "expires_at": ttl})
+        log("plant_check", result="unknown")
+        return _plant_answer("")
+    if found.get("source") == "list":
+        table().put_item(Item={**asked_key, "plant_id": found["id"], "query": text, "expires_at": ttl})
+        return json_response(200, {"plant": plants.public(found), "listed": True})
+    try:
+        table().put_item(
+            Item={"pk": f"PLANT#{found['id']}", "status": "pending", "plant": _to_dynamo(found),
+                  "query": text, "created_at": now()},
+            ConditionExpression="attribute_not_exists(pk)",
+        )
+        log("plant_check", result="new", plant=found["id"])
+    except ClientError as err:
+        if _code(err) != "ConditionalCheckFailedException":
+            raise
+    table().put_item(Item={**asked_key, "plant_id": found["id"], "query": text, "expires_at": ttl})
+    return _plant_answer(found["id"])
+
+
+def _plant_answer(plant_id):
+    plant = (plants.by_id().get(plant_id) if plant_id and not plant_id.startswith("x-")
+             else _typed_plant(plant_id) if plant_id else None)
+    if plant is None:
+        return json_response(200, {"plant": None, "message": "We couldn't tell which plant that is. Try its full "
+                                                             "name, or its botanical name from the plant tag."})
+    if plant.get("source") == "list":
+        return json_response(200, {"plant": plants.public(plant), "listed": True})
+    return json_response(200, {"plant": plants.typed_public(plant), "listed": False})
+
+
+def extra_plants(event):
+    _require_pass(event, "Choosing your own plants")
+    item = table().get_item(Key={"pk": "PLANTS#APPROVED"}).get("Item") or {}
+    return json_response(200, {"plants": _from_dynamo(item.get("plants") or [])})
+
+
+def change_plants(event):
+    """Swap or add plants in a finished design: a new version made by editing the
+    design image itself, so everything else stays as it was (ADR-0019)."""
+    user = _require_pass(event, "Changing the plants")
+    design = _owned(event, user, "DESIGN", "Design")
+    if design["status"] != "done":
+        raise BadRequest("Please wait until this design is finished.")
+    photo = table().get_item(Key={"pk": f"PHOTO#{design.get('photo_id', '')}"}).get("Item")
+    if not photo:
+        raise BadRequest("The original photo has expired. Please upload it again.")
+    form = _body(event)
+    swaps_in, adds_in = form.get("swap") or [], form.get("add") or []
+    if not isinstance(swaps_in, list) or not isinstance(adds_in, list):
+        raise BadRequest("Please choose the plants again.")
+    if not swaps_in and not adds_in:
+        raise BadRequest("Choose a plant to swap or add first.")
+    if len(swaps_in) > MAX_SWAPS or len(adds_in) > MAX_SWAPS:
+        raise BadRequest(f"Change up to {MAX_SWAPS} plants and add up to {MAX_SWAPS} at a time.")
+    in_design = {str(p.get("name", "")).lower(): p.get("name") for p in (design.get("analysis") or {}).get("plants") or []}
+    prefs = design["prefs"]
+    try:
+        swaps = []
+        for s in swaps_in:
+            old = in_design.get(str((s or {}).get("from", "")).lower()) if isinstance(s, dict) else None
+            if not old:
+                raise BadRequest("One of the plants you swapped isn't in this design. Please reload the page.")
+            swaps.append({"from": old, "to": plants.resolve([s.get("to")], _typed_plant, prefs)[0]})
+        adds = plants.resolve(adds_in, _typed_plant, prefs)
+    except plants.PlantError as err:
+        raise BadRequest(str(err))
+    if len({s["from"] for s in swaps}) != len(swaps):
+        raise BadRequest("Swap each plant only once.")
+    _check_can_design(user)
+    _consume_quota(user, event)
+    swapped = {s["from"].lower() for s in swaps}
+    chosen = [c for c in (prefs.get("plants") or []) if c["name"].lower() not in swapped]
+    for c in [s["to"] for s in swaps] + adds:
+        if all(c["id"] != x["id"] for x in chosen):
+            chosen.append(c)
+    new_prefs = {**prefs, "plants": chosen[-plants.MAX_CHOSEN:]}
+    marked = {k: design[k] for k in AREA_FIELDS if k in design} or None
+    new_id = _queue_design(user, photo, new_prefs, variant_of=design["pk"][7:], mask=marked,
+                           extra={"edit_of": design["pk"][7:], "plant_swaps": swaps, "plant_adds": adds,
+                                  **_same_area(design)})
+    funnel.count("plant_change", user["pk"])
+    return json_response(200, {"id": new_id})
+
+
+QUOTE_TIMELINES = ("Within 1 month", "1-3 months", "3-6 months", "Just exploring")
+
+
+def _with_budget_fit(design):
+    """The estimate with v24's budget comparison, worked out again for designs made before it."""
+    est = design.get("estimate")
+    if not est or "budget_gap_min" in est:
+        return est
+    import estimate
+    budget = (design.get("prefs") or {}).get("budget", "not_sure")
+    return {**est, **estimate.budget_fit(int(est.get("low", 0)), int(est.get("high", 0)), budget)}
+
+
+def _match_summary(match):
+    if not match:
+        return None
+    out = {k: match[k] for k in ("area", "label")}
+    if match.get("within"):
+        out.update(within=True, view=match.get("view"), view_label=match.get("view_label", ""))
+    return out
+
+
+def _plant_changes(design):
+    """'California poppy → Hummingbird sage', 'Added Deer grass', for the result page."""
+    out = [f"{s['from']} → {s['to']['name']}" for s in design.get("plant_swaps") or []]
+    out += [f"Added {a['name']}" for a in design.get("plant_adds") or []]
+    return out
+
+
+# ---------------- My home (ADR-0020) ----------------
+
+def _home_fields(user, prefs, form):
+    """Which home, area and view a new design belongs to, and what it matches.
+    Guests have no home yet; their designs join one when they save (homes.adopt)."""
+    match = form.get("match")
+    if _is_guest(user):
+        if match:
+            raise BadRequest("Save your trial design first to match another area.")
+        return None
+    home_id = homes.ensure(user)
+    aid = homes.area_id(prefs)
+    home = homes.get(home_id) or {}
+    areas = home.get("areas", {})
+    if aid not in areas and len(areas) >= homes.MAX_AREAS:
+        raise BadRequest(f"My home holds up to {homes.MAX_AREAS} areas.")
+    vid, view_label = _view_choice(areas.get(aid), form)
+    if match:
+        found = _match_for(areas, aid, vid, str(match), str(form.get("matchView") or ""))
+        if _style_of(found["design"]) in (None, prefs["style"]):
+            prefs["match"] = found
+            funnel.count("match_used", user["pk"])
+        else:
+            # v23.1: matching copies the other design's plants and materials, which pulled every style
+            # toward the first one. A different style means a fresh design.
+            log("match_skipped", reason="different_style")
+    homes.add_version(home_id, aid, homes.label_for(prefs), vid, view_label)
+    first = areas.get(aid)
+    first_label = _view_label(form.get("firstViewLabel"))
+    if vid != homes.FIRST and first and not first.get("view_label") and len(first_label) >= 2:
+        homes.name_first_view(home_id, aid, first_label)
+    if prefs["area"] == "other" and str(form.get("connectsTo")) in homes.CONNECT_CHOICES:
+        homes.set_connects(home_id, aid, homes.CONNECT_CHOICES[str(form["connectsTo"])])
+    if first and not homes.view_of(first, vid):
+        funnel.count("view_added", user["pk"])
+    return {"home_id": home_id, "area_id": aid, "view_id": vid}
+
+
+def _view_label(value):
+    return " ".join(str(value or "").split())[:40]
+
+
+def _view_choice(area, form):
+    """The view of an area this photo shows (ADR-0021): an existing view, or a new
+    one the homeowner names. A new area's first photo is its first view, and so is
+    any request that doesn't say (pages cached from before views)."""
+    choice = str(form.get("view") or "")
+    if not area:
+        return homes.FIRST, ""
+    if choice == "new":
+        label = _view_label(form.get("viewLabel"))
+        if len(label) < 2:
+            raise BadRequest("Please name this view, for example \"Right of the driveway\".")
+        same = next((v for v in homes.views_of(area) if v["label"].lower() == label.lower()), None)
+        if same:
+            return same["id"], ""
+        if len(homes.views_of(area)) >= homes.MAX_VIEWS:
+            raise BadRequest(f"An area holds up to {homes.MAX_VIEWS} views. Choose one of them for this photo.")
+        return homes.new_view_id(area), label
+    return (choice, "") if homes.VIEW_RE.match(choice) and homes.view_of(area, choice) else (homes.FIRST, "")
+
+
+def _match_for(areas, aid, vid, match, match_view):
+    """What the planner and Gemini should match: another view of this area (one
+    garden), or a connected area's main pick (ADR-0020)."""
+    source = areas.get(match)
+    if match == aid:
+        views = [v for v in homes.views_of(source) if v["pick"] and v["id"] != vid]
+        chosen = next((v for v in views if v["id"] == match_view), views[0] if views else None)
+        if not chosen:
+            raise BadRequest("Your other view has no design yet. Turn off matching, or design it first.")
+        return {"area": aid, "label": source.get("label", ""), "design": chosen["pick"], "within": True,
+                "view": chosen["id"], "view_label": chosen["label"]}
+    main = homes.main_view(source) if source else None
+    if not main:
+        raise BadRequest("The area to match has no design yet. Turn off matching, or design it first.")
+    return {"area": match, "label": source.get("label", ""), "design": main["pick"]}
+
+
+def _style_of(design_id):
+    """The style of a design to match, or None if it can't be read (then matching goes ahead)."""
+    item = table().get_item(Key={"pk": f"DESIGN#{design_id}"}).get("Item") or {}
+    return (item.get("prefs") or {}).get("style")
+
+
+def _same_area(design):
+    if not design.get("home_id") or not design.get("area_id"):
+        return {}
+    vid = design.get("view_id") or homes.FIRST
+    homes.add_version(design["home_id"], design["area_id"], design["prefs"]["labels"]["area"], vid)
+    return {"home_id": design["home_id"], "area_id": design["area_id"], "view_id": vid}
+
+
+def _home_and_picks(user):
+    """The account's home and its picked designs (design id -> item), or (None, {})."""
+    if _is_guest(user) or not user.get("home_id"):
+        return None, {}
+    home = homes.get(user["home_id"])
+    if not home or home.get("owner") != user["pk"]:
+        return None, {}
+    ids = homes.pick_ids(home)
+    picks = {}
+    if ids:
+        name = table().name
+        got = table().meta.client.batch_get_item(RequestItems={name: {
+            "Keys": [{"pk": f"DESIGN#{i}"} for i in ids[:100]]}})
+        for item in got.get("Responses", {}).get(name, []):
+            if item.get("owner") == user["pk"] and item.get("status") == "done":
+                picks[item["pk"][7:]] = item
+    return home, picks
+
+
+def get_home(event):
+    user = _require_actor(event)
+    home, picks = _home_and_picks(user)
+    return json_response(200, {"home": homes.public(home, picks, _presign_get)})
+
+
+def pick_design(event):
+    user = _require_user(event)
+    design_id = str(_body(event).get("designId", ""))
+    if not DESIGN_ID_RE.match(design_id):
+        raise BadRequest("Please reload the page.")
+    design = table().get_item(Key={"pk": f"DESIGN#{design_id}"}).get("Item")
+    if not design or design.get("owner") != user["pk"]:
+        raise BadRequest("Please reload the page.")
+    if design.get("status") != "done" or not design.get("home_id") or design["home_id"] != user.get("home_id"):
+        raise BadRequest("Only finished designs can be your pick.")
+    vid = design.get("view_id") or homes.FIRST
+    homes.set_pick(design["home_id"], design["area_id"], design_id, vid, design.get("look"))
+    return json_response(200, {"ok": True, "area_id": design["area_id"], "view_id": vid})
+
+
+QUOTE_AGAIN_DAYS = 30
+
+
+def whole_home_plan(event):
+    """Every area's picks in one plan (Project Pass, ADR-0021)."""
+    user = _require_user(event)
+    if not passes.active_until(user):
+        return json_response(402, {"error": "The whole-home plan comes with the Project Pass.", "needsPass": True})
+    home, picks = _home_and_picks(user)
+    if not home or not picks:
+        raise BadRequest("Pick a design for at least one area first.")
+    home_plan.make_lists([d for d in picks.values() if not plan.has_list(d)])
+    funnel.count("home_plan", user["pk"])
+    return json_response(200, home_plan.build(home, picks, _presign_get))
+
+
+def whole_home_quote(event):
+    """One quote request for every picked view (Project Pass), at most once every 30 days."""
+    user = _require_pass(event, "Whole-home quotes")
+    home, picks = _home_and_picks(user)
+    if not home or not picks:
+        raise BadRequest("Pick a design for at least one area first.")
+    request, chosen = _quote_form(user, _body(event), what="these designs")
+    views, total = home_plan.quote_views(home, picks)
+    t = now()
+    try:
+        table().update_item(
+            Key={"pk": home["pk"]}, UpdateExpression="SET quote_at = :now, quote = :q",
+            ConditionExpression="attribute_not_exists(quote_at) OR quote_at < :again",
+            ExpressionAttributeValues={":now": t, ":q": {**request, "designs": [d["pk"][7:] for _, d in views]},
+                                       ":again": t - QUOTE_AGAIN_DAYS * 86400},
+        )
+    except ClientError as err:
+        if _code(err) == "ConditionalCheckFailedException":
+            raise BadRequest("You asked for whole-home quotes in the last 30 days. Landscapers will contact you; "
+                             "you can still ask for quotes on a single design.")
+        raise
+    bucket = os.environ["MEDIA_BUCKET"]
+    s3 = client("s3")
+    attachments, parts = [], []
+    for n, (name, design) in enumerate(views, 1):
+        slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "area"
+        try:  # a photo past its lifecycle shouldn't stop the other areas' request
+            before = s3.get_object(Bucket=bucket, Key=design.get("before_key") or design["clean_key"])["Body"].read()
+            attachments.append((f"{n}-{slug}-photo.jpg", before, "jpeg"))
+        except ClientError as err:
+            log("home_quote_photo_missing", design=design["pk"][7:15], code=_code(err))
+        try:
+            after = s3.get_object(Bucket=bucket, Key=design["design_key"])["Body"].read()
+            attachments.append((f"{n}-{slug}-design.jpg", after, "jpeg"))
+        except ClientError as err:
+            log("home_quote_photo_missing", design=design["pk"][7:15], code=_code(err))
+        parts.append({"name": name, "design": design})
+    failed = _send_quote(chosen, request, user,
+                         lambda to, partner_name: emails.home_quote_request(to, partner_name, request, parts, total,
+                                                                            attachments, reply_to=user["email"]))
+    funnel.count("home_quote", user["pk"])
+    log("home_quote_requested", home=home["pk"][5:13], views=len(views), partners=len(chosen),
+        match_me=request["match_me"], failed=failed)
+    return json_response(200, {"ok": True, "views": len(views), "of": total})
+
+
+def rename_view(event):
+    """Name or rename a view of an area ("Left of the driveway"), v21.1."""
+    user = _require_user(event)
+    form = _body(event)
+    home = homes.get(user.get("home_id")) if user.get("home_id") else None
+    area = ((home or {}).get("areas") or {}).get(str(form.get("area", ""))) if home and home.get("owner") == user["pk"] else None
+    view = homes.view_of(area, str(form.get("view", ""))) if area else None
+    if not view:
+        raise BadRequest("Please reload the page.")
+    label = _view_label(form.get("label"))
+    if len(label) < 2:
+        raise BadRequest("Please give the view a name, for example \"Left of the driveway\".")
+    if any(v["id"] != view["id"] and v["label"].lower() == label.lower() for v in homes.views_of(area)):
+        raise BadRequest("Another view of this area already has that name.")
+    homes.rename_view(home["pk"][5:], str(form["area"]), view["id"], label)
+    return json_response(200, {"ok": True, "label": label})
+
+
+def next_area_later(event):
+    user = _require_user(event)
+    if user.get("home_id"):
+        homes.later(user["home_id"])
+    return json_response(200, {"ok": True})
+
+
 # ---------------- helpers ----------------
 
-def _body(event):
+MAX_BODY = 8192
+MAX_DESIGN_BODY = 1_000_000  # a design request carries the marked area as a PNG (ADR-0018)
+
+
+def _body(event, limit=MAX_BODY):
     body = event.get("body") or ""
     if event.get("isBase64Encoded"):
         body = base64.b64decode(body).decode("utf-8")
-    if len(body) > 8192:
+    if len(body) > limit:
         raise BadRequest("Request too large.")
     try:
         data = json.loads(body or "{}")

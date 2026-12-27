@@ -147,6 +147,7 @@
     $$(".adm-tabpanel").forEach(function (p) { p.hidden = p.id !== "tab-" + name; });
     if (name === "dashboard") { loadSummary(); }
     if (name === "chats") { loadChats(); }
+    if (name === "plants") { loadPlants(); }
   }
 
   // ---------- dashboard ----------
@@ -245,6 +246,14 @@
       list.appendChild(li);
       prev = n;
     });
+    (f.extras || []).forEach(function (x, i) {
+      var li = el("li", { className: "adm-f-extra" + (i === 0 ? " first" : "") });
+      li.appendChild(el("span", { className: "adm-f-label" }, x.label));
+      li.appendChild(el("span", { className: "adm-f-track" }));
+      li.appendChild(el("strong", { className: "adm-f-n" }, String(counts[x.name] || 0)));
+      li.appendChild(el("span", { className: "adm-f-pct" }, ""));
+      list.appendChild(li);
+    });
   }
 
   function statusBadge(state) {
@@ -303,6 +312,59 @@
     t.style.top = (window.scrollY + r.top - t.offsetHeight - 8) + "px";
   }
   function hideTip() { $("#adm-tip").hidden = true; }
+
+  // ---------- typed-in plants (ADR-0019) ----------
+  var LEAF = { E: "evergreen", D: "deciduous", WD: "dies back in winter", SD: "summer-dormant", A: "cool-season annual", AW: "warm-season annual" };
+  function loadPlants() {
+    var box = $("#adm-plants");
+    $("#adm-plants-note").textContent = "Loading…";
+    api("/api/admin/plants").then(function (r) {
+      box.textContent = "";
+      var waiting = r.plants.filter(function (p) { return p.status === "pending"; }).length;
+      $("#adm-plants-note").textContent = r.plants.length + " typed plants · " + waiting + " waiting for you. Approve only when the facts match a trusted source (WUCOLS, Cal-IPC, ASPCA).";
+      if (!r.plants.length) { box.appendChild(el("p", { className: "hint" }, "No typed plants yet.")); }
+      r.plants.forEach(function (row) { box.appendChild(plantRow(row)); });
+    }).catch(function (err) { $("#adm-plants-note").textContent = err.message; });
+  }
+
+  function plantRow(row) {
+    var f = row.facts || {}, p = row.plant || {};
+    var card = el("div", { className: "adm-card adm-plant adm-plant-" + row.status });
+    var head = el("div", { className: "adm-plant-head" });
+    head.appendChild(el("strong", null, p.name + " "));
+    head.appendChild(el("em", null, p.botanical));
+    head.appendChild(el("span", { className: "adm-badge" }, row.status));
+    card.appendChild(head);
+    card.appendChild(el("p", { className: "hint" }, "Typed as \"" + row.query + "\" · " + when(row.created_at)));
+    var bloom = f.bloom ? f.bloom.from + "–" + f.bloom.to + " " + f.bloom.what : "none";
+    var lines = [
+      "Type: " + (f.type || "?") + " · " + (p.size || "") + " · sun: " + (f.sun || "?") + " · " + (LEAF[f.leaf] || f.leaf || "?"),
+      "Leaves: " + (f.foliage || "?") + " · flowers: " + bloom + (f.fall ? " · fall: " + f.fall : ""),
+      "AI water guess: " + (f.water_ai || "unsure") + " (never counted for the rebate until approved with a WUCOLS rating) · pet: " +
+        (f.pet === "T" ? "AI says toxic" : "AI says not toxic or unsure") + " · invasive: " + (f.invasive ? "AI says listed" : "AI says no"),
+      f.note ? "Note: " + f.note : ""
+    ];
+    lines.forEach(function (t) { if (t) { card.appendChild(el("p", null, t)); } });
+    var actions = el("div", { className: "button-row" });
+    [["approve", "Approve"], ["reject", "Reject"], ["pending", "Back to pending"]].forEach(function (a) {
+      if ((a[0] === "approve" && row.status === "approved") || (a[0] === "reject" && row.status === "rejected") ||
+          (a[0] === "pending" && row.status === "pending")) { return; }
+      var b = el("button", { type: "button", className: a[0] === "approve" ? "primary" : "secondary" }, a[1]);
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        api("/api/admin/plants", { method: "POST", body: { id: row.id, action: a[0] } })
+          .then(loadPlants, function (err) { b.disabled = false; alertLine(card, err.message); });
+      });
+      actions.appendChild(b);
+    });
+    card.appendChild(actions);
+    return card;
+  }
+
+  function alertLine(card, text) {
+    var p = card.querySelector(".adm-err") || card.appendChild(el("p", { className: "adm-err" }));
+    p.textContent = text;
+  }
 
   // ---------- help chats ----------
   function loadChats() {
@@ -447,6 +509,7 @@
     $("#adm-signout").addEventListener("click", signOut);
     $("#adm-refresh").addEventListener("click", loadSummary);
     $("#adm-chats-refresh").addEventListener("click", loadChats);
+    $("#adm-plants-refresh").addEventListener("click", loadPlants);
     $$(".adm-range .adm-tab").forEach(function (b) {
       b.addEventListener("click", function () {
         state.range = b.dataset.range;

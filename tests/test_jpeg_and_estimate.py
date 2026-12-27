@@ -62,7 +62,8 @@ def test_estimate_style_lawn_and_features():
     result = estimate.compute(p)
     # low: 600*10 + 1200 + 600*0.6*1.5 = 7740 -> 7500 ; high: 600*22 + 4000 + 600*0.6*3.5 = 18460 -> 18500
     assert (result["low"], result["high"]) == (7500, 18500)
-    assert result["over_budget"] is False
+    # v24.1: only $7,500-$15,000 of it fits a $5,000-$15,000 budget, so the plan suggests a first phase.
+    assert result["budget_status"] == "partial" and result["over_budget"] is True
 
 
 def test_estimate_flags_over_budget_and_refresh_costs_less():

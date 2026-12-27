@@ -2,11 +2,17 @@
 import json
 import os
 
-from common import client
+from common import client, log
 
 
-def ask_json(images, system, question, max_tokens=1500, temperature=0.3, model_id=None):
-    """Send JPEG images plus a question to the text model (or model_id); return its JSON answer."""
+class Truncated(ValueError):
+    """The answer hit max_tokens, so its JSON is cut off (v20.1)."""
+
+
+def ask_json(images, system, question, max_tokens=1500, temperature=0.3, model_id=None, label=None):
+    """Send JPEG images plus a question to the text model (or model_id); return its JSON answer.
+    Raises Truncated when the answer ran out of room, ValueError when it isn't JSON.
+    label: log the answer's length under this name, to watch how close it gets to the limit."""
     content = [{"image": {"format": image_format(img), "source": {"bytes": img}}} for img in images]
     content.append({"text": question})
     response = client("bedrock-runtime", os.environ["TEXT_MODEL_REGION"]).converse(
@@ -16,6 +22,11 @@ def ask_json(images, system, question, max_tokens=1500, temperature=0.3, model_i
         inferenceConfig={"maxTokens": max_tokens, "temperature": temperature},
     )
     text = "".join(part.get("text", "") for part in response["output"]["message"]["content"])
+    if label:
+        log("model_answer", kind=label, out_tokens=(response.get("usage") or {}).get("outputTokens"),
+            limit=max_tokens, stop=response.get("stopReason"))
+    if response.get("stopReason") == "max_tokens":
+        raise Truncated(f"answer cut off at {max_tokens} tokens")
     return parse_json(text)
 
 

@@ -25,6 +25,7 @@
   <main class="page">
     <div class="wrap">
       <p class="loading" id="loading">Loading…</p>
+      <p class="notice flash" id="flash" role="status" hidden></p>
 
       <!-- Signed out -->
       <section id="view-signin" class="view" hidden>
@@ -50,6 +51,11 @@
       <!-- New design -->
       <section id="view-new" class="view" hidden>
         <h1>Design your yard</h1>
+        <ol class="quick-steps" aria-label="How it works">
+          <li><span class="qs-num">1</span> A photo</li>
+          <li><span class="qs-num">2</span> Style and budget</li>
+          <li><span class="qs-num">3</span> Your design, in about a minute</li>
+        </ol>
         <p class="muted" id="quota-note"></p>
         <p class="guest-note" id="guest-note" hidden>Already have an account? <a href="#signin">Sign in</a> for 3 designs a day.</p>
         <p class="notice" id="paused-note" hidden>New designs are paused for a little while. Please check back later.</p>
@@ -68,7 +74,7 @@
         <div class="pass-card" id="pass-card" hidden>
           <div class="pass-copy">
             <h2>Project Pass <span class="pass-price"><span id="pass-price">$29</span> one time</span></h2>
-            <p>The plan you can build: a printable plan, a DIY shopping list with quantities and a lawn rebate pack for every design, plus up to <span id="pass-per-day">10</span> designs a day for <span id="pass-days">30</span> days.</p>
+            <p>The plan you can build: a printable plan, a DIY shopping list with quantities and a lawn rebate pack for every design, plus up to <span id="pass-total">60</span> designs over <span id="pass-days">30</span> days (up to <span id="pass-per-day">10</span> a day).</p>
             <p class="hint">No subscription. Full refund within 7 days. Secure checkout by Stripe.</p>
           </div>
           <div class="pass-action">
@@ -80,25 +86,25 @@
         <!-- Step 1: photo -->
         <div class="card step" id="step-photo">
           <h2><span class="num">1</span> Your yard photo</h2>
-          <details class="tips" id="photo-tips" open>
-            <summary>Tips for a great result</summary>
+          <div class="photo-choice">
+            <label class="file">
+              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+              <span class="file-button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Take or choose a photo</span>
+              <span class="file-name">No photo chosen</span>
+            </label>
+            <a class="button secondary sample-btn" id="sample-btn" href="/demo.html">No photo handy? Try the sample yard</a>
+          </div>
+          <details class="tips" id="photo-tips">
+            <summary>Tips for a great photo</summary>
             <ul class="tip-grid">
               <li><span class="tip-icon" aria-hidden="true">↔</span><strong>Hold your phone sideways</strong><span>Landscape photos show more of the yard.</span></li>
               <li><span class="tip-icon" aria-hidden="true">⌖</span><strong>Get the whole area in</strong><span>Stand at a corner, the curb, or the back door.</span></li>
               <li><span class="tip-icon" aria-hidden="true">☀</span><strong>Shoot in daylight</strong><span>Morning or late afternoon; avoid harsh noon shadows.</span></li>
               <li><span class="tip-icon" aria-hidden="true">⊘</span><strong>Keep it clear</strong><span>No people, pets or parked cars in front of the yard if you can.</span></li>
             </ul>
-            <p class="hint">Your photo may be shared with landscapers if you ask for quotes. If it shows a house number, license plate or people, you can cover them before continuing.</p>
           </details>
-          <div class="photo-choice">
-            <label class="file">
-              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
-              <span class="file-button">Choose a photo</span>
-              <span class="file-name">No photo chosen</span>
-            </label>
-            <button type="button" class="link sample-btn" id="sample-btn">No photo handy? Try the sample yard</button>
-          </div>
-          <p class="hint guest-terms" id="guest-terms" hidden>By choosing a photo or the sample yard, you agree to the <a href="/terms.html">Terms of Use</a> and <a href="/privacy.html">Privacy Policy</a>.</p>
+          <p class="hint photo-privacy">Your photo is shared with landscapers only if you ask for quotes. If it shows a house number, license plate or people, you can cover them before continuing.</p>
+          <p class="hint guest-terms" id="guest-terms" hidden>By choosing a photo, you agree to the <a href="/terms.html">Terms of Use</a> and <a href="/privacy.html">Privacy Policy</a>.</p>
           <div class="photo-row" hidden>
             <img class="preview" alt="Your yard photo">
             <div class="check-panel" aria-live="polite">
@@ -128,65 +134,146 @@
           <p class="form-status" id="photo-status" role="status" aria-live="polite"></p>
         </div>
 
-        <!-- Step 2: mark the area to redesign (ADR-0018) -->
+        <!-- Step 2: keep or replace the plants we found (ADR-0018) -->
+        <div class="card step" id="step-plants" hidden>
+          <p class="step-kicker">Optional · from More choices</p>
+          <h2>Keep or replace?</h2>
+          <p class="muted">We found these plants in your photo. Keep the ones you like; we'll design around them.</p>
+          <div class="area-wrap plants-wrap">
+            <img class="area-photo" id="plants-photo" alt="Your yard photo with the plants we found outlined and numbered">
+            <svg class="plants-svg" id="plants-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <ul class="plant-list" id="plant-list"></ul>
+          <p class="notice plant-note" id="plant-note" hidden>Replacing a plant in front of the house means the design shows the wall or window behind it.</p>
+          <p class="hint" id="plants-status" role="status" aria-live="polite"></p>
+          <button type="button" class="primary area-next" id="plants-next">Continue</button>
+        </div>
+
+        <!-- Step 3: what should change: let YardViz decide, or mark the area -->
         <div class="card step" id="step-area" hidden>
-          <h2><span class="num">2</span> Mark what to redesign</h2>
-          <p class="muted area-intro">Paint over the lawn and beds you want changed. Anything you don't paint stays exactly as in your photo.</p>
-          <div class="area-wrap" id="area-wrap">
-            <img class="area-photo" id="area-photo" alt="Your yard photo">
-            <canvas class="area-canvas" id="area-canvas" aria-label="Paint the areas to redesign"></canvas>
-            <span class="area-badge" id="area-badge" hidden></span>
+          <p class="step-kicker">Optional · from More choices</p>
+          <h2>What should change?</h2>
+          <div class="route-choice" role="radiogroup" aria-label="How to pick what changes">
+            <label class="route-card">
+              <input type="radio" name="route" value="auto">
+              <span class="route-text">
+                <strong>Let YardViz decide</strong>
+                <span>We redesign the lawn and beds from your choices. Quickest: nothing to mark.</span>
+                <span class="hint">Our rules protect the house, garage and driveway, but the picture can drift a little.</span>
+              </span>
+            </label>
+            <label class="route-card">
+              <input type="radio" name="route" value="mark" checked>
+              <span class="route-text">
+                <strong>I'll choose the area <span class="route-badge">Most control</span></strong>
+                <span>Tap "Mark the lawn and beds for me", then paint or erase. Plants you replace are added for you.</span>
+                <span class="hint">Anything you don't mark stays exactly as in your photo.</span>
+              </span>
+            </label>
           </div>
-          <p class="area-kept"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span><strong>Always kept:</strong> house, garage, driveway, cars</span></p>
-          <div class="area-tools">
-            <div class="area-seg" role="group" aria-label="Tool">
-              <button type="button" class="area-tool" data-tool="paint" aria-pressed="true">Paint</button>
-              <button type="button" class="area-tool" data-tool="erase" aria-pressed="false">Erase</button>
+          <div id="area-mark">
+            <div class="area-head">
+              <p class="muted area-intro">Paint over the lawn and beds you want changed.</p>
+              <button type="button" class="link area-help" id="area-help">How to mark</button>
             </div>
-            <label class="area-size">Brush size <input type="range" id="area-size" min="1" max="5" value="3"></label>
-            <button type="button" class="secondary area-undo" id="area-undo" aria-label="Undo">Undo</button>
+            <div class="area-wrap" id="area-wrap">
+              <img class="area-photo" id="area-photo" alt="Your yard photo">
+              <canvas class="area-canvas" id="area-canvas" aria-label="Paint the areas to redesign"></canvas>
+              <span class="area-badge" id="area-badge" hidden></span>
+            </div>
+            <p class="area-legend"><span class="sw sw-green"></span> Area to redesign <span class="sw sw-yellow"></span> Plants you're replacing <span class="sw sw-kept"></span> Plants you're keeping</p>
+            <p class="area-kept"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span><strong>Always kept:</strong> house, garage, driveway, cars, the walk to your door, and the plants you kept</span></p>
+            <div class="area-tools">
+              <div class="area-seg" role="group" aria-label="Tool">
+                <button type="button" class="area-tool" data-tool="paint" aria-pressed="true">Paint</button>
+                <button type="button" class="area-tool" data-tool="erase" aria-pressed="false">Erase</button>
+              </div>
+              <label class="area-size">Brush size <input type="range" id="area-size" min="1" max="5" value="3"></label>
+              <button type="button" class="secondary area-undo" id="area-undo" aria-label="Undo">Undo</button>
+            </div>
+            <button type="button" class="secondary area-auto" id="area-auto">Mark the lawn and beds for me</button>
+            <p class="hint area-status" id="area-status" role="status" aria-live="polite"></p>
           </div>
-          <button type="button" class="secondary area-auto" id="area-auto">Mark the lawn and beds for me</button>
-          <p class="hint area-status" id="area-status" role="status" aria-live="polite"></p>
-          <button type="button" class="primary area-next" id="area-next">Continue to my choices</button>
+          <button type="button" class="primary area-next" id="area-next">Done: back to my choices</button>
+
+          <div class="tips-backdrop" id="area-tips" hidden>
+            <section class="tips-sheet" role="dialog" aria-modal="true" aria-labelledby="area-tips-title">
+              <h3 id="area-tips-title">How to mark the area</h3>
+              <ol class="tips-list">
+                <li><span class="tn">1</span><span><strong>Start with "Mark the lawn and beds for me".</strong> We shade them green in a few seconds.</span></li>
+                <li><span class="tn">2</span><span><strong>Paint</strong> with your finger or mouse to add a spot we missed. A bigger brush is quicker for large areas.</span></li>
+                <li><span class="tn">3</span><span><strong>Erase</strong> anything you want to keep exactly as it is, like a path or the neighbor's lawn.</span></li>
+                <li><span class="tn tn-yellow">4</span><span><strong>Yellow outlines</strong> are plants you chose to replace. They're added for you, top to bottom.</span></li>
+              </ol>
+              <p class="hint">Anything not shaded stays exactly as in your photo. You can open these tips again with "How to mark".</p>
+              <label class="tips-hide"><input type="checkbox" id="area-tips-hide"> Don't show this again</label>
+              <button type="button" class="primary" id="area-tips-ok">Got it</button>
+            </section>
+          </div>
         </div>
 
         <form id="design-form" novalidate hidden>
-          <!-- Step 2: the yard -->
-          <div class="card step">
-            <h2><span class="num">3</span> About this yard</h2>
-            <fieldset>
-              <legend>Which yard is this?</legend>
-              <div class="choice-row">
-                <label class="chip"><input type="radio" name="area" value="front" checked> <span>Front yard</span></label>
-                <label class="chip"><input type="radio" name="area" value="back"> <span>Back yard</span></label>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Approximate size</legend>
-              <p class="estimate-hint hint" hidden></p>
-              <label class="inline-field"><span class="sr-only">Square feet</span>
-                <span class="with-unit"><input type="number" name="sqft" min="50" max="20000" step="10" value="600" required inputmode="numeric"><span>sq ft</span></span>
-              </label>
-              <p class="hint">Know your measurements? Length × width in feet gives square feet (30 × 20 = 600).</p>
-            </fieldset>
-            <fieldset id="lawn-set">
-              <legend>What about the lawn?</legend>
-              <div class="choice-row wrap-row">
-                <label class="chip"><input type="radio" name="lawn" value="replace_all"> <span>Replace all of it</span></label>
-                <label class="chip"><input type="radio" name="lawn" value="replace_part" checked> <span>Replace part of it</span></label>
-                <label class="chip"><input type="radio" name="lawn" value="keep"> <span>Keep it</span></label>
-              </div>
-            </fieldset>
-            <fieldset id="keep-set" hidden>
-              <legend>Keep these as they are? <span class="optional">(we spotted them in your photo)</span></legend>
-              <div class="choice-row wrap-row" id="keep-options"></div>
-            </fieldset>
+          <!-- Choices filled in from the last design, said out loud (v19.1) -->
+          <div class="carried" id="carried" hidden>
+            <p><strong>From your last design:</strong> <span id="carried-list"></span></p>
+            <button type="button" class="link" id="carried-clear">Clear these</button>
           </div>
-
-          <!-- Step 3: style and budget -->
-          <div class="card step">
-            <h2><span class="num">4</span> Style and budget</h2>
+          <!-- Step 2: three choices; everything else is filled in from the photo (v23) -->
+          <div class="card step quick-card">
+            <h2><span class="num">2</span> Your choices</h2>
+            <div class="area-summary" id="area-summary">
+              <img class="area-summary-img" id="area-summary-img" alt="">
+              <span class="area-summary-text"><strong id="area-summary-name">Front yard</strong> <span class="hint" id="area-summary-note"></span></span>
+              <button type="button" class="link" id="area-change" aria-expanded="false" aria-controls="area-set">Change</button>
+            </div>
+            <p class="hint back-hint" id="back-hint" hidden><span id="back-hint-text"></span> <button type="button" class="link" id="back-hint-btn"></button></p>
+            <fieldset id="area-set" hidden>
+              <legend>Which part of your home?</legend>
+              <p class="hint area-guess" id="area-guess" hidden></p>
+              <div class="area-list" id="area-list"></div>
+              <label class="area-name" id="area-name-row" hidden><span>Name this area</span>
+                <input type="text" id="area-name" maxlength="40" placeholder="For example: Pool area"></label>
+              <!-- Named areas say what they meet (ADR-0021) -->
+              <div class="connects-row" id="connects-row" hidden>
+                <p class="connects-q">Does it meet another area?</p>
+                <div class="choice-row wrap-row">
+                  <label class="chip"><input type="radio" name="connectsTo" value="front"> <span>Front yard</span></label>
+                  <label class="chip"><input type="radio" name="connectsTo" value="back"> <span>Back yard</span></label>
+                  <label class="chip"><input type="radio" name="connectsTo" value="none" checked> <span>Neither</span></label>
+                </div>
+              </div>
+            </fieldset>
+            <!-- Views (ADR-0021): a wide area can take a few photos, designed as one garden -->
+            <fieldset id="view-set" hidden>
+              <legend id="view-legend">Which view is this photo?</legend>
+              <p class="hint view-intro" id="view-intro"></p>
+              <div class="area-list view-list" id="view-list"></div>
+              <div class="view-name" id="view-name-row" hidden>
+                <label><span>Name this view</span>
+                  <input type="text" id="view-name" maxlength="40" placeholder="For example: Right of the driveway"></label>
+                <label id="first-view-row" hidden><span>And the view you already have? <span class="optional">(optional)</span></span>
+                  <input type="text" id="first-view-name" maxlength="40" placeholder="For example: Left of the driveway"></label>
+              </div>
+              <p class="hint view-note" id="view-note"></p>
+            </fieldset>
+            <div class="match-box" id="match-box" hidden>
+              <img id="match-img" alt="">
+              <div class="match-copy">
+                <strong id="match-title"></strong>
+                <span class="hint" id="match-hint"></span>
+              </div>
+              <button type="button" role="switch" aria-checked="true" class="switch" id="match-switch"><span class="sr-only">Match</span></button>
+            </div>
+            <fieldset id="side-set" hidden>
+              <legend>What's this side yard for?</legend>
+              <div class="choice-row wrap-row">
+                <label class="chip"><input type="radio" name="sideUse" value="utility"> <span>Utility (bins, AC, gate)</span></label>
+                <label class="chip"><input type="radio" name="sideUse" value="path" checked> <span>Path with narrow plantings</span></label>
+                <label class="chip"><input type="radio" name="sideUse" value="dog"> <span>Dog run</span></label>
+                <label class="chip"><input type="radio" name="sideUse" value="edible"> <span>Edibles or storage</span></label>
+              </div>
+              <p class="hint">Side yards are mostly for getting through: we keep a clear path and the gate usable, and skip turf. Photo tip: stand at the gate end and shoot down the length.</p>
+            </fieldset>
             <fieldset>
               <legend>Pick a style</legend>
               <div class="style-grid">
@@ -214,90 +301,143 @@
                 <label class="chip"><input type="radio" name="budget" value="not_sure" checked> <span>Not sure yet</span></label>
               </div>
             </fieldset>
-          </div>
-
-          <!-- Step 4: quick picks -->
-          <div class="card step">
-            <h2><span class="num">5</span> Quick picks <span class="optional">(optional)</span></h2>
-            <details class="fine-tune">
-              <summary>Fine-tune: uses, features, sun, upkeep and more <span class="optional">(optional)</span></summary>
+            <details class="fine-tune more-choices" id="more-choices">
+              <summary><span class="more-title">More choices <span class="optional">(optional)</span></span>
+                <span class="more-summary" id="more-summary">Filled in from your photo. Change anything.</span></summary>
+              <div class="more-body">
               <fieldset>
-                <legend>How will you use this space?</legend>
-                <div class="choice-row wrap-row">
-                  <label class="chip"><input type="checkbox" name="uses" value="curb_appeal"> <span>Curb appeal</span></label>
-                  <label class="chip"><input type="checkbox" name="uses" value="entertaining"> <span>Entertaining</span></label>
-                  <label class="chip"><input type="checkbox" name="uses" value="kids_play"> <span>Kids' play</span></label>
-                  <label class="chip"><input type="checkbox" name="uses" value="pets"> <span>Pets</span></label>
-                  <label class="chip"><input type="checkbox" name="uses" value="grow_food"> <span>Growing food</span></label>
-                  <label class="chip"><input type="checkbox" name="uses" value="relax_privacy"> <span>Relaxing and privacy</span></label>
-                </div>
+                <legend>Approximate size</legend>
+                <p class="estimate-hint hint" hidden></p>
+                <label class="inline-field"><span class="sr-only">Square feet</span>
+                  <span class="with-unit"><input type="number" name="sqft" min="50" max="20000" step="10" value="600" required inputmode="numeric"><span>sq ft</span></span>
+                </label>
+                <p class="hint">Know your measurements? Length × width in feet gives square feet (30 × 20 = 600).</p>
               </fieldset>
-              <fieldset>
-                <legend>Features you'd like</legend>
+              <fieldset id="lawn-set">
+                <legend>What about the lawn?</legend>
                 <div class="choice-row wrap-row">
-                  <label class="chip"><input type="checkbox" name="features" value="patio_seating"> <span>Patio or seating</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="path_walkway"> <span>Path or walkway</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="shade_tree"> <span>Shade tree</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="vegetable_beds"> <span>Vegetable beds</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="lighting"> <span>Outdoor lighting</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="fire_pit"> <span>Fire pit</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="synthetic_turf"> <span>Artificial turf</span></label>
-                  <label class="chip"><input type="checkbox" name="features" value="drip_irrigation"> <span>Drip irrigation</span></label>
+                  <label class="chip"><input type="radio" name="lawn" value="replace_all"> <span>Replace all of it</span></label>
+                  <label class="chip"><input type="radio" name="lawn" value="replace_part" checked> <span>Replace part of it</span></label>
+                  <label class="chip"><input type="radio" name="lawn" value="keep"> <span>Keep it</span></label>
                 </div>
+                <p class="hint" id="lawn-hint" hidden></p>
               </fieldset>
-              <fieldset>
-                <legend>Sun</legend>
-                <div class="choice-row wrap-row">
-                  <label class="chip"><input type="radio" name="sun" value="full_sun"> <span>Full sun</span></label>
-                  <label class="chip"><input type="radio" name="sun" value="part_shade"> <span>Part shade</span></label>
-                  <label class="chip"><input type="radio" name="sun" value="shade"> <span>Mostly shade</span></label>
-                  <label class="chip"><input type="radio" name="sun" value="not_sure" checked> <span>Not sure</span></label>
+              <fieldset id="keep-set" hidden>
+                <legend>Keep these as they are? <span class="optional">(we spotted them in your photo)</span></legend>
+                <div class="choice-row wrap-row" id="keep-options"></div>
+              </fieldset>
+                <fieldset id="route-set">
+                  <legend>What should change?</legend>
+                  <p class="route-summary" id="route-summary"></p>
+                  <p class="hint" id="route-status" role="status" aria-live="polite"></p>
+                  <div class="button-row route-buttons">
+                    <button type="button" class="secondary" id="route-plants">Replace some plants</button>
+                    <button type="button" class="secondary" id="route-mark">Mark the area myself</button>
+                    <button type="button" class="link" id="route-auto" hidden>Let YardViz decide instead</button>
+                  </div>
+                </fieldset>
+              <!-- Choose your own plants (Project Pass, ADR-0019) -->
+              <section class="pick-plants" id="pick-plants" aria-labelledby="pp-title" hidden>
+                <div class="pp-head">
+                  <h3 id="pp-title">Plants you'd like</h3>
+                  <span class="pp-badge">Project Pass</span>
                 </div>
-                <p class="hint sun-hint" hidden></p>
-              </fieldset>
-              <fieldset>
-                <legend>Upkeep</legend>
-                <div class="choice-row wrap-row">
-                  <label class="chip"><input type="radio" name="upkeep" value="weekly"> <span>Happy to garden weekly</span></label>
-                  <label class="chip"><input type="radio" name="upkeep" value="occasional"> <span>A few times a year</span></label>
-                  <label class="chip"><input type="radio" name="upkeep" value="minimal"> <span>Almost never</span></label>
-                  <label class="chip"><input type="radio" name="upkeep" value="not_sure" checked> <span>Not sure</span></label>
+                <div id="pp-locked" hidden>
+                  <p>Pick plants you love from about 270 that grow well here, or type your own. We check water use, sun, size and pet safety, and build them into your design.</p>
+                  <div class="button-row">
+                    <button type="button" class="secondary" id="pp-unlock">Unlock my project plan — <span class="pp-price">$29</span></button>
+                    <a href="/plan.html#sample" target="_blank" rel="noopener">See a sample plan</a>
+                  </div>
                 </div>
-              </fieldset>
-              <fieldset>
-                <legend>Colors</legend>
-                <div class="choice-row wrap-row">
-                  <label class="chip"><input type="radio" name="colors" value="cool"> <span>Purples and blues</span></label>
-                  <label class="chip"><input type="radio" name="colors" value="warm"> <span>Reds, oranges and yellows</span></label>
-                  <label class="chip"><input type="radio" name="colors" value="white_green"> <span>Whites and greens</span></label>
-                  <label class="chip"><input type="radio" name="colors" value="no_pref" checked> <span>No preference</span></label>
+                <div id="pp-open" hidden>
+                  <p class="hint">Up to 8. Water use comes from WUCOLS (UC Davis) for the Central Valley, invasive ratings from the California Invasive Plant Council and pet safety from the ASPCA.</p>
+                  <p class="pp-count" id="pp-count" aria-live="polite"></p>
+                  <ul class="pp-chosen" id="pp-chosen"></ul>
+                  <div class="pp-picker" id="pp-picker"></div>
+                  <p class="hint">The picture shows the look; your plan and shopping list name the exact plants.</p>
                 </div>
-              </fieldset>
-              <fieldset>
-                <legend>Avoid</legend>
-                <div class="choice-row wrap-row">
-                  <label class="chip"><input type="checkbox" name="avoid" value="pet_toxic"> <span>Toxic to pets</span></label>
-                  <label class="chip"><input type="checkbox" name="avoid" value="thorny"> <span>Thorny or spiky</span></label>
-                  <label class="chip"><input type="checkbox" name="avoid" value="high_pollen"> <span>High pollen</span></label>
-                  <label class="chip"><input type="checkbox" name="avoid" value="bee_attracting"> <span>Lots of bees</span></label>
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend>How much change?</legend>
-                <div class="choice-row wrap-row">
-                  <label class="chip"><input type="radio" name="change" value="refresh"> <span>Refresh what I have</span></label>
-                  <label class="chip"><input type="radio" name="change" value="balanced" checked> <span>Balanced</span></label>
-                  <label class="chip"><input type="radio" name="change" value="makeover"> <span>Full makeover</span></label>
-                </div>
-              </fieldset>
-              <label><span>Anything else? <span class="optional">(optional)</span></span>
-                <input type="text" name="notes" maxlength="200" placeholder="For example: we love lavender; need a spot for the trash bins">
-              </label>
+              </section>
+                <fieldset>
+                  <legend>How will you use this space?</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="checkbox" name="uses" value="curb_appeal"> <span>Curb appeal</span></label>
+                    <label class="chip"><input type="checkbox" name="uses" value="entertaining"> <span>Entertaining</span></label>
+                    <label class="chip"><input type="checkbox" name="uses" value="kids_play"> <span>Kids' play</span></label>
+                    <label class="chip"><input type="checkbox" name="uses" value="pets"> <span>Pets</span></label>
+                    <label class="chip"><input type="checkbox" name="uses" value="grow_food"> <span>Growing food</span></label>
+                    <label class="chip"><input type="checkbox" name="uses" value="relax_privacy"> <span>Relaxing and privacy</span></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Features you'd like</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="checkbox" name="features" value="patio_seating"> <span>Patio or seating</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="path_walkway"> <span>Path or walkway</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="shade_tree"> <span>Shade tree</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="vegetable_beds"> <span>Vegetable beds</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="lighting"> <span>Outdoor lighting</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="fire_pit"> <span>Fire pit</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="synthetic_turf"> <span>Artificial turf</span></label>
+                    <label class="chip"><input type="checkbox" name="features" value="drip_irrigation"> <span>Drip irrigation</span></label>
+                  </div>
+                  <p class="hint path-hint" id="path-hint" hidden></p>
+                </fieldset>
+                <fieldset>
+                  <legend>Sun</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="radio" name="sun" value="full_sun"> <span>Full sun</span></label>
+                    <label class="chip"><input type="radio" name="sun" value="part_shade"> <span>Part shade</span></label>
+                    <label class="chip"><input type="radio" name="sun" value="shade"> <span>Mostly shade</span></label>
+                    <label class="chip"><input type="radio" name="sun" value="not_sure" checked> <span>Not sure</span></label>
+                  </div>
+                  <p class="hint sun-hint" hidden></p>
+                </fieldset>
+                <fieldset>
+                  <legend>Upkeep</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="radio" name="upkeep" value="weekly"> <span>Happy to garden weekly</span></label>
+                    <label class="chip"><input type="radio" name="upkeep" value="occasional"> <span>A few times a year</span></label>
+                    <label class="chip"><input type="radio" name="upkeep" value="minimal"> <span>Almost never</span></label>
+                    <label class="chip"><input type="radio" name="upkeep" value="not_sure" checked> <span>Not sure</span></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Colors</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="radio" name="colors" value="cool"> <span>Purples and blues</span></label>
+                    <label class="chip"><input type="radio" name="colors" value="warm"> <span>Reds, oranges and yellows</span></label>
+                    <label class="chip"><input type="radio" name="colors" value="white_green"> <span>Whites and greens</span></label>
+                    <label class="chip"><input type="radio" name="colors" value="no_pref" checked> <span>No preference</span></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Avoid</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="checkbox" name="avoid" value="pet_toxic"> <span>Toxic to pets</span></label>
+                    <label class="chip"><input type="checkbox" name="avoid" value="thorny"> <span>Thorny or spiky</span></label>
+                    <label class="chip"><input type="checkbox" name="avoid" value="high_pollen"> <span>High pollen</span></label>
+                    <label class="chip"><input type="checkbox" name="avoid" value="bee_attracting"> <span>Lots of bees</span></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>How much change?</legend>
+                  <div class="choice-row wrap-row">
+                    <label class="chip"><input type="radio" name="change" value="refresh"> <span>Refresh what I have</span></label>
+                    <label class="chip"><input type="radio" name="change" value="balanced" checked> <span>Balanced</span></label>
+                    <label class="chip"><input type="radio" name="change" value="makeover"> <span>Full makeover</span></label>
+                  </div>
+                </fieldset>
+                <label><span>Anything else? <span class="optional">(optional)</span></span>
+                  <input type="text" name="notes" maxlength="200" placeholder="For example: we love lavender; need a spot for the trash bins">
+                </label>
+              </div>
             </details>
+            <div class="quick-submit">
+              <button type="submit" class="primary big">Create my design</button>
+              <p class="hint" id="submit-note">Free · about a minute</p>
+              <p class="form-status" role="status" aria-live="polite"></p>
+            </div>
           </div>
-
-          <button type="submit" class="primary big">Create my design</button>
-          <p class="form-status" role="status" aria-live="polite"></p>
         </form>
 
         <div id="history" hidden>
@@ -327,14 +467,31 @@
           <h1>We couldn't finish this design</h1>
           <p id="problem-text"></p>
           <p><a class="button" href="/design.html">Try another photo</a></p>
+          <!-- v24: a design that didn't finish can be removed from your list -->
+          <p class="problem-delete" id="problem-delete" hidden><button type="button" class="link delete-link" id="problem-delete-btn">Remove this from my designs</button></p>
+          <p class="form-status" id="problem-status" role="status" aria-live="polite"></p>
         </div>
       </section>
 
       <!-- Result -->
       <section id="view-result" class="view" hidden>
         <p><a href="/design.html">← New design</a></p>
-        <h1 id="result-title">Your design</h1>
+        <div class="result-head">
+          <h1 id="result-title">Your design</h1>
+          <button type="button" class="pick-btn" id="pick-btn" aria-pressed="false" hidden>☆ Make my pick</button>
+        </div>
         <p class="muted" id="result-meta"></p>
+        <!-- Name or rename this view (v21.1) -->
+        <div class="view-rename" id="view-rename" hidden>
+          <button type="button" class="link" id="view-rename-open" aria-expanded="false" aria-controls="view-rename-form" hidden></button>
+          <form class="view-rename-form" id="view-rename-form" hidden novalidate>
+            <label class="sr-only" for="view-rename-input">View name</label>
+            <input type="text" id="view-rename-input" maxlength="40" placeholder="For example: Left of the driveway">
+            <button type="submit" class="secondary">Save</button>
+            <button type="button" class="link" id="view-rename-cancel">Cancel</button>
+            <p class="form-status" id="view-rename-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
 
         <div class="result-hero">
           <div class="compare" id="compare" data-compare>
@@ -350,12 +507,29 @@
         <p class="hint">Drag the line to compare. Plants are shown about three years after planting. This is a YardViz design concept to help you picture options, not a construction plan.</p>
         <label class="mask-toggle" id="mask-toggle" hidden><input type="checkbox" id="mask-show"> Show the areas I marked</label>
         <p class="notice" id="quality-note" hidden></p>
+        <!-- v22: one main action; the rest under More -->
         <div class="button-row result-actions">
-          <button type="button" class="secondary" id="variant-btn">Try another version</button>
-          <button type="button" class="secondary" id="edit-btn">Change my choices</button>
-          <button type="button" class="secondary" id="share-toggle" aria-expanded="false" aria-controls="share-card">Share</button>
+          <button type="button" class="primary" id="variant-btn">Try another version</button>
+          <div class="more-wrap">
+            <button type="button" class="secondary more-btn" id="more-btn" aria-expanded="false" aria-controls="more-list">More <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+            <ul class="more-list" id="more-list" hidden>
+              <li><button type="button" id="edit-btn">Change my choices</button></li>
+              <li><button type="button" id="share-toggle" aria-expanded="false" aria-controls="share-card">Share</button></li>
+              <li><button type="button" id="more-rename" hidden>Rename this view</button></li>
+              <li><button type="button" class="delete-link" id="delete-open" aria-expanded="false" aria-controls="delete-confirm">Delete this design</button></li>
+            </ul>
+          </div>
           <span class="hint" id="variant-hint"></span>
           <button type="button" class="link" id="variant-pass" hidden>Get the Project Pass</button>
+        </div>
+        <!-- Deleting a design (v21.2): asked inline, no pop-up -->
+        <div class="delete-confirm" id="delete-confirm" hidden>
+          <p><strong>Delete this design?</strong> <span id="delete-detail"></span></p>
+          <div class="button-row">
+            <button type="button" class="danger" id="delete-yes">Delete design</button>
+            <button type="button" class="secondary" id="delete-no">Keep it</button>
+          </div>
+          <p class="form-status" id="delete-status" role="status" aria-live="polite"></p>
         </div>
 
         <!-- Guests: save the design with an email (ADR-0017) -->
@@ -373,47 +547,8 @@
           </form>
         </div>
 
-        <!-- Project Pass offer, right where people see their design -->
-        <div class="card result-pass" id="result-pass" hidden>
-          <div class="rp-copy">
-            <p class="rp-kicker">Project Pass · <span class="rp-price">$29</span> one time</p>
-            <h2>Love it? Get the plan you can build.</h2>
-            <ul class="rp-list">
-              <li><strong>Printable plan</strong> for this design (save it as a PDF)</li>
-              <li><strong>DIY shopping list</strong> with quantities and pot sizes</li>
-              <li><strong>Lawn rebate pack:</strong> grass area, rebate estimate and plant coverage</li>
-              <li><strong>Full-size downloads</strong> of the before and after</li>
-              <li>Up to <span class="rp-per-day">10</span> designs a day for <span class="rp-days">30</span> days</li>
-            </ul>
-            <div class="rp-cta">
-              <button type="button" class="primary" id="rp-btn">Unlock my project plan — $29</button>
-              <a class="rp-sample" href="/plan.html#sample" target="_blank" rel="noopener">See a sample plan</a>
-              <p class="form-status" id="rp-status" role="status" aria-live="polite"></p>
-            </div>
-            <ul class="rp-trust">
-              <li>Full refund within 7 days</li>
-              <li>Secure checkout by Stripe</li>
-              <li>No subscription</li>
-            </ul>
-          </div>
-          <div class="rp-preview">
-            <p class="rp-preview-title"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Your shopping list</p>
-            <table>
-              <thead><tr><th>Plant</th><th>Qty</th><th>Size</th></tr></thead>
-              <tbody id="rp-rows"></tbody>
-            </table>
-            <p class="rp-preview-note">Quantities, sizes, materials and the rebate pack unlock with the Pass.</p>
-          </div>
-        </div>
 
-        <div class="card result-pass result-plan" id="result-plan" hidden>
-          <div class="rp-copy">
-            <p class="rp-kicker">Project Pass</p>
-            <h2>Your project planning kit is ready</h2>
-            <p>Printable plan, DIY shopping list, lawn rebate pack and full-size downloads for this design.</p>
-          </div>
-          <div class="rp-cta"><a class="button" id="rp-open" href="/plan.html">Open my project plan</a></div>
-        </div>
+
 
         <div class="card share-card" id="share-card" hidden>
           <h2>Share your before &amp; after</h2>
@@ -439,41 +574,59 @@
           <p class="form-status" id="share-status" role="status" aria-live="polite"></p>
         </div>
 
-        <div class="result-grid">
-          <div class="card">
-            <h2>The idea</h2>
-            <p id="summary"></p>
-            <h3 id="zones-title">Where things go</h3>
-            <ul id="zones" class="zones"></ul>
-            <h3>Materials</h3>
-            <ul id="materials"></ul>
-            <h3 id="care-title">Care</h3>
-            <p id="care"></p>
-          </div>
-          <div class="card">
-            <h2>Plants that suit this yard</h2>
-            <ul class="plants" id="plants"></ul>
-          </div>
-          <div class="card estimate">
-            <h2>Ballpark cost</h2>
+        <!-- v24: the ballpark right under the design, then the two ways forward -->
+        <section class="card estimate-card" id="estimate-card" aria-label="Ballpark cost">
+          <div class="estimate plan-cost">
+            <p class="plan-label">Ballpark cost</p>
             <p class="range" id="estimate-range"></p>
-            <ul class="estimate-parts" id="estimate-parts"></ul>
-            <p class="hint" id="estimate-basis"></p>
-            <p class="rebate-line" id="rebate-line" hidden></p>
+            <p class="budget-line" id="budget-line"></p>
             <p class="budget-note" id="budget-note" hidden></p>
             <div class="fit-budget" id="fit-budget" hidden>
               <button type="button" class="secondary" id="fit-budget-btn">Redesign this to fit my budget</button>
               <p class="hint" id="fit-budget-hint"></p>
             </div>
-            <p class="hint" id="estimate-note"></p>
-            <p class="budget-line" id="budget-line"></p>
-            <p id="phasing" class="phasing" hidden></p>
           </div>
-        </div>
+        </section>
 
-        <div class="card" id="quote-card">
+        <section class="next-step" id="next-step" aria-labelledby="next-step-title">
+          <h2 id="next-step-title">What's next for this yard?</h2>
+          <div class="ns-cols">
+            <div class="ns-card ns-diy" id="ns-diy">
+              <p class="ns-kicker"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12C12 7 8 4 3 4c0 5 4 8 9 8Z"/><path d="M12 12c0-4 3-7 9-7 0 4-3 7-9 7Z"/></svg> <span id="rp-kicker">Project Pass · <span class="rp-price">$29</span> one time</span></p>
+              <h3>I'll do it myself</h3>
+              <ul class="ns-list">
+                <li>Printable project plan</li>
+                <li>Shopping list with quantities and pot sizes</li>
+                <li>Lawn rebate preparation</li>
+              </ul>
+              <div class="ns-cta">
+                <button type="button" class="primary" id="rp-btn">Get my plan — $29</button>
+                <a class="button" id="rp-open" href="/plan.html" hidden>Open my project plan</a>
+                <a class="ns-link" id="rp-sample" href="/plan.html#sample" target="_blank" rel="noopener">See a sample plan</a>
+              </div>
+              <p class="form-status" id="rp-status" role="status" aria-live="polite"></p>
+              <p class="ns-fine" id="rp-fine">Up to <span class="rp-total">60</span> designs over <span class="rp-days">30</span> days (<span class="rp-per-day">10</span> a day) · One-time payment, no subscription · Full refund within 7 days</p>
+            </div>
+            <div class="ns-card ns-pro" id="ns-pro">
+              <p class="ns-kicker"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> Free · no obligation</p>
+              <h3>I want professional help</h3>
+              <ul class="ns-list">
+                <li>Up to three licensed local landscapers</li>
+                <li>Your design, plants and budget go with your request</li>
+                <li>Installation estimates sent to you</li>
+              </ul>
+              <div class="ns-cta">
+                <button type="button" class="primary" id="pro-btn">Get free quotes</button>
+              </div>
+              <p class="ok-text" id="pro-done" hidden>Quote request sent. Check your email for a confirmation.</p>
+              <p class="form-status" id="pro-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+
+        <div class="card quote-card" id="quote-card" hidden>
           <div class="quote-head">
-            <h2>Get quotes from licensed local landscapers</h2>
+            <h2>Ready to hire? Get free quotes</h2>
             <button type="button" class="secondary" id="quote-open" aria-expanded="false" aria-controls="quote-form">Get quotes</button>
           </div>
           <p class="hint" id="quote-intro">Free and no obligation: send this design to up to three licensed landscapers who serve your area.</p>
@@ -488,9 +641,10 @@
             </div>
             <div class="row">
               <label><span>When would you like to start?</span>
-                <select name="timeline">
+                <select name="timeline" required>
+                  <option value="" selected disabled>Choose one</option>
                   <option value="Within 1 month">Within 1 month</option>
-                  <option value="1-3 months" selected>1-3 months</option>
+                  <option value="1-3 months">1-3 months</option>
                   <option value="3-6 months">3-6 months</option>
                   <option value="Just exploring">Just exploring</option>
                 </select>
@@ -500,12 +654,96 @@
               <textarea name="notes" rows="3" maxlength="1000"></textarea>
             </label>
             <div id="partner-list"></div>
+            <p class="hint quote-shares">Each landscaper gets: your name, email, phone (if you give it), ZIP code, timeline and notes, plus your yard photo and this design with its style, size, budget and plants.</p>
             <label class="consent" id="match-label"><input type="checkbox" name="matchMe"> <span>Match me with up to three licensed (CSLB C-27) landscapers in my area.</span></label>
             <label class="consent"><input type="checkbox" name="consent" required> <span>Share my photo, this design and my contact details with the landscapers I picked or YardViz matches me with, so they can contact me about a quote. YardViz is a referral service, not a contractor.</span></label>
             <button type="submit" class="primary">Request quotes</button>
             <p class="form-status" role="status" aria-live="polite"></p>
           </form>
         </div>
+
+        <!-- v22: the plan at a glance, with the rebate and the locked quantities where they matter -->
+        <section class="card plan-card" id="plan-card" aria-labelledby="plan-title">
+          <h2 id="plan-title">Your plan at a glance</h2>
+          <div class="plan-cols">
+            <div class="plan-main">
+              <p id="summary"></p>
+              <div class="rebate-offer" id="rebate-offer" hidden>
+                <p class="rebate-offer-head" id="rebate-offer-head"></p>
+                <p class="rebate-offer-text" id="rebate-offer-text"></p>
+                <div class="rebate-offer-cta">
+                  <button type="button" class="dark" id="rebate-btn" hidden></button>
+                  <a class="button dark" id="rebate-open" hidden></a>
+                  <a href="/rebate.html" id="rebate-more">How the rebate works</a>
+                </div>
+                <p class="form-status" id="rebate-status" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="plan-plants">
+              <div class="plants-head"><span>Plants for this yard</span><span id="plants-qty-head">How many</span></div>
+              <p class="pp-changed" id="pp-changed" hidden></p>
+              <ul class="plants" id="plants"></ul>
+              <p class="hint plants-qty-note" id="plants-qty-note" hidden></p>
+              <!-- Swap or add plants (Project Pass, ADR-0019) -->
+              <div class="pp-change" id="pp-change" hidden>
+                <button type="button" class="secondary" id="pp-change-open" aria-expanded="false" aria-controls="pp-change-panel">Change the plants</button>
+                <p class="hint" id="pp-change-locked" hidden>Want different plants? <button type="button" class="link" id="pp-change-pass">Swap them with the Project Pass</button>.</p>
+                <div class="pp-change-panel" id="pp-change-panel" hidden>
+                  <p>Swap any plant in this design, or add one you love. We'll make a new version where only those plants change.</p>
+                  <ul class="pp-swaps" id="pp-swaps"></ul>
+                  <ul class="pp-chosen pp-adds" id="pp-adds"></ul>
+                  <div id="pp-add-box"></div>
+                  <button type="button" class="secondary pp-add-open" id="pp-add-open">+ Add a plant</button>
+                  <p class="pp-summary" id="pp-summary" aria-live="polite"></p>
+                  <button type="button" class="primary" id="pp-make" disabled>Make a new version with my plants</button>
+                  <p class="hint" id="pp-make-hint"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <details class="design-details" id="design-details">
+            <summary>Where things go, materials, care and the cost breakdown</summary>
+            <div class="design-details-body">
+              <h3 id="zones-title">Where things go</h3>
+              <ul id="zones" class="zones"></ul>
+              <h3>Materials</h3>
+              <ul id="materials"></ul>
+              <h3 id="care-title">Care</h3>
+              <p id="care"></p>
+              <p id="phasing" class="phasing" hidden></p>
+              <h3>Cost breakdown</h3>
+              <ul class="estimate-parts" id="estimate-parts"></ul>
+              <p class="hint" id="estimate-basis"></p>
+              <p class="hint" id="estimate-note"></p>
+            </div>
+          </details>
+        </section>
+
+
+
+        <!-- My home (ADR-0020): the areas, and the next one to design -->
+        <div class="card home-card" id="home-card" hidden>
+          <div class="home-card-head"><strong>My home</strong><span class="hint" id="home-count"></span></div>
+          <ul class="home-strip" id="home-strip"></ul>
+          <div class="home-actions">
+            <a class="button" id="home-plan-link" href="/home-plan.html" hidden>Open my whole-home plan</a>
+            <button type="button" class="secondary" id="home-plan-pass" hidden>Whole-home plan · Project Pass</button>
+            <button type="button" class="link" id="add-view" hidden></button>
+          </div>
+          <div class="next-area" id="next-area" hidden>
+            <p class="next-kicker">Next</p>
+            <h2 id="next-title"></h2>
+            <p id="next-text"></p>
+            <div class="button-row">
+              <button type="button" class="primary" id="next-go"></button>
+              <button type="button" class="secondary" id="next-later">Later</button>
+            </div>
+          </div>
+        </div>
+
+
+
+
       </section>
     </div>
   </main>
@@ -517,6 +755,7 @@
   </footer>
   <script src="/app.js" defer></script>
   <script src="/compare.js" defer></script>
+  <script src="/plants.js" defer></script>
   <script src="/design.js" defer></script>
   <!-- Cloudflare Web Analytics: cookieless visit counts (privacy policy, "Visit statistics") -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d9de8f88e9864820b44b82a3a07962fb"}'></script>

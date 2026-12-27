@@ -25,7 +25,7 @@
   <link rel="preload" href="/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
+<body class="home">
   <header class="top">
     <div class="wrap">
       <a class="logo" href="/">
@@ -34,21 +34,29 @@
       </a>
       <nav class="nav" aria-label="Main">
         <a href="/rebate.html">Lawn rebate</a>
-        <a href="#how">How it works</a>
-        <a href="#plan">What you get</a>
-        <a href="#pros">For landscapers</a>
-        <a class="pill" href="/design.html#signin">Sign in</a>
+        <a class="nav-more" href="#how">How it works</a>
+        <a class="nav-more" href="#plan">What you get</a>
+        <a href="/landscapers.html">For landscapers</a>
+        <a href="/design.html#signin">Sign in</a>
+        <a class="pill" href="/design.html" data-cta>Design my yard free</a>
       </nav>
     </div>
   </header>
 
   <main>
     <section class="hero">
-      <div class="wrap">
-        <span class="eyebrow">Free to try · Greater Sacramento</span>
-        <h1>See your new yard before you hire anyone.</h1>
-        <p class="lead">Snap one photo. In about a minute, YardViz shows it redesigned, with a plant list and a ballpark cost. Drag the line to see what we mean.</p>
-        <p class="hero-cta-sm"><a class="button" href="#start">Design my yard free</a></p>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow">Free to try · Greater Sacramento</span>
+          <h1>See your dream yard before you spend a dollar.</h1>
+          <p class="lead">Upload one photo. Get a personalized yard design, local plants and an estimated cost in about a minute.</p>
+          <div class="hero-actions" id="hero-actions">
+            <a class="button big" href="/design.html" data-cta>Design my yard free</a>
+            <a class="button secondary big" href="/demo.html" data-cta="sample">Try a sample yard</a>
+          </div>
+          <p class="hero-note"><strong>No email. No credit card. Your first design is free.</strong></p>
+          <p class="fine hero-fine-wide">3 designs a day once you add your email · Location data removed from your photo · Already have an account? <a href="/design.html#signin">Sign in</a></p>
+        </div>
 
         <div class="showcase">
           <div class="compare" data-compare id="home-compare" data-start="28">
@@ -71,17 +79,10 @@
             <button type="button" data-style="family_lawn_lite" aria-pressed="false">Family lawn-lite</button>
           </div>
           <p class="showcase-caption" id="showcase-caption">Illustration. Your design is made from your own photo. Drag the line, or pick a style.</p>
+          <p class="showcase-start" id="showcase-start" hidden><a href="/design.html" data-cta>Start with <span id="showcase-style">this style</span> →</a></p>
         </div>
-
-        <div class="start-card" id="start">
-          <h2>Try it on your own yard. It's free.</h2>
-          <p class="muted">No email, password or credit card needed for your first design.</p>
-          <div class="start-actions">
-            <a class="button" href="/design.html">Design my yard free</a>
-            <a class="button secondary" href="/design.html#sample">Try the sample yard</a>
-          </div>
-          <p class="fine">1 free design right away, 3 a day once you add your email · Location data removed from your photo · Already have an account? <a href="/design.html#signin">Sign in</a></p>
-        </div>
+        <!-- Phones: the fine print waits until after the before and after (v24.3) -->
+        <p class="fine hero-fine-narrow">3 designs a day once you add your email · Location data removed from your photo · Already have an account? <a href="/design.html#signin">Sign in</a></p>
       </div>
     </section>
 
@@ -104,7 +105,7 @@
           <li><span class="num">1</span><h3>Snap a photo</h3><p>Stand at the curb or the back door and capture the whole yard. We check it in seconds and point out faces, house numbers and plates you may want to cover.</p></li>
           <li><span class="num">2</span><h3>Tell us what you love</h3><p>Pick a style and a budget. Yard size and sun are filled in from your photo, and you can change them.</p></li>
           <li><span class="num">3</span><h3>See it redesigned</h3><p>Your own house with new landscaping, where each plant goes, and a ballpark cost.</p></li>
-          <li><span class="num">4</span><h3>Get quotes, if you want</h3><p>Send your design to up to three licensed local landscapers you choose. No obligation.</p></li>
+          <li><span class="num">4</span><h3>Get quotes, if you want</h3><p>Send your design to up to three licensed local landscapers: pick them yourself, or let YardViz match you. No obligation.</p></li>
         </ol>
       </div>
     </section>
@@ -141,7 +142,7 @@
               <li>Plant plan and ballpark cost for every design</li>
               <li>Quote requests to licensed local landscapers</li>
             </ul>
-            <a class="button" href="#start">Design my yard free</a>
+            <a class="button" href="/design.html" data-cta>Design my yard free</a>
           </div>
           <div class="price-card featured">
             <h3>Project Pass</h3>
@@ -150,7 +151,8 @@
               <li>Printable plan for every design (save as PDF)</li>
               <li>DIY shopping list with quantities and pot sizes</li>
               <li>Lawn rebate pack: grass area, rebate estimate, plant coverage</li>
-              <li>Full-size downloads, and up to 10 designs a day for 30 days</li>
+              <li>Whole-home plan: every area in one plan, cost and shopping list</li>
+              <li>Full-size downloads, and up to 60 designs over 30 days (10 a day)</li>
             </ul>
             <a class="button" href="/design.html#pass">Unlock my project plan — $29</a>
             <p class="fine"><a href="/plan.html#sample">See a sample plan</a> for an example yard.</p>
@@ -168,12 +170,13 @@
             <caption>Free and Project Pass, side by side</caption>
             <thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">Project Pass</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Designs of your own yard</th><td>3 a day</td><td>10 a day for 30 days</td></tr>
+              <tr><th scope="row">Designs of your own yard</th><td>3 a day</td><td>60 over 30 days (10 a day)</td></tr>
               <tr><th scope="row">All four styles, plant plan and ballpark cost</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><th scope="row">Quotes from licensed local landscapers</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><th scope="row">Printable plan (PDF)</th><td class="no">No</td><td class="yes">Yes</td></tr>
               <tr><th scope="row">DIY shopping list with quantities</th><td>Plant names only</td><td class="yes">Yes</td></tr>
               <tr><th scope="row">Lawn rebate pack</th><td class="no">No</td><td class="yes">Yes</td></tr>
+              <tr><th scope="row">Whole-home plan for all your areas</th><td class="no">No</td><td class="yes">Yes</td></tr>
               <tr><th scope="row">Full-size image downloads</th><td class="no">No</td><td class="yes">Yes</td></tr>
             </tbody>
           </table>
@@ -196,21 +199,26 @@
       </div>
     </section>
 
-    <section class="cta-band" id="pros">
+    <section class="cta-band" id="end-cta">
       <div class="wrap">
         <div>
           <h2>Your yard, redesigned in about a minute.</h2>
-          <p>Free to start. Licensed landscaper? Email <a href="mailto:grant@yardviz.com">grant@yardviz.com</a> about receiving leads.</p>
+          <p>Free to start. Licensed landscaper? <a href="/landscapers.html">See how YardViz sends you ready-to-quote projects</a>.</p>
         </div>
-        <a class="button sun big" href="#start">Design my yard free</a>
+        <a class="button sun big" href="/design.html" data-cta>Design my yard free</a>
       </div>
     </section>
   </main>
 
+  <!-- Phones: the way in stays one tap away once the hero buttons scroll off (v24) -->
+  <div class="sticky-cta" id="sticky-cta" hidden>
+    <a class="button" href="/design.html" data-cta>Design my yard free</a>
+  </div>
+
   <footer>
     <div class="wrap">
       <p><strong>About this service:</strong> YardViz is a referral service, not a contractor. Designs are concept images to help you picture options, not photos of finished work or construction plans, and cost ranges are rough planning estimates, not bids. You contract with and pay your landscaper directly. Check any contractor's license at <a href="https://www.cslb.ca.gov/" rel="noopener">cslb.ca.gov</a>.</p>
-      <p class="small"><a href="/rebate.html">Sacramento lawn rebate</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a> · © 2026 YardViz · Serving the Greater Sacramento area: Sacramento, Elk Grove, Roseville, Folsom, Rancho Cordova, Citrus Heights and nearby</p>
+      <p class="small"><a href="/rebate.html">Sacramento lawn rebate</a> · <a href="/landscapers.html">For landscapers</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a> · © 2026 YardViz · Serving the Greater Sacramento area: Sacramento, Elk Grove, Roseville, Folsom, Rancho Cordova, Citrus Heights and nearby</p>
     </div>
   </footer>
   <script src="/app.js" defer></script>

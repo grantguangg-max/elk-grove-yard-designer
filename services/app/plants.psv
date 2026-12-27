@@ -1,0 +1,283 @@
+# YardViz plant list (ADR-0019). One plant per line, fields separated by |.
+# name|botanical|nicknames|group|type|sun|size ft HxW|leaf|foliage|bloom months+color|fall color|extra months+what|pet|invasive|water (WUCOLS Region 2)|WUCOLS entry
+# group: W water-wise, P popular, K commonly kept. leaf: E evergreen, D deciduous, DS drops leaves in summer,
+#   WD dies back or cut back in winter, SD summer-dormant, A cool-season annual, AW warm-season annual,
+#   LC cool-season lawn, LW warm-season lawn. pet: S on ASPCA non-toxic list, T on ASPCA toxic list (checked against the cat list, Dec 2026), ? not on either list.
+# invasive: Cal-IPC Inventory rating (high, moderate, limited, watch) or -, checked Dec 2026.
+# water: WUCOLS IV Region 2 (Central Valley; Elk Grove and Sacramento), VL LO M H, U unknown, NA not appropriate, NR not rated (lawns, annuals, fruit trees).
+# --- trees ---
+Western redbud|Cercis occidentalis|redbud|W|tree|sun|12x12|D|blue-green heart-shaped|3-4 magenta|yellow-red|8-11 flat brown seed pods|?|-|LO|Cercis occidentalis
+Forest Pansy redbud|Cercis canadensis 'Forest Pansy'|eastern redbud|P|tree|sun-part|20x20|D|purple heart-shaped|3-4 rosy pink|orange-purple|-|?|-|M|Cercis canadensis
+Crape myrtle|Lagerstroemia indica|crepe myrtle,crapemyrtle|K|tree|sun|15x10|D|glossy green|7-9 pink, red or white|orange-red|11-3 smooth mottled bark|?|-|LO|Lagerstroemia spp., hybrids and cvs.
+Chinese pistache|Pistacia chinensis|pistache|K|tree|sun|35x30|D|green|-|scarlet-orange|-|?|-|LO|Pistacia chinensis ssp. and cvs.
+Desert willow|Chilopsis linearis|-|W|tree|sun|20x15|D|narrow green|6-9 orchid-pink|yellow|-|?|-|LO|Chilopsis linearis and ssp. and cvs.
+Chitalpa|x Chitalpa tashkentensis|-|W|tree|sun|25x20|D|green|5-9 pale pink|yellow|-|?|-|LO|X Chitalpa tashkentensis
+Fruitless olive|Olea europaea 'Swan Hill'|olive tree,olive|K|tree|sun|25x25|E|silvery gray-green|-|-|-|?|limited|LO|Olea europaea ssp. and cvs.
+Strawberry tree|Arbutus unedo|arbutus|W|tree|sun-part|15x15|E|dark green|11-2 white bells|-|10-1 red round fruit|?|-|LO|Arbutus unedo and ssp. and cvs.
+Marina strawberry tree|Arbutus 'Marina'|arbutus marina|W|tree|sun|30x25|E|dark green|10-3 pink bells|-|1-12 peeling red bark|?|-|LO|Arbutus 'Marina'
+Valley oak|Quercus lobata|oak|W|tree|sun|60x60|D|green lobed|-|yellow-brown|9-11 acorns|?|-|LO|Quercus lobata
+Blue oak|Quercus douglasii|-|W|tree|sun|40x40|D|blue-green|-|yellow-brown|-|?|-|VL|Quercus douglasii
+Coast live oak|Quercus agrifolia|live oak|W|tree|sun|40x40|E|dark green holly-like|-|-|-|?|-|VL|Quercus agrifolia
+Interior live oak|Quercus wislizeni|-|W|tree|sun|40x40|E|dark green|-|-|-|?|-|VL|Quercus wislizeni
+Cork oak|Quercus suber|-|W|tree|sun|40x40|E|dark green|-|-|1-12 thick corky bark|?|-|LO|Quercus suber
+Desert Museum palo verde|Parkinsonia 'Desert Museum'|palo verde|W|tree|sun|20x20|E|tiny green leaves on green bark|4-5 bright yellow|-|-|?|-|VL|Parkinsonia 'Desert Museum' (Cercidium)
+Chaste tree|Vitex agnus-castus|vitex|W|tree|sun|15x15|D|gray-green hand-shaped|6-9 lavender-blue spikes|-|-|?|-|LO|Vitex agnus-castus
+Pineapple guava|Acca sellowiana|feijoa|W|shrub|sun|12x12|E|gray-green|5 red and white|-|10-11 green fruit|?|-|LO|Acca sellowiana (Feijoa sellowiana)
+Pomegranate|Punica granatum|-|W|tree|sun|15x12|D|glossy green|5-6 orange-red|yellow|9-11 red fruit|?|-|LO|Punica granatum
+Fig|Ficus carica|fig tree|K|tree|sun|20x20|D|large green lobed|-|yellow|7-10 figs|T|moderate|LO|Ficus carica ssp. and cvs.
+California buckeye|Aesculus californica|buckeye|W|tree|sun|20x25|DS|green hand-shaped|4-5 white candles|-|9-12 hanging pear-shaped pods|T|-|VL|Aesculus californica
+Catalina cherry|Prunus ilicifolia ssp. lyonii|hollyleaf cherry|W|tree|sun-part|25x20|E|glossy green|4 white|-|7-9 dark purple cherries|T|-|LO|Prunus ilicifolia lyonii
+Chinese fringe tree|Chionanthus retusus|fringe tree|P|tree|sun|20x20|D|green|5 white fringe|yellow|-|?|-|M|Chionanthus retusus
+Ginkgo|Ginkgo biloba|maidenhair tree|P|tree|sun|40x25|D|green fan-shaped|-|bright gold|-|?|-|M|Ginkgo biloba
+Japanese maple|Acer palmatum|maple|P|tree|part|15x15|D|red or green lacy|-|red|-|?|-|M|Acer palmatum
+Red maple|Acer rubrum|maple|P|tree|sun|40x30|D|green|2 small red|red|-|?|-|M|Acer rubrum
+London plane tree|Platanus x hispanica|sycamore,plane tree|K|tree|sun|60x40|D|large green|-|tan-brown|1-12 mottled bark|?|-|M|Platanus x hispanica and cvs.
+Western sycamore|Platanus racemosa|sycamore|W|tree|sun|60x40|D|large green|-|yellow-tan|1-12 white patchy bark|?|-|M|Platanus racemosa
+Chinese elm|Ulmus parvifolia|lacebark elm|K|tree|sun|40x40|E|small green|-|-|1-12 mottled bark|?|-|M|Ulmus parvifolia
+Afghan pine|Pinus eldarica|eldarica pine|K|tree|sun|50x25|E|dark green needles|-|-|-|?|-|LO|Pinus eldarica
+Italian stone pine|Pinus pinea|umbrella pine|K|tree|sun|50x50|E|green needles|-|-|-|?|-|LO|Pinus pinea
+Deodar cedar|Cedrus deodara|cedar|K|tree|sun|60x30|E|soft blue-green needles|-|-|-|?|-|LO|Cedrus deodara and ssp. and cvs.
+Italian cypress|Cupressus sempervirens|cypress|K|tree|sun|40x5|E|dark green|-|-|-|?|-|LO|Cupressus sempervirens ssp. and cvs.
+Arizona cypress|Cupressus arizonica|blue ice cypress|W|tree|sun|30x15|E|silver-blue|-|-|-|?|-|LO|Hesperocyparis arizonica (Cupressus arizonica) ssp. and cvs.
+Brisbane box|Lophostemon confertus|-|K|tree|sun|40x25|E|glossy green|6 white|-|-|?|-|NA|Lophostemon confertus (Tristania conferta)
+Australian willow|Geijera parviflora|-|W|tree|sun|25x20|E|narrow green weeping|-|-|-|?|-|M|Geijera parviflora
+Mayten tree|Maytenus boaria|mayten|K|tree|sun|30x20|E|fine green weeping|-|-|-|?|watch|M|Maytenus boaria
+Southern magnolia|Magnolia grandiflora|magnolia|K|tree|sun|50x35|E|large glossy green|5-7 big white|-|-|S|-|M|Magnolia grandiflora ssp. and cvs.
+Saucer magnolia|Magnolia x soulangeana|tulip tree|P|tree|sun-part|20x20|D|green|2-3 big pink-white|yellow-brown|-|S|-|M|Magnolia x soulangeana
+Flowering cherry|Prunus serrulata|cherry blossom|P|tree|sun|25x25|D|green|3-4 pink|orange|-|T|-|M|Prunus spp. cherry (flowering cherry)
+Purple-leaf plum|Prunus cerasifera|flowering plum|K|tree|sun|20x20|D|deep purple|2-3 pale pink|-|-|T|limited|M|Prunus cerasifera
+Flowering dogwood|Cornus florida|dogwood|P|tree|part|20x20|D|green|4 white or pink|red|-|?|-|M|Cornus florida
+White birch|Betula pendula|birch|K|tree|sun|40x20|D|green|-|yellow|1-12 white bark|?|-|H|Betula pendula
+Liquidambar|Liquidambar styraciflua|sweetgum|K|tree|sun|60x30|D|star-shaped green|-|red-purple|11-2 spiky seed balls|?|-|M|Liquidambar styraciflua
+Callery pear|Pyrus calleryana|Bradford pear,ornamental pear|K|tree|sun|35x25|D|glossy green|3 white|red-purple|-|?|watch|M|Pyrus calleryana cultivars
+Fruitless mulberry|Morus alba|mulberry|K|tree|sun|35x35|D|large green|-|yellow|-|S|-|LO|Morus alba
+Modesto ash|Fraxinus velutina 'Modesto'|ash|K|tree|sun|40x30|D|green|-|yellow|-|?|-|M|Fraxinus velutina 'Modesto'
+Raywood ash|Fraxinus angustifolia 'Raywood'|ash|K|tree|sun|35x25|D|fine green|-|claret red|-|?|-|M|Fraxinus angustifolia 'Raywood'
+Coast redwood|Sequoia sempervirens|redwood|K|tree|sun|80x25|E|green needles|-|-|-|?|-|H|Sequoia sempervirens
+Jacaranda|Jacaranda mimosifolia|-|P|tree|sun|30x30|E|fine fern-like green|5-6 lavender-blue|-|-|?|-|LO|Jacaranda mimosifolia ssp. and cvs.
+Mexican fan palm|Washingtonia robusta|palm tree,fan palm|K|tree|sun|80x10|E|green fans|-|-|-|?|moderate|M|Washingtonia robusta
+Queen palm|Syagrus romanzoffiana|palm tree|P|tree|sun|40x20|E|feathery green fronds|-|-|-|?|-|M|Syagrus romanzoffiana
+Lemon tree|Citrus limon|lemon,Meyer lemon,citrus|K|tree|sun|12x10|E|glossy dark green|2-4 white|-|11-4 yellow lemons|T|-|M|Citrus spp.
+Orange tree|Citrus sinensis|orange,navel orange,mandarin,citrus|K|tree|sun|15x12|E|glossy dark green|3-4 white|-|12-3 orange fruit|T|-|M|Citrus spp.
+Avocado|Persea americana|-|K|tree|sun|30x25|E|large dark green|-|-|-|T|-|M|Persea americana
+Peach tree|Prunus persica|peach,nectarine|K|tree|sun|15x15|D|green|3 pink|yellow|-|T|-|M|Prunus spp. peach (flowering peach)
+Plum tree|Prunus domestica|plum,apricot,fruit tree|K|tree|sun|15x15|D|green|2-3 white|yellow|-|T|-|NR|fruit trees are not rated by WUCOLS
+Persimmon|Diospyros kaki|-|K|tree|sun|20x20|D|glossy green|-|orange|10-12 orange fruit|?|-|M|Diospyros kaki
+Japanese black pine|Pinus thunbergii|pine|K|tree|sun|20x20|E|dark green needles|-|-|-|?|-|M|Pinus thunbergii
+Leyland cypress|x Cupressocyparis leylandii|leyland|K|tree|sun|50x15|E|soft green|-|-|-|?|-|NA|X Cupressocyparis leylandii ssp. and cvs.
+Arborvitae|Thuja occidentalis|thuja|K|shrub|sun|15x5|E|green flat sprays|-|-|-|?|-|M|Thuja occidentalis ssp. and cvs.
+Juniper|Juniperus chinensis|juniper|K|shrub|sun|6x6|E|green or blue scale-like|-|-|-|?|-|LO|Juniperus spp. and cvs.
+Sago palm|Cycas revoluta|sago|P|shrub|sun-part|4x5|E|stiff glossy fronds|-|-|-|T|-|M|Cycas revoluta
+# --- water-wise shrubs ---
+Howard McMinn manzanita|Arctostaphylos densiflora 'Howard McMinn'|manzanita|W|shrub|sun|6x7|E|small glossy green|1-3 pale pink bells|-|1-12 red-brown bark|?|-|LO|Arctostaphylos densiflora and ssp. and cvs.
+Sunset manzanita|Arctostaphylos 'Sunset'|manzanita|W|shrub|sun|5x6|E|green, coppery new growth|1-3 white-pink bells|-|1-12 red-brown bark|?|-|LO|Arctostaphylos 'Sunset'
+Pacific Mist manzanita|Arctostaphylos 'Pacific Mist'|manzanita|W|groundcover|sun|2x8|E|gray-green|2-3 few white bells|-|1-12 red-brown stems|?|-|M|Arctostaphylos 'Pacific Mist'
+Emerald Carpet manzanita|Arctostaphylos 'Emerald Carpet'|manzanita|W|groundcover|sun-part|1x6|E|bright green|2-3 small pink bells|-|-|?|-|M|Arctostaphylos 'Emerald Carpet'
+Ray Hartman ceanothus|Ceanothus 'Ray Hartman'|California lilac,ceanothus|W|shrub|sun|15x15|E|large glossy green|3-4 blue|-|-|?|-|LO|Ceanothus 'Ray Hartman'
+Concha ceanothus|Ceanothus 'Concha'|California lilac,ceanothus|W|shrub|sun|6x8|E|dark green|3-4 deep blue|-|-|?|-|LO|Ceanothus 'Concha'
+Julia Phelps ceanothus|Ceanothus 'Julia Phelps'|California lilac,ceanothus|W|shrub|sun|6x8|E|small dark green|3-4 indigo blue|-|-|?|-|LO|Ceanothus 'Julia Phelps'
+Dark Star ceanothus|Ceanothus 'Dark Star'|California lilac,ceanothus|W|shrub|sun|6x8|E|tiny dark green|3-4 cobalt blue|-|-|?|-|LO|Ceanothus 'Dark Star'
+Yankee Point ceanothus|Ceanothus griseus var. horizontalis 'Yankee Point'|California lilac,ceanothus|W|groundcover|sun|3x10|E|glossy green|3-4 medium blue|-|-|?|-|LO|Ceanothus griseus
+Valley Violet ceanothus|Ceanothus maritimus 'Valley Violet'|California lilac,ceanothus|W|groundcover|sun|2x5|E|small gray-green|2-3 violet|-|-|?|-|LO|Ceanothus maritimus 'Valley Violet'
+Toyon|Heteromeles arbutifolia|Christmas berry,California holly|W|shrub|sun-part|12x10|E|dark green toothed|6-7 white clusters|-|11-1 bright red berries|?|-|VL|Heteromeles arbutifolia ssp. and cvs.
+Coffeeberry|Frangula californica 'Eve Case'|Eve Case coffeeberry|W|shrub|sun-part|6x6|E|glossy dark green|-|-|8-10 red-to-black berries|?|-|LO|Frangula californica ssp. and cvs.
+Cleveland sage|Salvia clevelandii|Allen Chickering sage,Winnifred Gilman sage|W|shrub|sun|4x5|E|gray-green aromatic|5-6 lavender-blue whorls|-|7-10 dry seed whorls on stems|?|-|LO|Salvia clevelandii ssp., cvs. and hybrids
+Autumn sage|Salvia greggii|Texas sage,salvia greggii|W|shrub|sun|3x3|E|small green|4-11 red, pink or white|-|-|?|-|LO|Salvia greggii ssp., cvs. and hybrids
+Hot Lips sage|Salvia microphylla 'Hot Lips'|hot lips salvia|W|shrub|sun-part|3x4|E|small green|4-11 red and white|-|-|?|-|LO|Salvia microphylla ssp. and cvs.
+Mexican bush sage|Salvia leucantha|Mexican sage|W|shrub|sun|4x5|WD|gray-green|8-12 purple velvet spikes|-|-|?|-|LO|Salvia leucantha ssp. and cvs.
+Black sage|Salvia mellifera|-|W|shrub|sun|4x5|E|dark green|4-5 pale blue|-|6-10 dry seed whorls|?|-|VL|Salvia mellifera ssp. and cvs.
+White sage|Salvia apiana|-|W|shrub|sun|4x5|E|silvery white|4-6 white spikes|-|-|?|-|LO|Salvia apiana
+Russian sage|Salvia yangii|perovskia|W|perennial|sun|4x4|WD|silver-gray|6-9 lavender-blue haze|-|-|?|-|LO|Perovskia spp. and cvs.
+Upright rosemary|Salvia rosmarinus 'Tuscan Blue'|rosemary|W|shrub|sun|5x4|E|dark green needle-like|1-4 blue|-|-|S|-|LO|Rosmarinus officinalis 'Tuscan Blue'
+Trailing rosemary|Salvia rosmarinus 'Prostratus'|creeping rosemary|W|groundcover|sun|2x6|E|dark green needle-like|1-4 pale blue|-|-|S|-|LO|Rosmarinus officinalis 'Prostratus'
+Grosso lavender|Lavandula x intermedia 'Grosso'|lavender,lavandin|W|shrub|sun|3x3|E|gray-green|6-7 purple spikes|-|-|T|-|LO|Lavandula spp. and cvs.
+Spanish lavender|Lavandula stoechas|lavender|W|shrub|sun|2x3|E|gray-green|3-6 purple with petal flags|-|-|T|-|LO|Lavandula stoechas ssp. and cvs.
+English lavender|Lavandula angustifolia 'Munstead'|lavender|W|shrub|sun|2x2|E|gray-green|5-7 lavender-blue|-|-|T|-|LO|Lavandula angustifolia ssp. and cvs.
+California buckwheat|Eriogonum fasciculatum|buckwheat|W|shrub|sun|3x4|E|fine dark green|5-8 white-pink|-|8-12 rust-brown dry flowers|?|-|VL|Eriogonum fasciculatum ssp. and cvs.
+St. Catherine's lace|Eriogonum giganteum|buckwheat|W|shrub|sun|6x8|E|gray-white|6-8 white lace|-|8-12 rust-brown dry flowers|?|-|VL|Eriogonum giganteum
+Red buckwheat|Eriogonum grande var. rubescens|buckwheat|W|perennial|sun|1x2|E|gray-green|6-9 rose-pink|-|-|?|-|LO|Eriogonum grande var. rubescens
+Sulfur buckwheat|Eriogonum umbellatum|buckwheat|W|perennial|sun|1x3|E|green mats|5-7 yellow|-|8-10 rusty orange dry flowers|?|-|LO|Eriogonum umbellatum var. polyanthum
+Bush anemone|Carpenteria californica|-|W|shrub|part|6x5|E|dark green|5-6 white|-|-|?|-|LO|Carpenteria californica
+Western spicebush|Calycanthus occidentalis|spice bush|W|shrub|sun-part|8x8|D|large green|5-7 maroon|yellow|-|?|-|LO|Calycanthus occidentalis
+Flannel bush|Fremontodendron californicum|fremontia|W|shrub|sun|15x12|E|fuzzy gray-green|4-6 big yellow|-|-|?|-|VL|Fremontodendron spp. and cvs.
+Pigeon Point coyote brush|Baccharis pilularis 'Pigeon Point'|coyote bush|W|groundcover|sun|2x8|E|bright green|-|-|-|?|-|VL|Baccharis pilularis and ssp. and cvs.
+Oregon grape|Berberis aquifolium|mahonia|W|shrub|part|5x4|E|holly-like green, red in winter|3-4 yellow|-|6-8 blue berries|?|-|LO|Berberis aquifolium
+Bush germander|Teucrium fruticans|germander|W|shrub|sun|5x6|E|silver-gray|3-6 pale blue|-|-|?|-|LO|Teucrium fruticans ssp. and cvs.
+Wall germander|Teucrium chamaedrys|germander|W|perennial|sun|1x2|E|glossy green|6-8 rose-purple|-|-|?|-|LO|Teucrium chamaedrys ssp. and cvs.
+Texas ranger|Leucophyllum frutescens|Texas sage,cenizo|W|shrub|sun|6x6|E|silver-gray|7-9 lavender-pink|-|-|?|-|LO|Leucophyllum spp. and cvs.
+Jerusalem sage|Phlomis fruticosa|phlomis|W|shrub|sun|4x4|E|woolly gray-green|5-7 yellow whorls|-|8-12 brown seed whorls|?|-|LO|Phlomis fruticosa
+Little John bottlebrush|Callistemon 'Little John'|bottlebrush|W|shrub|sun|3x5|E|blue-green|3-6 red brushes|-|-|S|-|LO|Callistemon 'Little John'
+Grevillea|Grevillea 'Noellii'|-|W|shrub|sun|4x5|E|needle-like green|2-5 pink-red|-|-|?|-|LO|Grevillea spp. and cvs.
+Coast rosemary|Westringia fruticosa|westringia|W|shrub|sun|5x6|E|gray-green|3-9 small white|-|-|?|-|LO|Westringia fruticosa and hybrids and cvs.
+New Zealand flax|Phormium tenax|phormium|W|perennial|sun|5x4|E|bronze, red or striped blades|-|-|-|?|-|LO|Phormium tenax
+Rockrose|Cistus x purpureus|cistus|W|shrub|sun|4x4|E|gray-green|4-6 magenta|-|-|?|-|LO|Cistus spp. and cvs.
+Sageleaf rockrose|Cistus salviifolius|cistus|W|groundcover|sun|2x5|E|gray-green|4-5 white|-|-|?|-|LO|Cistus spp. and cvs.
+Lavender cotton|Santolina chamaecyparissus|santolina|W|shrub|sun|2x3|E|silver-gray|6-7 yellow buttons|-|-|?|-|LO|Santolina spp. and cvs.
+Golden currant|Ribes aureum|currant|W|shrub|sun-part|6x6|D|green|3-4 yellow|orange-red|6-7 berries|?|-|LO|Ribes aureum
+Pink flowering currant|Ribes sanguineum var. glutinosum|currant|W|shrub|part|8x6|D|green|2-3 pink clusters|yellow|-|?|-|LO|Ribes sanguineum varieties, ssp. and cvs.
+Evergreen currant|Ribes viburnifolium|currant|W|groundcover|part|3x6|E|glossy green|2-3 maroon|-|-|?|-|LO|Ribes viburnifolium and cvs.
+Bladderpod|Peritoma arborea|-|W|shrub|sun|5x5|E|gray-green|1-12 yellow|-|5-10 inflated pods|?|-|VL|Peritoma arborea (Isomeris arborea)
+Matilija poppy|Romneya coulteri|fried egg plant|W|perennial|sun|7x8|WD|gray-blue|5-7 huge white|-|-|?|-|VL|Romneya coulteri ssp. and cvs.
+Sticky monkeyflower|Diplacus aurantiacus|monkeyflower,mimulus|W|shrub|sun-part|3x3|E|sticky dark green|4-7 orange|-|-|?|-|LO|Mimulus aurantiacus and cvs. (Diplacus aurantiacus)
+Cape plumbago|Plumbago auriculata|plumbago|W|shrub|sun|6x8|E|light green|5-11 sky blue|-|-|?|-|M|Plumbago auriculata (capensis) ssp. and cvs.
+Lantana|Lantana camara|-|W|shrub|sun|3x4|WD|green|5-11 yellow, orange or pink|-|-|T|watch|LO|Lantana camara ssp. and cvs.
+Trailing lantana|Lantana montevidensis|lantana|W|groundcover|sun|1x4|WD|green|5-11 lavender|-|-|T|-|LO|Lantana montevidensis ssp. and cvs.
+Bougainvillea|Bougainvillea spectabilis|-|W|vine|sun|20x15|E|green|5-11 magenta|-|-|?|-|LO|Bougainvillea spp. and cvs.
+Oleander|Nerium oleander|-|W|shrub|sun|10x10|E|long dark green|5-10 pink, red or white|-|-|T|-|VL|Nerium oleander ssp. and cvs.
+Smoke tree|Cotinus coggygria|smokebush|W|shrub|sun|12x12|D|purple or green|6-7 smoky pink plumes|orange-red|-|?|-|LO|Cotinus coggygria ssp. and cvs.
+Myrtle|Myrtus communis|-|W|shrub|sun|5x5|E|small glossy green|6-7 white|-|-|?|-|LO|Myrtus communis ssp. and cvs.
+Pyracantha|Pyracantha 'Mohave'|firethorn|K|shrub|sun|10x10|E|green, thorny|4 white|-|9-1 orange-red berries|?|limited|LO|Pyracantha spp. and cvs.
+Cotoneaster|Cotoneaster lacteus|-|K|shrub|sun|8x8|E|green|5 white|-|10-1 red berries|?|moderate|M|Cotoneaster coriaceus (Cotoneaster lacteus)
+# --- succulents ---
+Red yucca|Hesperaloe parviflora|hesperaloe|W|succulent|sun|3x4|E|blue-green grassy leaves|5-9 coral-red spikes|-|-|?|-|LO|Hesperaloe parviflora
+Desert spoon|Dasylirion wheeleri|sotol|W|succulent|sun|4x4|E|blue-gray spiky|-|-|-|?|-|VL|Dasylirion spp. and cvs.
+Blue Glow agave|Agave 'Blue Glow'|agave|W|succulent|sun|2x2|E|blue-green with red edges|-|-|-|?|-|VL|Agave x 'Blue Glow'
+Century plant|Agave americana|agave|W|succulent|sun|5x8|E|gray-blue|-|-|-|?|-|VL|Agave americana
+Parry's agave|Agave parryi|agave|W|succulent|sun|2x2|E|gray artichoke-like|-|-|-|?|-|VL|Agave parryi
+Coral aloe|Aloe striata|aloe|W|succulent|sun|2x2|E|pale gray-green|2-4 coral-orange|-|-|T|-|LO|Aloe spp. and cvs.
+Blue Elf aloe|Aloe 'Blue Elf'|aloe|W|succulent|sun|2x2|E|blue-gray|12-3 orange-red|-|-|T|-|LO|Aloe spp. and cvs.
+Autumn Joy sedum|Hylotelephium 'Autumn Joy'|stonecrop,sedum|W|perennial|sun|2x2|WD|fleshy blue-green|8-10 pink turning rust|-|10-2 dry brown flower heads|S|-|LO|Hylotelephium spp. and cvs.
+Angelina stonecrop|Sedum rupestre 'Angelina'|sedum,stonecrop|W|groundcover|sun|0.5x2|E|chartreuse, orange-tinted in winter|6-7 yellow|-|-|S|-|LO|Sedum spp. and cvs.
+Hens and chicks|Echeveria spp.|echeveria|W|succulent|sun-part|0.5x1|E|blue-gray rosettes|6-8 coral|-|-|S|-|LO|Echeveria spp. and cvs.
+Blue chalk sticks|Curio repens|senecio|W|groundcover|sun|1x3|E|powder-blue fingers|-|-|-|?|-|U|Senecio mandraliscae (Kleinia mandraliscae)
+Chalk dudleya|Dudleya pulverulenta|dudleya|W|succulent|sun-part|1x1|SD|chalky white rosettes|5-7 red|-|-|?|-|VL|Dudleya spp. and cvs.
+Hardy ice plant|Delosperma cooperi|ice plant|W|groundcover|sun|0.5x2|E|fleshy green|5-9 magenta|-|-|?|-|LO|Delosperma cooperi ssp. and cvs.
+Jade plant|Crassula ovata|jade|W|succulent|sun-part|4x3|E|fleshy jade-green|11-2 white-pink|-|-|T|-|LO|Crassula spp.
+Aeonium|Aeonium arboreum|-|W|succulent|sun-part|3x3|E|green or purple rosettes|1-3 yellow|-|-|?|-|LO|Aeonium spp. and cvs.
+Yucca|Yucca filamentosa|Adam's needle|W|succulent|sun|3x3|E|green sword leaves|6-7 white bells|-|-|T|-|LO|Yucca filamentosa ssp. and cvs.
+# --- perennials ---
+California fuchsia|Epilobium canum|zauschneria,hummingbird trumpet|W|perennial|sun|2x3|WD|gray-green|8-10 scarlet trumpets|-|-|?|-|LO|Epilobium (Zauschneria) spp. and cvs.
+Common yarrow|Achillea millefolium|yarrow|W|perennial|sun|2x2|E|ferny green|4-7 white or pink flat heads|-|8-10 brown dry flower heads|T|-|LO|Achillea millefolium
+Moonshine yarrow|Achillea 'Moonshine'|yarrow|W|perennial|sun|2x2|E|ferny silver|5-8 yellow flat heads|-|-|T|-|LO|Achillea 'Moonshine'
+Margarita BOP penstemon|Penstemon heterophyllus 'Margarita BOP'|penstemon,beardtongue|W|perennial|sun|2x2|E|narrow green|4-6 blue-purple|-|-|?|-|LO|Penstemon heterophyllus 'Margarita BOP'
+Red Rocks penstemon|Penstemon x mexicali 'Red Rocks'|penstemon,beardtongue|W|perennial|sun|2x2|E|green|5-10 rose-pink|-|-|?|-|LO|Penstemon x mexicali and cvs.
+Gaura|Oenothera lindheimeri|whirling butterflies|W|perennial|sun|3x3|WD|green|5-10 white or pink|-|-|?|-|LO|Gaura lindheimeri ssp. and cvs.
+Blanket flower|Gaillardia x grandiflora|gaillardia|W|perennial|sun|2x2|WD|gray-green|5-10 red and yellow daisies|-|-|?|-|LO|Gaillardia x grandiflora ssp. and cvs.
+Coreopsis|Coreopsis grandiflora|tickseed|W|perennial|sun|2x2|WD|green|5-8 golden yellow|-|-|S|-|M|Coreopsis grandiflora
+Walker's Low catmint|Nepeta x faassenii 'Walker's Low'|catmint,nepeta|W|perennial|sun|2x3|WD|gray-green|4-9 lavender-blue|-|-|T|-|LO|Nepeta x faassenii
+Kangaroo paw|Anigozanthos flavidus|-|W|perennial|sun|3x2|E|strappy green|4-8 red, orange or yellow|-|-|?|-|LO|Anigozanthos flavidus
+Society garlic|Tulbaghia violacea|-|W|perennial|sun|2x2|E|gray-green grassy|4-10 lavender clusters|-|-|?|-|LO|Tulbaghia violacea
+Lamb's ear|Stachys byzantina|-|W|perennial|sun|1x2|E|woolly silver|5-6 purple spikes|-|-|?|-|LO|Stachys byzantina
+Seaside daisy|Erigeron glaucus|-|W|perennial|sun-part|1x2|E|gray-green|4-8 lavender daisies|-|-|?|-|LO|Erigeron glaucus ssp. and cvs.
+Santa Barbara daisy|Erigeron karvinskianus|fleabane|W|groundcover|sun-part|1x3|E|small green|3-11 white-pink daisies|-|-|?|-|LO|Erigeron karvinskianus
+De La Mina verbena|Verbena lilacina 'De La Mina'|verbena|W|perennial|sun|2x3|E|fine green|3-10 purple|-|-|?|-|LO|Verbena lilacina 'De La Mina'
+Homestead Purple verbena|Verbena canadensis 'Homestead Purple'|verbena|W|groundcover|sun|1x3|E|green|4-10 purple|-|-|?|-|LO|Verbena canadensis 'Homestead'
+California aster|Symphyotrichum chilense|aster|W|perennial|sun|2x3|WD|green|8-10 lavender daisies|-|-|?|-|LO|Symphyotrichum chilense (Aster chilensis) ssp. and cvs.
+Goldenrod|Solidago velutina ssp. californica|-|W|perennial|sun|3x3|WD|green|8-10 golden plumes|-|-|?|-|LO|Solidago velutina californica
+Mediterranean spurge|Euphorbia characias|euphorbia|W|perennial|sun|4x4|E|blue-green|2-5 chartreuse heads|-|-|T|-|LO|Euphorbia characias wulfenii
+Lion's tail|Leonotis leonurus|-|W|shrub|sun|6x4|WD|green|8-11 orange whorls|-|-|?|-|LO|Leonotis leonurus
+Bulbine|Bulbine frutescens|-|W|perennial|sun|1x2|E|fleshy green grassy|3-10 yellow-orange|-|-|?|-|LO|Bulbine frutescens and ssp. and cvs.
+Red hot poker|Kniphofia uvaria|torch lily|W|perennial|sun|3x2|E|strappy green|5-7 orange-red torches|-|-|?|-|M|Kniphofia uvaria hybrids and cvs.
+Kent Beauty oregano|Origanum 'Kent Beauty'|ornamental oregano|W|perennial|sun|0.5x1|WD|blue-green|6-8 pink bracts|-|-|?|-|LO|Origanum spp. and cvs.
+Creeping thyme|Thymus serpyllum|thyme|W|groundcover|sun|0.2x2|E|tiny green|5-7 pink-purple|-|-|S|-|M|Thymus spp. and cvs.
+Dymondia|Dymondia margaretae|silver carpet|W|groundcover|sun|0.2x2|E|gray-green|6-8 small yellow|-|-|?|-|LO|Dymondia margaretae
+Silver bush lupine|Lupinus albifrons|lupine|W|shrub|sun|4x4|E|silver|3-5 blue-purple spikes|-|-|?|-|LO|Lupinus albifrons
+Hummingbird sage|Salvia spathacea|pitcher sage|W|perennial|part|2x3|E|large green aromatic|3-5 magenta|-|-|?|-|LO|Salvia spathacea and cvs.
+Bee's Bliss sage|Salvia 'Bee's Bliss'|creeping sage|W|groundcover|sun|1x6|E|gray-green|4-6 lavender|-|-|?|-|LO|Salvia 'Bee's Bliss'
+Douglas iris|Iris douglasiana|Pacific Coast iris,native iris|W|perennial|part|1x2|E|strappy green|3-5 blue-purple|-|-|T|-|LO|Iris douglasiana
+Pacific Coast iris|Iris Pacific Coast hybrids|native iris|P|perennial|part|1x2|E|strappy green|3-5 purple, yellow or white|-|-|T|-|M|Iris Pacific Coast hybrids
+Bearded iris|Iris germanica|iris|P|perennial|sun|3x2|E|gray-green swords|4-5 many colors|-|-|T|-|LO|Iris germanica
+Island alum root|Heuchera maxima|coral bells|W|perennial|shade|1x2|E|round green|2-4 white sprays|-|-|S|-|LO|Heuchera maxima
+Coral bells|Heuchera hybrids|heuchera|P|perennial|part|1x1|E|purple, lime or bronze|4-6 small pink|-|-|S|-|M|Heuchera hybrids, ssp. and cvs.
+Blue-eyed grass|Sisyrinchium bellum|-|W|perennial|sun-part|1x1|SD|grass-like green|3-5 blue-purple|-|-|?|-|LO|Sisyrinchium bellum ssp. and cvs.
+California poppy|Eschscholzia californica|poppy|W|annual|sun|1x1|A|ferny blue-green|3-6 orange|-|-|?|-|VL|Eschscholzia californica
+Silver carpet aster|Lessingia filaginifolia 'Silver Carpet'|California beach aster|W|groundcover|sun|0.5x4|E|silver-gray|6-9 lavender|-|-|?|-|M|Lessingia filaginifolia 'Silver Carpet'
+Snow in summer|Cerastium tomentosum|-|W|groundcover|sun|0.5x2|E|silver-gray|4-6 white|-|-|?|-|LO|Cerastium tomentosum
+Trailing African daisy|Osteospermum fruticosum|osteospermum|W|groundcover|sun|1x3|E|green|11-5 white or purple daisies|-|-|?|-|LO|Osteospermum spp. and cvs.
+Mexican evening primrose|Oenothera speciosa|pink evening primrose|W|groundcover|sun|1x3|WD|green|4-7 pale pink cups|-|-|?|-|LO|Oenothera speciosa
+# --- grasses ---
+Deer grass|Muhlenbergia rigens|deergrass|W|grass|sun|4x4|E|fine gray-green|8-10 tan flower spikes|-|9-2 tan spikes|?|-|LO|Muhlenbergia rigens
+California fescue|Festuca californica|-|W|grass|part|2x2|E|blue-green|5-6 tan|-|-|?|-|LO|Festuca californica ssp. and cvs.
+Blue grama|Bouteloua gracilis 'Blonde Ambition'|blonde ambition|W|grass|sun|2x2|WD|blue-green|7-9 chartreuse eyelash flags|-|10-2 blonde seed flags|?|-|LO|Bouteloua gracilis and ssp. and cvs.
+Breeze dwarf mat rush|Lomandra longifolia 'Breeze'|lomandra|W|grass|sun-part|3x3|E|fine green|3-4 small yellow|-|-|?|-|M|Lomandra longifolia 'LM300' (Breeze)
+Purple needlegrass|Stipa pulchra|nassella|W|grass|sun|2x2|SD|green|3-5 purple awns|-|-|?|-|VL|Stipa pulchra (Nassella pulchra)
+Blue fescue|Festuca glauca|-|W|grass|sun|1x1|E|icy blue|5-6 tan spikes|-|-|?|-|LO|Festuca glauca ssp. and cvs.
+Blue oat grass|Helictotrichon sempervirens|-|W|grass|sun|2x2|E|steel blue|6-7 tan spikes|-|-|?|-|LO|Helictotrichon sempervirens and cvs.
+Pink muhly|Muhlenbergia capillaris|pink muhly grass|W|grass|sun|3x3|WD|green|9-11 cotton-candy pink haze|-|11-2 tan seed haze|?|-|M|Muhlenbergia capillaris ssp. and cvs.
+Pine muhly|Muhlenbergia dubia|-|W|grass|sun|2x2|E|fine green|8-10 tan spikes|-|-|?|-|LO|Muhlenbergia dubia
+Lindheimer's muhly|Muhlenbergia lindheimeri|-|W|grass|sun|4x4|E|blue-gray|9-11 silver plumes|-|-|?|-|LO|Muhlenbergia lindheimeri ssp. and cvs.
+Canyon Prince wild rye|Elymus condensatus 'Canyon Prince'|giant wild rye|W|grass|sun|3x3|E|silver-blue|6-7 tan spikes|-|-|?|-|LO|Leymus (Elymus) condensatus 'Canyon Prince'
+Little bluestem|Schizachyrium scoparium|-|W|grass|sun|3x2|WD|blue-green|8-9 fluffy silver|copper-orange|-|?|-|LO|Schizachyrium scoparium ssp. and cvs.
+Purple fountain grass|Cenchrus x advena 'Rubrum'|fountain grass,pennisetum|P|grass|sun|4x4|WD|burgundy|7-10 burgundy plumes|-|-|?|-|LO|Pennisetum x advena (P. setaceum hybrids)
+Mexican feather grass|Nassella tenuissima|stipa,ponytail grass|P|grass|sun|2x2|E|fine green turning blonde|5-7 blonde|-|-|?|limited|LO|Stipa tenuissima (Nassella tenuissima)
+Pampas grass|Cortaderia selloana|-|P|grass|sun|10x8|E|green|8-10 big white plumes|-|-|S|high|LO|Cortaderia selloana ssp. and cvs.
+Karl Foerster feather reed grass|Calamagrostis x acutiflora 'Karl Foerster'|feather reed grass|P|grass|sun|5x2|WD|green|6-7 pink-tan plumes|-|8-1 tan plumes|?|-|LO|Calamagrostis x acutiflora and cvs.
+Maiden grass|Miscanthus sinensis|miscanthus|P|grass|sun|6x4|WD|green|9-10 silver plumes|tan|11-2 tan plumes|?|-|M|Miscanthus sinensis ssp. and cvs.
+Japanese forest grass|Hakonechloa macra 'Aureola'|hakone grass|P|grass|shade|1x2|WD|gold and green|-|orange|-|?|-|M|Hakonechloa macra and cvs.
+Berkeley sedge|Carex divulsa|carex|W|grass|sun-part|1x2|E|dark green|-|-|-|?|-|LO|Carex divulsa (Carex tumulicola)
+Dune sedge|Carex pansa|carex,lawn substitute|W|grass|sun-part|0.5x1|E|green|-|-|-|?|-|M|Carex pansa
+# --- lawns ---
+Tall fescue lawn|Festuca arundinacea|lawn,grass,turf,fescue|P|lawn|sun-part|0.3x0|LC|green|-|-|-|?|-|NR|lawns are not rated by WUCOLS; cool-season turf needs high water
+Bermuda grass lawn|Cynodon dactylon|lawn,grass,turf,bermuda|P|lawn|sun|0.2x0|LW|green|-|-|-|?|moderate|NR|lawns are not rated by WUCOLS; warm-season turf needs moderate water
+Kurapia|Lippia nodiflora 'Kurapia'|lawn substitute,phyla|W|lawn|sun|0.2x0|LW|green|5-10 small white|-|-|?|-|LO|Phyla nodiflora (Lippia nodiflora) cvs.
+UC Verde buffalo grass|Bouteloua dactyloides 'UC Verde'|buffalo grass,buffalograss|W|lawn|sun|0.3x0|LW|gray-green|-|-|-|?|-|NR|not rated by WUCOLS; warm-season turf
+Dichondra|Dichondra repens|-|P|lawn|part|0.2x0|E|round green|-|-|-|?|-|M|Dichondra micrantha
+# --- vines ---
+Lady Banks rose|Rosa banksiae|-|W|vine|sun|20x20|E|green|4 yellow or white clusters|-|-|S|-|LO|Rosa banksiae
+California wild grape|Vitis californica 'Roger's Red'|wild grape|W|vine|sun|20x20|D|green|-|scarlet red|-|T|-|VL|Vitis californica
+Dutchman's pipe|Aristolochia californica|-|W|vine|part|12x10|D|heart-shaped green|1-3 purple pipes|yellow|-|?|-|LO|Aristolochia californica
+Star jasmine|Trachelospermum jasminoides|confederate jasmine,jasmine|P|vine|sun-part|20x10|E|glossy dark green|4-6 white fragrant stars|-|-|S|-|M|Trachelospermum jasminoides and cvs.
+Purple coral pea|Hardenbergia violacea|lilac vine|W|vine|sun-part|10x10|E|green|1-4 purple|-|-|?|-|M|Hardenbergia violacea
+Wisteria|Wisteria sinensis|-|P|vine|sun|30x20|D|green|3-4 purple hanging clusters|yellow|-|T|-|LO|Wisteria spp. and cvs.
+Boston ivy|Parthenocissus tricuspidata|-|P|vine|sun-part|40x20|D|glossy green|-|red|-|?|-|M|Parthenocissus tricuspidata
+Creeping fig|Ficus pumila|-|P|vine|sun-part|20x10|E|small green|-|-|-|?|-|M|Ficus pumila (repens)
+English ivy|Hedera helix|ivy|P|vine|part|1x20|E|dark green|-|-|-|T|high|M|Hedera helix
+Big periwinkle|Vinca major|vinca,periwinkle|P|groundcover|part|1x6|E|glossy green|3-5 blue|-|-|T|moderate|LO|Vinca major
+Passion vine|Passiflora caerulea|passion flower|P|vine|sun|20x10|E|green|5-10 blue-white|-|-|?|-|M|Passiflora spp. and cvs.
+# --- popular shrubs and perennials ---
+Hydrangea|Hydrangea macrophylla|bigleaf hydrangea|P|shrub|part|5x5|D|large green|6-8 big blue or pink balls|-|9-11 dry papery flower heads|T|-|H|Hydrangea macrophylla and cvs.
+Azalea|Rhododendron indicum|-|P|shrub|part|4x4|E|small dark green|3-4 pink, red or white|-|-|T|-|M|Rhododendron spp.
+Rhododendron|Rhododendron hybrids|-|P|shrub|part|6x6|E|large leathery green|4-5 big pink or purple|-|-|T|-|M|Rhododendron hybrid cvs.
+Camellia|Camellia japonica|-|P|shrub|part|8x6|E|glossy dark green|1-3 pink, red or white|-|-|S|-|M|Camellia japonica
+Sasanqua camellia|Camellia sasanqua|camellia|P|shrub|sun-part|8x6|E|glossy dark green|10-12 pink or white|-|-|S|-|M|Camellia sasanqua
+Gardenia|Gardenia jasminoides|-|P|shrub|part|4x4|E|glossy dark green|5-7 white fragrant|-|-|T|-|M|Gardenia spp. and cvs.
+Boxwood|Buxus microphylla var. japonica|buxus|P|shrub|sun-part|4x4|E|small glossy green|-|-|-|T|-|M|Buxus microphylla japonica
+Hybrid tea rose|Rosa hybrids|rose,roses|P|shrub|sun|5x3|D|green|4-11 many colors|-|1-2 pruned back to bare canes|S|-|M|Rosa hybrids, bush
+Iceberg rose|Rosa 'Iceberg'|floribunda rose,rose|P|shrub|sun|4x4|D|green|4-11 white clusters|-|1-2 pruned back to bare canes|S|-|M|Rosa hybrids, bush
+Knock Out rose|Rosa 'Radrazz'|knockout rose,rose|P|shrub|sun|4x4|D|green|4-11 cherry red|-|1-2 pruned back to bare canes|S|-|M|Rosa hybrids, bush
+Heavenly bamboo|Nandina domestica|nandina|P|shrub|sun-part|5x3|E|green, red in fall and winter|5-6 white|-|11-2 red berries|T|-|LO|Nandina domestica and cvs.
+Indian hawthorn|Rhaphiolepis indica|rhaphiolepis|P|shrub|sun|4x4|E|leathery green|3-4 pink or white|-|9-12 blue-black berries|?|-|M|Rhaphiolepis indica ssp. and cvs.
+Wheeler's dwarf pittosporum|Pittosporum tobira 'Wheeler's Dwarf'|pittosporum|P|shrub|sun-part|2x4|E|glossy green|4 white fragrant|-|-|S|-|M|Pittosporum tobira and cvs.
+Silver sheen pittosporum|Pittosporum tenuifolium 'Silver Sheen'|pittosporum|K|shrub|sun-part|15x6|E|small light green|-|-|-|?|-|M|Pittosporum tenuifolium ssp. and cvs.
+Red tip photinia|Photinia x fraseri|photinia|K|shrub|sun|12x10|E|green, red new growth|3-4 white|-|-|?|-|M|Photinia x fraseri
+Privet|Ligustrum japonicum|ligustrum|K|shrub|sun-part|10x8|E|glossy green|5-6 white|-|9-1 blue-black berries|T|-|LO|Ligustrum japonicum
+English laurel|Prunus laurocerasus|cherry laurel|K|shrub|sun-part|15x10|E|large glossy green|4 white spikes|-|-|T|-|M|Prunus laurocerasus
+Podocarpus|Podocarpus macrophyllus|yew pine|K|shrub|sun-part|15x6|E|narrow dark green|-|-|-|T|-|M|Podocarpus macrophyllus
+Holly|Ilex aquifolium|-|K|shrub|sun-part|15x10|E|spiny glossy green|-|-|11-2 red berries|T|limited|M|Ilex aquifolium
+Loropetalum|Loropetalum chinense var. rubrum|fringe flower|P|shrub|sun-part|5x5|E|burgundy|2-4 hot pink fringe|-|-|?|-|M|Loropetalum chinense and cvs.
+Glossy abelia|Abelia x grandiflora|abelia|P|shrub|sun-part|5x5|E|glossy green, bronze in winter|6-10 white-pink|-|-|?|-|M|Abelia x grandiflora ssp. and cvs.
+Escallonia|Escallonia x exoniensis|-|P|shrub|sun|6x6|E|glossy green|5-9 pink|-|-|?|-|M|Escallonia spp. and cvs.
+Euonymus|Euonymus japonicus|-|P|shrub|sun-part|8x5|E|glossy green or variegated|-|-|-|T|-|LO|Euonymus japonicus
+Laurustinus|Viburnum tinus|viburnum|P|shrub|sun-part|8x6|E|dark green|12-3 white clusters|-|3-5 metallic blue berries|?|-|M|Viburnum tinus
+Hebe|Hebe 'Patty's Purple'|veronica|P|shrub|sun-part|3x3|E|small green|6-9 purple spikes|-|-|?|-|M|Hebe spp.
+Rose of Sharon|Hibiscus syriacus|hibiscus,althea|P|shrub|sun|10x6|D|green|7-9 pink, purple or white|yellow|-|?|-|M|Hibiscus syriacus
+Tropical hibiscus|Hibiscus rosa-sinensis|hibiscus|P|shrub|sun|6x5|E|glossy green|5-10 big red or pink|-|-|S|-|M|Hibiscus rosa-sinensis
+Lilac|Syringa vulgaris|-|P|shrub|sun|10x8|D|green|4 purple fragrant|-|-|?|-|M|Syringa vulgaris
+Fuchsia|Fuchsia hybrids|-|P|shrub|shade|3x3|WD|green|5-10 pink and purple bells|-|-|S|-|M|Fuchsia hybrids
+Bird of paradise|Strelitzia reginae|-|P|perennial|sun|4x4|E|paddle-shaped blue-green|10-5 orange and blue|-|-|T|-|M|Strelitzia reginae
+Canna|Canna x generalis|canna lily|P|perennial|sun|4x2|WD|large green or bronze|6-10 red, orange or yellow|-|-|S|-|M|Canna spp.
+Calla lily|Zantedeschia aethiopica|calla|P|perennial|part|3x2|E|arrow-shaped green|3-5 white|-|-|T|-|M|Zantedeschia aethiopica
+Lily of the Nile|Agapanthus africanus|agapanthus|P|perennial|sun-part|3x2|E|strappy green|6-7 blue or white globes|-|-|?|-|LO|Agapanthus africanus
+Daylily|Hemerocallis hybrids|-|P|perennial|sun|2x2|E|strappy green|5-7 orange, yellow or red|-|-|T|-|M|Hemerocallis spp. and cvs.
+Shasta daisy|Leucanthemum x superbum|daisy|P|perennial|sun|3x2|WD|green|5-8 white daisies|-|-|?|-|M|Leucanthemum x superbum
+May Night salvia|Salvia nemorosa 'May Night'|meadow sage|P|perennial|sun|2x2|WD|green|4-9 violet spikes|-|-|?|-|M|Salvia nemorosa and cvs.
+Purple coneflower|Echinacea purpurea|coneflower,echinacea|P|perennial|sun|3x2|WD|green|6-8 pink-purple|-|9-12 dark seed cones|?|-|M|Echinacea spp. and cvs.
+Black-eyed Susan|Rudbeckia hirta|rudbeckia|P|perennial|sun|2x2|WD|green|6-9 golden yellow|-|10-12 dark seed heads|?|-|M|Rudbeckia spp. and cvs.
+Foxglove|Digitalis purpurea|-|P|perennial|part|4x2|WD|large green|4-6 purple or pink spikes|-|-|T|-|H|Digitalis purpurea cvs.
+Hosta|Hosta hybrids|plantain lily|P|perennial|shade|2x3|WD|large green or blue|6-8 lavender|-|-|T|-|M|Hosta spp.
+Geranium|Pelargonium x hortorum|pelargonium,zonal geranium|P|perennial|sun|2x2|E|round green|3-11 red, pink or white|-|-|T|-|LO|Pelargonium x hortorum and cvs.
+Impatiens|Impatiens walleriana|-|P|annual|shade|1x1|AW|green|5-10 many colors|-|-|S|-|NR|bedding annuals are not rated by WUCOLS
+Petunia|Petunia x hybrida|-|P|annual|sun|1x2|AW|green|4-10 many colors|-|-|S|-|NR|bedding annuals are not rated by WUCOLS
+Marigold|Tagetes erecta|-|P|annual|sun|2x1|AW|ferny green|5-10 orange or yellow|-|-|?|-|NR|bedding annuals are not rated by WUCOLS
+Zinnia|Zinnia elegans|-|P|annual|sun|2x1|AW|green|6-10 many colors|-|-|S|-|NR|bedding annuals are not rated by WUCOLS
+Sunflower|Helianthus annuus|-|P|annual|sun|6x2|AW|large green|7-9 yellow|-|-|S|-|NR|bedding annuals are not rated by WUCOLS
+Boston fern|Nephrolepis exaltata|fern|P|perennial|shade|2x3|E|green fronds|-|-|-|S|-|M|Nephrolepis exaltata
+Western sword fern|Polystichum munitum|sword fern,fern|W|perennial|shade|3x3|E|dark green fronds|-|-|-|S|-|M|Polystichum munitum
+Japanese holly fern|Cyrtomium falcatum|holly fern,fern|W|perennial|shade|2x2|E|glossy green fronds|-|-|-|S|-|LO|Cyrtomium falcatum
+Corsican hellebore|Helleborus argutifolius|hellebore|W|perennial|shade|2x2|E|spiny blue-green|1-4 pale green|-|-|T|-|LO|Helleborus argutifolius
+Lenten rose|Helleborus orientalis|hellebore|P|perennial|shade|1x2|E|dark green|1-4 pink, purple or white|-|-|T|-|M|Helleborus orientalis and hybrids
+Bergenia|Bergenia crassifolia|pigsqueak|W|perennial|part|1x2|E|large round, red in winter|1-3 pink|-|-|?|-|LO|Bergenia crassifolia
+Japanese anemone|Anemone x hybrida|windflower|P|perennial|part|3x2|WD|green|8-10 pink or white|-|-|?|-|M|Anemone x hybrida
+Lily turf|Liriope muscari|liriope|P|groundcover|part|1x1|E|strappy dark green|7-9 purple spikes|-|-|S|-|M|Liriope spp. and cvs.
+Mondo grass|Ophiopogon japonicus|-|P|groundcover|part|0.5x1|E|fine dark green|-|-|-|?|-|M|Ophiopogon japonicus
+Gazania|Gazania linearis and hybrids|treasure flower|P|groundcover|sun|1x1|E|gray-green|3-10 orange, yellow or red|-|-|?|moderate|LO|Gazania spp. and cvs.

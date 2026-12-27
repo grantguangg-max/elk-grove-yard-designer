@@ -10,6 +10,8 @@ Routes:
   POST /api/admin/pass               {"email", "action": "grant"|"revoke", "days", "sendEmail"}
   POST /api/admin/share/remove       {"shareId"}: turn off a reported share link
   GET  /api/admin/chats              help chat conversations from the last 30 days
+  GET  /api/admin/plants             typed-in plants checked by AI (ADR-0019), pending first
+  POST /api/admin/plants             {"id", "action": "approve"|"reject"|"pending"}
 
 Payments themselves live in Stripe; this shows YardViz's side of them.
 The summary scans the table: fine at this size (a few thousand items).
@@ -23,6 +25,7 @@ import time
 import chat
 import funnel
 import passes
+import plants
 import sharing
 from common import client, email_id, json_response, log, now, table, today
 
@@ -42,6 +45,8 @@ def handler(event, context):
         "POST /api/admin/pass": change_pass,
         "POST /api/admin/share/remove": remove_share,
         "GET /api/admin/chats": chats,
+        "GET /api/admin/plants": typed_plants,
+        "POST /api/admin/plants": review_plant,
     }
     admin = _admin(event)
     if not admin:
@@ -142,7 +147,8 @@ def summary(event, admin):
             "live_shares": sum(1 for s in shares if int(s.get("expires_at", t + 1)) > t),
         },
         "today": {"designs_used": used_today, "designs_cap": int(os.environ.get("DAILY_DESIGNS_TOTAL", "20"))},
-        "funnel": {"steps": [{"name": n, "label": l} for n, l in funnel.STEPS], **funnel_rows},
+        "funnel": {"steps": [{"name": n, "label": l} for n, l in funnel.STEPS],
+                   "extras": [{"name": n, "label": l} for n, l in funnel.EXTRAS], **funnel_rows},
         "recent": [{
             "id": d["pk"][7:], "created_at": d.get("created_at"), "status": d.get("status"),
             "style": d.get("style_label"), "area": d.get("area_label"), "message": d.get("message"),
@@ -283,3 +289,59 @@ def remove_share(event, admin):
     log("admin_share_removed", admin=admin, share=share_id)
     return json_response(200, {"ok": True})
 
+
+
+# ---------------- typed-in plants (ADR-0019) ----------------
+
+PLANT_STATUSES = ("pending", "approved", "rejected")
+
+
+def _plain(value):
+    from decimal import Decimal
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_plain(v) for v in value]
+    return value
+
+
+def _typed_rows():
+    rows = []
+    for item in _scan("pk", "status", "plant", "query", "created_at", "reviewed_at"):
+        if not item["pk"].startswith("PLANT#"):
+            continue
+        plant = _plain(item.get("plant") or {})
+        plant["source"] = "ai" if item.get("status") != "approved" else "approved"
+        rows.append({"id": item["pk"][6:], "status": item.get("status", "pending"), "query": item.get("query", ""),
+                     "created_at": int(item.get("created_at", 0)), "plant": plants.typed_public(plant),
+                     "facts": {k: plant.get(k) for k in ("type", "sun", "height", "width", "leaf", "foliage", "bloom",
+                                                         "fall", "water_ai", "pet", "invasive", "note")}})
+    order = {s: i for i, s in enumerate(PLANT_STATUSES)}
+    rows.sort(key=lambda r: (order.get(r["status"], 9), -r["created_at"]))
+    return rows
+
+
+def typed_plants(event, admin):
+    return json_response(200, {"plants": _typed_rows()})
+
+
+def review_plant(event, admin):
+    body = _body(event)
+    pid, action = str(body.get("id", ""))[:70], body.get("action")
+    status = {"approve": "approved", "reject": "rejected", "pending": "pending"}.get(action)
+    if not status or not pid.startswith("x-"):
+        raise BadRequest("Choose approve, reject or pending for a typed-in plant.")
+    if not table().get_item(Key={"pk": f"PLANT#{pid}"}).get("Item"):
+        raise BadRequest("That plant isn't in the list any more.")
+    table().update_item(Key={"pk": f"PLANT#{pid}"}, UpdateExpression="SET #s = :s, reviewed_at = :t",
+                        ExpressionAttributeNames={"#s": "status"}, ExpressionAttributeValues={":s": status, ":t": now()})
+    # The picker reads one item with every approved plant (no scans on the public API).
+    approved = [r["plant"] for r in _typed_rows() if r["status"] == "approved"]
+    from decimal import Decimal
+    table().update_item(Key={"pk": "PLANTS#APPROVED"}, UpdateExpression="SET plants = :p, updated_at = :t",
+                        ExpressionAttributeValues={":p": json.loads(json.dumps(approved), parse_float=Decimal),
+                                                   ":t": now()})
+    log("admin_plant_reviewed", admin=admin, plant=pid, status=status)
+    return json_response(200, {"ok": True, "status": status, "approved": len(approved)})

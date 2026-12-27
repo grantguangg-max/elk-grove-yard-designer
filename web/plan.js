@@ -73,6 +73,16 @@
     });
     (a.materials || []).forEach(function (t) { $("#pl-materials-plan").appendChild(el("li", t)); });
     $("#pl-range").textContent = e.low ? money(e.low) + " – " + money(e.high) : "";
+    // v24.1: the same budget comparison as the result page.
+    var theBudget = "the budget (" + String(e.budget || "").replace(/^Under /, "under ") + ")";
+    var budgetText = !e.budget_status ? ""
+      : e.budget_status === "within" ? "Fits " + theBudget + "."
+      : e.budget_status === "partial" ? "Only " + money(e.low) + " – " + money(e.budget_max) + " of this range fits " + theBudget +
+        ", so the plan below starts with a first phase."
+      : e.budget_status === "edge" ? "Only the lowest estimate fits " + theBudget + ", so the plan below starts with a first phase."
+      : "Over " + theBudget + " by at least " + money(e.budget_gap_min) + ", so the plan below starts with a first phase.";
+    $("#pl-budget").textContent = budgetText;
+    $("#pl-budget").hidden = !budgetText;
     (p.estimate_parts || []).forEach(function (part) { $("#pl-parts").appendChild(row([part.label, money(part.low) + " – " + money(part.high)])); });
     $("#pl-cost-note").textContent = e.note || "";
     $("#pl-care").textContent = a.care || "";
@@ -92,6 +102,10 @@
     (shop.tips || []).forEach(function (t) { $("#pl-tips").appendChild(el("li", t)); });
 
     var box = $("#pl-rebate");
+    // v24.1: after the City's Feb 28, 2027 deadline, say so before any figure.
+    if (reb.grass_sqft > 0 && Date.now() >= Date.UTC(2027, 2, 1, 8)) {
+      box.appendChild(el("p", "The City's application deadline of February 28, 2027 has passed. Check the City's grass conversion page for a new round before you count on a rebate.", "pl-warn-note"));
+    }
     if (reb.grass_sqft > 0) {
       var t = el("table", null, "pl-table pl-rebate-table"), body = el("tbody");
       body.appendChild(row(["Grass this design replaces (estimate)", "about " + Number(reb.grass_sqft).toLocaleString() + " sq ft"]));
@@ -123,7 +137,10 @@
           var nm = document.createElement("span");
           nm.appendChild(document.createTextNode(w.botanical_name || w.name));
           if (w.botanical_name) { nm.appendChild(el("span", w.name, "pl-bot")); }
-          if (!w.eligible) { nm.appendChild(el("span", "moderate water: not eligible", "pl-warn")); }
+          if (!w.eligible) {
+            nm.appendChild(el("span", w.unchecked ? "water use not confirmed: not counted"
+              : (w.water || "not rated") + " water: not eligible", "pl-warn"));
+          }
           wb.appendChild(row([nm, w.each_sqft + " sq ft", String(w.quantity), w.eligible ? w.total_sqft + " sq ft" : "(not counted)"]));
         });
         wb.appendChild(row(["Total plant coverage", "", "", Number(reb.coverage_sqft).toLocaleString() + " sq ft"]));
@@ -149,6 +166,22 @@
     $("#pl-loading").hidden = true;
     $("#pl-actions").hidden = false;
     $("#pl-doc").hidden = false;
+    cardify();
+  }
+
+  // v24: on phones, tables with a header row read as cards: each cell shows its column name.
+  function cardify() {
+    document.querySelectorAll("table.pl-table").forEach(function (table) {
+      var heads = Array.prototype.map.call(table.querySelectorAll("thead th"), function (th) { return th.textContent; });
+      if (!heads.length) { return; }
+      table.classList.add("pl-cards");
+      table.querySelectorAll("tbody tr").forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) {
+          if (heads[i]) { td.setAttribute("data-label", heads[i]); }
+          if (!td.textContent.trim()) { td.classList.add("pl-empty"); }
+        });
+      });
+    });
   }
 
   $("#pl-print").addEventListener("click", function () { window.print(); });

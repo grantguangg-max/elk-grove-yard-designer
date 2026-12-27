@@ -5,7 +5,7 @@ only. Replace them with numbers from your landscaper interviews before showing
 estimates to real homeowners. Every number lives here so one file changes when
 the rates do.
 """
-from options import BUDGETS, CHANGE
+from options import BUDGETS, CHANGE, lawn_line
 
 # Installed cost per square foot (low, high) for a full makeover in each style.
 STYLE_RATES = {
@@ -32,16 +32,55 @@ FEATURE_ADDERS = {
 LAWN_REMOVAL_RATE = (1.5, 3.5)
 LAWN_SHARE = {"replace_all": 0.6, "replace_part": 0.3, "keep": 0.0, "no_lawn": 0.0}
 
+# How much of the yard the lawn is taken to cover. v26.6: the part that stays isn't planted, so it isn't priced.
+LAWN_COVER = 0.6
+
+CHANGE_WORDS = {"refresh": "a refresh", "balanced": "a balanced change", "makeover": "a full makeover"}
+
 MINIMUM_JOB = (3000, 5000)
 ROUND_TO = 500
 
 
+# Side yards and parkway strips cost less per square foot: simpler planting, mostly
+# gravel and paths (ADR-0020).
+AREA_FACTOR = {"left": 0.75, "right": 0.75, "strip": 0.85}
+
+
+def budget_fit(low, high, budget):
+    """How a ballpark compares with the budget's ceiling (v24.1, the launch plan's release test):
+    "within"  the whole range fits;
+    "partial" the low end is under the ceiling: show the part that fits ($low to the ceiling);
+    "edge"    the low end equals the ceiling: only the lowest estimate fits;
+    "over"    the low end is above it: show the minimum gap.
+    Anything but "within" runs past the budget, so the plan suggests a first phase."""
+    budget_max = BUDGETS.get(budget, {}).get("max")
+    if budget_max is None:
+        return {"over_budget": False, "budget_status": "", "budget_max": None, "budget_gap_min": 0, "budget_gap_max": 0}
+    if high <= budget_max:
+        status = "within"
+    elif low < budget_max:
+        status = "partial"
+    elif low == budget_max:
+        status = "edge"
+    else:
+        status = "over"
+    return {"over_budget": status != "within", "budget_status": status, "budget_max": budget_max,
+            "budget_gap_min": _round(max(0, low - budget_max)), "budget_gap_max": _round(max(0, high - budget_max))}
+
+
+def planted_sqft(prefs):
+    """The part of the yard that gets new planting and materials: all of it, less the lawn that stays."""
+    stays = LAWN_COVER - LAWN_SHARE.get(prefs.get("lawn"), 0) if lawn_line(prefs) else 0
+    return int(round(int(prefs["sqft"]) * (1 - stays)))
+
+
 def compute(prefs):
     sqft = int(prefs["sqft"])
-    factor = CHANGE[prefs["change"]]["cost_factor"]
+    planted = planted_sqft(prefs)
+    factor = CHANGE[prefs["change"]]["cost_factor"] * AREA_FACTOR.get(prefs.get("area"), 1)
     low_rate, high_rate = STYLE_RATES[prefs["style"]]
-    low = sqft * low_rate * factor
-    high = sqft * high_rate * factor
+    low = planted * low_rate * factor
+    high = planted * high_rate * factor
     for item in prefs["features"]:
         add_low, add_high = FEATURE_ADDERS.get(item, (0, 0))
         low += add_low
@@ -52,16 +91,19 @@ def compute(prefs):
     low = _round(max(low, MINIMUM_JOB[0]))
     high = _round(max(high, MINIMUM_JOB[1]))
 
-    budget_max = BUDGETS[prefs["budget"]]["max"]
-    over_budget = budget_max is not None and low > budget_max
+    fit = budget_fit(low, high, prefs["budget"])
     return {
         "low": low,
         "high": high,
         "sqft": sqft,
+        "planted_sqft": planted,
         "budget": BUDGETS[prefs["budget"]]["label"],
-        "over_budget": over_budget,
+        **fit,
         "basis": f"${low_rate}-${high_rate} per sq ft for this style"
-                 + ("" if factor == 1 else f", scaled for a {CHANGE[prefs['change']]['label'].lower()}")
+                 + (f" on about {round(planted, -1):,} sq ft (the lawn that stays isn't counted)" if planted < sqft else "")
+                 + ("" if CHANGE[prefs["change"]]["cost_factor"] == 1
+                    else f", scaled for {CHANGE_WORDS[prefs['change']]}")
+                 + (", lower for a side yard or strip" if prefs.get("area") in AREA_FACTOR else "")
                  + (", lawn removal" if share else "")
                  + (", plus your features" if prefs["features"] else ""),
         "note": "Planning estimate only, not a bid. Real quotes depend on site conditions, "
@@ -76,13 +118,16 @@ FEATURE_LABELS = {
 }
 
 
-def parts(prefs):
-    """How the range is built, for the result page. Same rates as compute()."""
+def parts(prefs, saved=None):
+    """How the range is built, for the result page. Same rates as compute().
+
+    saved: the design's own estimate. One made before v26.6 priced the whole yard, and its parts still have to add up to it."""
     sqft = int(prefs["sqft"])
-    factor = CHANGE[prefs["change"]]["cost_factor"]
+    planted = int(saved.get("planted_sqft") or sqft) if saved else planted_sqft(prefs)
+    factor = CHANGE[prefs["change"]]["cost_factor"] * AREA_FACTOR.get(prefs.get("area"), 1)
     low_rate, high_rate = STYLE_RATES[prefs["style"]]
-    out = [{"label": "Planting, mulch and materials", "low": _round(sqft * low_rate * factor),
-            "high": _round(sqft * high_rate * factor)}]
+    label = "Planting, mulch and materials" + (f" (about {round(planted, -1):,} sq ft)" if planted < sqft else "")
+    out = [{"label": label, "low": _round(planted * low_rate * factor), "high": _round(planted * high_rate * factor)}]
     share = LAWN_SHARE.get(prefs.get("lawn"), 0)
     if share:
         out.append({"label": f"Lawn removal (about {int(sqft * share):,} sq ft of grass)",

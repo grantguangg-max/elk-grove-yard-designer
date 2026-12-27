@@ -24,6 +24,15 @@
       if (pass && pass.active_until) {
         document.getElementById("pass-until").textContent = pass.active_until_label;
         document.getElementById("pass-per-day").textContent = pass.designs_per_day;
+        if (pass.designs_left === null || pass.designs_left === undefined) {
+          // A Pass bought before the 60-design total (v24.3) keeps its daily allowance with no total.
+          document.getElementById("pass-allowance").innerHTML = "You can create up to <span id=\"pass-per-day\"></span> " +
+            "designs a day until <strong id=\"pass-until\"></strong>.";
+          document.getElementById("pass-until").textContent = pass.active_until_label;
+          document.getElementById("pass-per-day").textContent = pass.designs_per_day;
+        } else {
+          document.getElementById("pass-total").textContent = pass.designs_left;
+        }
         show("pass-active");
       } else {
         show("pass-pending");

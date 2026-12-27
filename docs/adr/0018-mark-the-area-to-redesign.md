@@ -58,3 +58,26 @@ over everything else.
 - The API reads the Gemini key (SSM SecureString) as well as the worker.
 - `scripts/try_auto_area.py PHOTO` shows the suggestion for any photo, to check a
   model before switching `segmentModel`.
+
+## Addendum (v18, December 21, 2026): keep or replace plants, and two routes
+
+- **Keep or replace (step 2).** The same Gemini call now also outlines each shrub,
+  hedge and tree on the lot (`kind: "plant"`, at most 8; ids `p1`…). They are shown
+  numbered on the photo with Keep / Replace; everything starts on Keep. Replacing a
+  plant in front of the house shows a note that the wall or window behind it will be
+  drawn. No plants found: the step is skipped.
+- **Two routes (step 3).** "Let YardViz decide" (`route: "auto"`): no marked area,
+  the brief decides, as before v17. "I'll choose the area" (`route: "mark"`, the
+  default): the paint tool. First time, a "How to mark the area" panel opens, with
+  "Don't show this again" (kept in the browser's localStorage); "How to mark"
+  reopens it.
+- **Server side.** The design request carries `route` and `replace` (plant ids). The
+  API builds the masks from the saved polygons: on the mark route, replaced plants
+  are added to the marked area and kept plants are cut out of it; on both routes,
+  kept plants become `keep_mask_key`. The design records `replace_labels` and
+  `keep_labels`.
+- **Worker.** The brief lists kept plants to leave alone and replaced plants to
+  remove completely, showing what continues behind them; for those plants only this
+  overrides the rule against revealing what plants hide, and the review is told so.
+  After the marked-area blend, the photo is pasted back over kept plants, so they
+  are exact on both routes. On the auto route the house relies on the brief alone.

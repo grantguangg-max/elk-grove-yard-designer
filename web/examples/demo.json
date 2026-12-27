@@ -1,0 +1,148 @@
+{
+ "before": "examples/before.jpg",
+ "focus": "62% 60%",
+ "sqft": 550,
+ "check": [
+  "A two-story house with a wide driveway, a planted bed by the porch and a groundcover strip along the sidewalk.",
+  "About 450–650 sq ft, judged from the two-car driveway",
+  "Full sun",
+  "Kept as they are: young trees by the sidewalk, shrubs by the porch",
+  "A wider walk to the front door is suggested"
+ ],
+ "styles": {
+  "california_native": {
+   "label": "California native",
+   "after": "examples/after-california_native.jpg",
+   "summary": "Native shrubs, grasses and wildflowers in drifts, with natural boulders: very low water and spring color.",
+   "estimate": {
+    "low": 7000,
+    "high": 15500
+   },
+   "plants": [
+    {
+     "name": "Cleveland sage",
+     "water": "low",
+     "why": "Fragrant purple flowers in spring, silver leaves all year"
+    },
+    {
+     "name": "Deer grass",
+     "water": "low",
+     "why": "Fine fountains of grass that move in the wind"
+    },
+    {
+     "name": "California fuchsia",
+     "water": "low",
+     "why": "Orange-red flowers for hummingbirds in late summer"
+    },
+    {
+     "name": "Western redbud",
+     "water": "low",
+     "why": "A small focal tree with magenta spring blooms"
+    },
+    {
+     "name": "California poppy",
+     "water": "very low",
+     "why": "Bright orange spring color that reseeds itself"
+    }
+   ]
+  },
+  "modern_low_maintenance": {
+   "label": "Modern low-maintenance",
+   "after": "examples/after-modern_low_maintenance.jpg",
+   "summary": "Clean lines, gravel and a few sculptural plants repeated in rows: almost no upkeep.",
+   "estimate": {
+    "low": 8000,
+    "high": 20500
+   },
+   "plants": [
+    {
+     "name": "Blue Glow agave",
+     "water": "very low",
+     "why": "A sculptural accent that almost never needs water"
+    },
+    {
+     "name": "Red yucca",
+     "water": "low",
+     "why": "Tall coral flower spikes over neat grassy clumps"
+    },
+    {
+     "name": "Coast rosemary",
+     "water": "low",
+     "why": "A soft gray shrub that clips into clean shapes"
+    },
+    {
+     "name": "Blue fescue",
+     "water": "low",
+     "why": "Tidy blue tufts for crisp, repeating rows"
+    }
+   ]
+  },
+  "pollinator_cottage": {
+   "label": "Pollinator cottage",
+   "after": "examples/after-pollinator_cottage.jpg",
+   "summary": "Lavender, catmint and salvia in soft, flowering drifts for bees and butterflies, spring to fall.",
+   "estimate": {
+    "low": 6000,
+    "high": 14500
+   },
+   "plants": [
+    {
+     "name": "Grosso lavender",
+     "water": "low",
+     "why": "Purple summer spikes that bees love"
+    },
+    {
+     "name": "Walker's Low catmint",
+     "water": "low",
+     "why": "Long-blooming lavender-blue mounds"
+    },
+    {
+     "name": "Russian sage",
+     "water": "low",
+     "why": "Airy blue haze from summer into fall"
+    },
+    {
+     "name": "Moonshine yarrow",
+     "water": "low",
+     "why": "Flat yellow flower heads for butterflies"
+    },
+    {
+     "name": "Hot Lips sage",
+     "water": "low",
+     "why": "Red-and-white flowers spring to frost"
+    }
+   ]
+  },
+  "family_lawn_lite": {
+   "label": "Family lawn-lite",
+   "after": "examples/after-family_lawn_lite.jpg",
+   "summary": "A small, neat lawn for play, with water-wise borders and a tree for shade.",
+   "estimate": {
+    "low": 5500,
+    "high": 13500
+   },
+   "plants": [
+    {
+     "name": "Crape myrtle",
+     "water": "low",
+     "why": "Summer flowers and light shade for the play lawn"
+    },
+    {
+     "name": "Dymondia",
+     "water": "low",
+     "why": "A walkable silver groundcover between stepping stones"
+    },
+    {
+     "name": "Coast rosemary",
+     "water": "low",
+     "why": "A tough, soft border that kids can brush past"
+    },
+    {
+     "name": "Coreopsis",
+     "water": "moderate",
+     "why": "Cheerful yellow flowers through summer"
+    }
+   ]
+  }
+ }
+}

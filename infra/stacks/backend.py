@@ -5,7 +5,7 @@
       Rekognition moderation -> Claude Haiku 4.5 (is it a yard, quality, size
       estimate, privacy flags, pre-filled choices)
   SQS (+ dead-letter queue) -> worker Lambda (max 2 at once)
-      -> Claude Haiku (designer's brief) -> Gemini 3.1 Flash Image (edits the yard)
+      -> Claude Haiku (designer's brief) -> Nano Banana 3 (edits the yard)
       -> Pillow layer lines the design up with the photo, pixel for pixel
       -> Claude Haiku (second look; one automatic retry) -> S3
 
@@ -213,6 +213,7 @@ class Backend(Construct):
         media.grant_delete(api_fn, "uploads/*")      # ...and deletes it after cleaning
         media.grant_read_write(api_fn, "clean/*")    # cleaned photo; presigned GET; quote attachments
         media.grant_read(api_fn, "designs/*")
+        media.grant_delete(api_fn, "designs/*")      # a homeowner deletes a design (v21.2)
         media.grant_read(api_fn, "samples/*")        # the sample yard, copied to clean/ per visitor
         queue.grant_send_messages(api_fn)
         switch.grant_read(api_fn)
@@ -260,6 +261,7 @@ class Backend(Construct):
                 "TEXT_MODEL_REGION": config["textModelRegion"],
                 "GEMINI_MODEL": config["geminiModel"],
                 "GEMINI_KEY_PARAM": config["geminiKeyParameter"],
+                "SEGMENT_MODEL": config["segmentModel"],  # the yard's outlines, when the page didn't ask (ADR-0031)
             },
         )
         worker_fn.add_event_source(event_sources.SqsEventSource(
@@ -268,6 +270,7 @@ class Backend(Construct):
         table.grant(worker_fn, "dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:PutItem")
         media.grant_read(worker_fn, "clean/*")
         media.grant_put(worker_fn, "designs/*")
+        media.grant_read(worker_fn, "designs/*")  # changing plants edits the finished design (ADR-0019)
         # The "your design is ready" email and the start of the follow-ups (ADR-0017).
         emails_mode.grant_read(worker_fn)
         mailing_address.grant_read(worker_fn)
@@ -342,6 +345,19 @@ class Backend(Construct):
             ("/api/sample", apigwv2.HttpMethod.POST),
             ("/api/photos/{id}/area", apigwv2.HttpMethod.POST),
             ("/api/unsubscribe", apigwv2.HttpMethod.GET),
+            # Choosing plants (ADR-0019).
+            ("/api/plants/check", apigwv2.HttpMethod.POST),
+            ("/api/plants/extra", apigwv2.HttpMethod.GET),
+            ("/api/designs/{id}/plants", apigwv2.HttpMethod.POST),
+            # My home (ADR-0020).
+            ("/api/home", apigwv2.HttpMethod.GET),
+            ("/api/home/pick", apigwv2.HttpMethod.POST),
+            ("/api/home/later", apigwv2.HttpMethod.POST),
+            # Whole-home plan and quote (ADR-0021).
+            ("/api/home/plan", apigwv2.HttpMethod.GET),
+            ("/api/home/quote", apigwv2.HttpMethod.POST),
+            ("/api/home/view", apigwv2.HttpMethod.POST),  # rename a view (v21.1)
+            ("/api/designs/{id}", apigwv2.HttpMethod.DELETE),  # delete a design (v21.2)
         ]
         for path, method in routes:
             api.add_routes(path=path, methods=[method], integration=integration)
@@ -472,6 +488,8 @@ class Backend(Construct):
             ("/api/admin/pass", apigwv2.HttpMethod.POST),
             ("/api/admin/share/remove", apigwv2.HttpMethod.POST),
             ("/api/admin/chats", apigwv2.HttpMethod.GET),
+            ("/api/admin/plants", apigwv2.HttpMethod.GET),
+            ("/api/admin/plants", apigwv2.HttpMethod.POST),
         ]:
             api.add_routes(path=path, methods=[method], integration=admin_integration, authorizer=admin_auth)
 

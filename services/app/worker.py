@@ -4,7 +4,7 @@ The photo was already cleaned, screened and checked when it was uploaded
 (photo_check.py). The worker:
   1. prices the choices (estimate.py, deterministic)
   2. plans the design with Claude Haiku 4.5 (plants, materials, phasing if over budget)
-  3. edits the photo with Gemini 3.1 Flash Image, following a designer's brief that
+  3. edits the photo with Google's Nano Banana 3, following a designer's brief that
      Claude wrote in step 2 (zones by location, plants, hardscape, what must stay).
      ADR-0009.
   4. has Claude compare before and after (second look); if it fails, one retry with
@@ -18,6 +18,7 @@ message once for temporary AWS errors; after that it goes to the dead-letter que
 import io
 import json
 import os
+import re
 from decimal import Decimal
 
 from botocore.exceptions import ClientError
@@ -25,11 +26,19 @@ from botocore.exceptions import ClientError
 import ai
 import align
 import area
+import compose
 import estimate
 import followups
+import funnel
 import gemini
+import homes
+import plan as plan_extras
+import plants as plant_list
 from common import client, log, now, table
-from options import CHANGE, COLORS, FEATURES, LAWN, PET_TOXIC_WORDS, STYLES, USES, describe
+from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
+                     PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
+                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
+                     without_lawn)
 
 TRANSIENT = {
     "ThrottlingException", "ServiceUnavailableException", "ModelNotReadyException",
@@ -50,6 +59,7 @@ class Transient(Exception):
 def handler(event, context):
     failures = []
     for record in event.get("Records", []):
+        funnel.request_internal = False
         design_id = json.loads(record["body"])["id"]
         attempt = int(record.get("attributes", {}).get("ApproximateReceiveCount", "1"))
         try:
@@ -69,6 +79,7 @@ def process(design_id):
     design = table().get_item(Key=key).get("Item")
     if not design or design["status"] not in ("queued", "processing"):
         return  # already handled (SQS can deliver twice)
+    funnel.request_internal = bool(design.get("internal"))  # v24.3: the founder's own designs aren't counted
     table().update_item(
         Key=key, UpdateExpression="SET #s = :p, started_at = :now",
         ExpressionAttributeNames={"#s": "status"}, ExpressionAttributeValues={":p": "processing", ":now": now()},
@@ -77,6 +88,8 @@ def process(design_id):
     s3 = client("s3")
     prefs = design["prefs"]
     try:
+        if design.get("edit_of"):
+            return process_edit(design_id, design, s3, bucket)
         try:
             photo = s3.get_object(Bucket=bucket, Key=design["clean_key"])["Body"].read()
         except ClientError as err:
@@ -88,11 +101,19 @@ def process(design_id):
             raise Rejected("We couldn't read your photo. Please upload it again.") from err
 
         cost = estimate.compute(prefs)
-        plan = make_plan(base_jpeg, prefs, cost, design.get("photo_summary", ""))
+        match = _load_match(s3, bucket, prefs)
+        yard = _load_yard(design, base)
+        prefs = settled(prefs, yard)
+        plan = clean_plan(make_plan(base_jpeg, prefs, cost, design.get("photo_summary", ""), match=match, yard=yard),
+                          prefs, yard)
         if plan.get("is_yard") is False:
             raise Rejected("This photo doesn't look like a yard. Please upload a photo of your front or back yard.")
         marked = _load_mask(s3, bucket, design.get("mask_key"))
-        image, quality = render_with_review(base_jpeg, prefs, plan, base=base, mask=marked)
+        kept = _load_mask(s3, bucket, design.get("keep_mask_key"))
+        plants = {"replace": list(design.get("replace_labels") or []), "keep": list(design.get("keep_labels") or []),
+                  "walks": list(design.get("walk_labels") or [])}
+        image, quality = render_with_review(base_jpeg, prefs, plan, base=base, mask=marked, keep=kept, plants=plants,
+                                            reference=match, yard=None if marked is not None else yard)
         before_key = f"designs/{design_id}-before.jpg"
         design_key = f"designs/{design_id}.jpg"
         cache = "private, max-age=86400"
@@ -108,7 +129,10 @@ def process(design_id):
                 ":a": public_plan(plan, prefs), ":e": cost, ":q": quality, ":now": now(),
             },
         )
-        log("design_done", design=design_id, renders=quality["renders"], passed=quality["passed"])
+        _count_done(quality)
+        log("design_done", design=design_id, renders=quality["renders"], passed=quality["passed"],
+            matched=bool(match))
+        _auto_pick(design, design_id)
         followups.design_done({**design, "status": "done", "estimate": cost})
     except (Rejected, gemini.GeminiBlocked) as err:
         message = str(err) if isinstance(err, Rejected) else \
@@ -117,6 +141,11 @@ def process(design_id):
         log("design_rejected", design=design_id)
     except gemini.GeminiTransient as err:
         raise Transient(f"gemini {err}") from err
+    except gemini.GeminiNoImage as err:
+        # Twice no picture for this photo: not an outage, so no alarm email.
+        _finish(design_id, "failed", "We couldn't draw this yard. Please try again, or use a photo taken from a "
+                "slightly different spot.")
+        log("design_no_image", design=design_id, detail=str(err)[:300])
     except gemini.GeminiError as err:
         # Bad key, billing or an API change. The "gemini_error" log line
         # triggers the GeminiErrorsAlarm email (see backend.py).
@@ -131,6 +160,76 @@ def process(design_id):
     except Exception as err:  # bad model output or a bug: fail this design, don't retry
         _finish(design_id, "failed", "Something went wrong creating your design. Please try again.")
         log("design_error", design=design_id, code=type(err).__name__, detail=str(err)[:300])
+
+
+def _auto_pick(design, design_id):
+    """The first finished design of a view becomes its pick (ADR-0020, 0021). Never fails a design."""
+    if design.get("home_id") and design.get("area_id"):
+        try:
+            homes.auto_pick(design["home_id"], design["area_id"], design_id,
+                            design.get("view_id") or homes.FIRST, design.get("look"))
+        except ClientError as err:
+            log("auto_pick_error", code=err.response.get("Error", {}).get("Code", ""))
+
+
+def _load_match(s3, bucket, prefs):
+    """The connected area's picked design to match (ADR-0020): its plan and its image.
+    None when not asked, or when that design is gone (the design goes ahead unmatched)."""
+    m = prefs.get("match")
+    if not m:
+        return None
+    source = table().get_item(Key={"pk": f"DESIGN#{m.get('design', '')}"}).get("Item")
+    if not source or source.get("status") != "done" or not source.get("design_key"):
+        log("match_missing", design=str(m.get("design", ""))[:8])
+        return None
+    try:
+        image = s3.get_object(Bucket=bucket, Key=source["design_key"])["Body"].read()
+    except ClientError:
+        return None
+    analysis = plan_extras.public_analysis(source)  # v24.3: a kept plant isn't repeated in another area
+    return {"label": m.get("label") or "other area", "image": image,
+            "within": bool(m.get("within")), "view_label": str(m.get("view_label") or ""),
+            "style": (source.get("prefs") or {}).get("labels", {}).get("style", ""),
+            "plants": [str(p.get("name")) for p in analysis.get("plants") or [] if p.get("name") and not p.get("existing")][:8],
+            "materials": [str(x) for x in analysis.get("materials") or []][:5]}
+
+
+def _load_yard(design, base):
+    """Where the yard is, from the outlines saved with the photo (ADR-0018): {"areas", "plants", "labels", "strip"},
+    or None. Asked for here when the design page didn't (it costs a fraction of a cent)."""
+    photo = table().get_item(Key={"pk": f"PHOTO#{design.get('photo_id', '')}"}).get("Item")
+    if not photo:
+        return None
+    saved = photo.get("area") if photo.get("area") is not None else (photo.get("check") or {}).get("area_suggestion")
+    if not saved:
+        try:
+            small = base.copy()
+            small.thumbnail((1024, 1024))
+            saved = area.clean_polygons(gemini.segment_yard(align.to_jpeg(small, 85)))
+        except Exception as err:  # noqa: BLE001 - the design goes ahead without it
+            log("yard_missing", error=type(err).__name__)
+            return None
+    return yard_from(saved, design.get("replace_labels"))
+
+
+def yard_from(saved, replace_labels=()):
+    """The saved outlines, sorted into what the plan and the checks need (also used by scripts/run_test_set.py)."""
+    areas, plants = area.split(saved)
+    replaced = {str(x) for x in replace_labels or []}
+
+    def points(item):
+        return [[float(x), float(y)] for x, y in item.get("points") or []]
+
+    if not areas:
+        return None
+    return {"strip": area.has_strip_below([points(a) for a in areas]),
+            "areas": [area.to_frame(points(a)) for a in areas] + [points(p) for p in plants if p.get("label") in replaced],
+            "plants": [{"label": str(p.get("label") or ""), "points": points(p)} for p in plants
+                       if p.get("label") not in replaced],
+            "labels": [str(a.get("label") or "") for a in areas],
+            "garage": [points(i) for i in saved if isinstance(i, dict) and i.get("kind") == "garage_door" and i.get("points")],
+            "all_plants": [points(p) for p in plants],
+            "walk_ends_early": area.walk_ends_early(saved)}
 
 
 def _load_mask(s3, bucket, key):
@@ -169,11 +268,190 @@ DESIGN_RULES = (
     "- Plant in drifts of 5 to 9 of the same plant and repeat 3 to 5 main plants; no single scattered plants.\n"
     "- Choose plants commonly sold at Sacramento-area garden centers (Home Depot, Lowe's, Green Acres). "
     "Start from this palette for the style: {palette}. Avoid plants that are invasive in California.\n"
-    "- Leave every screening plant in place, and keep all changes inside the yard areas of this lot."
+    "- Leave every screening plant in place, and keep all changes inside the yard areas of this lot.\n"
+    "- Zones are planting areas only, never the sidewalk, driveway, curb or any walk: a bed beside a walk stops "
+    "at its edge, and the walk stays open.\n"
+    "- Plants, mulch, stone and paths only: no arbor, arch, trellis, birdbath, fountain, statue, bench, seat wall or "
+    "light unless the homeowner asked for it. The focal point is a plant, a group of plants or stone.\n"
+    "- " + ENTRY_RULE + "\n"
+    "- " + CURB_RULE + "\n"
+    "- Every feature the homeowner asked for gets its own zone, placed where it will be clearly visible from "
+    "this photo."
 )
 
 
-def make_plan(photo, prefs, cost, photo_summary):
+def design_rules(style):
+    rules = DESIGN_RULES.format(palette=STYLES[style]["palette"], focal=STYLES[style]["focal"])
+    if STYLES[style].get("avoid"):
+        rules += f"\n- For this style, avoid {STYLES[style]['avoid']}."
+    return rules
+
+
+def match_block(match):
+    """'Match my Front yard' (ADR-0020): one garden across connected areas, and
+    across the views of one area (ADR-0021)."""
+    if not match:
+        return ""
+    if match.get("within"):
+        other = f" ({match['view_label']})" if match.get("view_label") else ""
+        return (f"This photo is another view of the homeowner's {match['label']}, taken from a different spot. "
+                f"Another view{other} is already designed"
+                + (f" in the {match['style']} style" if match.get("style") else "")
+                + ". Design this view as part of the same garden: the same style, repeat these plants in drifts"
+                + (": " + ", ".join(match["plants"]) if match.get("plants") else "")
+                + ", and the same mulch, edging and path materials"
+                + (": " + "; ".join(match["materials"]) if match.get("materials") else "")
+                + ". Where the two views overlap or meet, continue the same beds, path and edging.\n")
+    lines = [f"This area connects to the homeowner's {match['label']}, already designed"
+             + (f" in the {match['style']} style" if match.get("style") else "") + ". Make the two look like one "
+             "garden: the same style, repeat these plants in drifts where they suit this area"
+             + (": " + ", ".join(match["plants"]) if match.get("plants") else "")
+             + ", and the same mulch, edging and path materials"
+             + (": " + "; ".join(match["materials"]) if match.get("materials") else "")
+             + ". Continue them where the two areas meet."]
+    return "\n".join(lines) + "\n"
+
+
+def side_lines(prefs):
+    if prefs.get("area") not in SIDE_AREAS:
+        return []
+    use = SIDE_USES.get(prefs.get("side_use") or "path", SIDE_USES["path"])
+    return [SIDE_RULE, "Make it " + use["prompt"] + "."]
+
+
+PLAN_TOKENS = 4000
+PLAN_SHORTER = ("\nYour last answer was too long or not valid JSON. Keep every text field short: at most 4 zones, each "
+                "\"design\" under 45 words, and \"why\" under 12 words.")
+
+
+NO_CURB_STRIP = ("This street has no planting strip: the sidewalk runs right along the curb. Keep it that way, in the "
+                 "same place, and plant nothing between the sidewalk and the curb.")
+
+
+def _where(points):
+    """Where an outline (0-1000) stands in the photo, in words the planner can use."""
+    middle = sum(p[0] for p in points) / len(points)
+    return "left" if middle < 333 else "right" if middle > 667 else "middle"
+
+
+def yard_block(yard, front=True):
+    """The yard areas found in the photo (ADR-0018), so no zone lands on a strip that isn't there."""
+    labels = [str(x)[:60] for x in (yard or {}).get("labels") or []][:8]
+    kept = [str(p["label"])[:60] + (f" ({_where(p['points'])} of the photo)" if p.get("points") else "")
+            for p in (yard or {}).get("plants") or [] if p.get("label")][:8]
+    # v26.3: the planner didn't know which plants stay, so it put new ones in their place.
+    stays = ("Plants the homeowner keeps, exactly where they are: " + "; ".join(kept) + ". Design around them and in front "
+             "of them. No zone, focal point or new plant takes their place, even if they look dry or untidy.\n"
+             # v26.6: a new redbud planned right in front of a kept bush was drawn instead of the bush, twice.
+             "Only low plants, under 2 feet tall, go in front of a kept shrub or beside it, so it stays in full view. A new tree "
+             "or tall shrub stands in another part of the yard, at least 10 feet to the side of every kept plant. When there is "
+             "no such place, plan no new tree: the focal point is then boulders or a group of low plants.\n") if kept else ""
+    if front and (yard or {}).get("walk_ends_early"):
+        # v26.5: the planner kept writing "front walk from the sidewalk to the porch", and the model drew one.
+        stays += ("The walk to the front door is short: it ends at the driveway or in the lawn and does not reach the sidewalk. "
+                  "Never describe it as reaching the sidewalk.\n")
+    if not labels:
+        return stays
+    return ("Yard areas in this photo: " + "; ".join(labels) + ". Every zone is one of these, or the bed along the "
+            "house beside them. Don't invent others: no curb strip unless it is listed.\n" + stays)
+
+
+CURB_STRIP = re.compile(r"\b(?:parkway|hell ?strip|curb(?:side)? strip|strip (?:along|by) the (?:curb|street))\b"
+                        r"|between (?:the )?(?:public )?sidewalk and (?:the )?(?:curb|street)"
+                        r"|between (?:the )?(?:curb|street) and (?:the )?(?:public )?sidewalk", re.IGNORECASE)
+
+
+# v25.5: a plan that said nothing about the strip left it as bare mulch.
+STRIP_ZONE = re.compile(r"\bstrip\b|\bcurb|\bparkway\b", re.IGNORECASE)
+
+
+# "Concrete front walk from sidewalk to porch steps", for a walk that never gets there. Not the sidewalk itself.
+TO_SIDEWALK = re.compile(r"\b(?:walk|walkway|path)\b[^,;]*\b(?:from|to|and|at|meets?|reach\w*)\b[^,;]*\bsidewalk\b", re.IGNORECASE)
+
+
+def has_curb_strip(yard):
+    """Whether the photo has a planting strip between the sidewalk and the curb. None when unknown."""
+    labels = (yard or {}).get("labels") or []
+    if (yard or {}).get("strip"):
+        return True
+    return any(re.search(r"\b(?:curb\w*|parkway|street)\b", str(x), re.IGNORECASE) for x in labels) if labels else None
+
+
+def curb_strip(prefs, yard):
+    """has_curb_strip for a front yard. None anywhere else: a back yard's brief talked about the curb (v26.1)."""
+    return has_curb_strip(yard) if prefs.get("area") == "front" else None
+
+
+def settled(prefs, yard):
+    """The homeowner's choices plus what the photo's outlines say, before anything is planned (also used by
+    scripts/run_test_set.py)."""
+    return {**prefs, "keep": without_lawn(prefs.get("keep")), "curb_strip": curb_strip(prefs, yard)}
+
+
+def as_list(value):
+    """A list of texts. Claude sometimes sends one long text instead of a list, and reading that one letter at
+    a time put "T; w; o; -; s; t" in a brief (v26.1)."""
+    if isinstance(value, str):
+        for mark in (r"\s*;\s*", r"\s*\n+\s*", r"(?<=[.])\s+"):
+            parts = [p for p in re.split(mark, value.strip()) if p]
+            if len(parts) > 1:
+                return parts
+        return [value.strip()] if value.strip() else []
+    if isinstance(value, dict):
+        value = [f"{k}: {v}" for k, v in value.items()]
+    return [str(x) for x in value if str(x).strip()] if isinstance(value, (list, tuple)) else []
+
+
+def clean_plan(plan, prefs, yard=None):
+    """v25: take out objects the homeowner didn't ask for (arbors, birdbaths, benches, lights). The
+    picture may not add them and the review fails a design that has them, so a plan that asked for
+    one used to cost a second render and still fail."""
+    dropped = 0
+    for key in ("preserve", "screening_plants", "materials"):
+        plan[key] = as_list(plan.get(key))
+
+    def tidy(text):
+        nonlocal dropped
+        text = str(text or "")
+        if not mentions_unasked(text, prefs):
+            return text
+        parts = re.split(r"(?<=[.;])\s+", text)
+        kept = [p for p in parts if not mentions_unasked(p, prefs)]
+        dropped += len(parts) - len(kept)
+        return " ".join(kept).strip(" ;")
+
+    zones = []
+    no_strip = curb_strip(prefs, yard) is False
+    for z in plan.get("zones") or []:
+        if isinstance(z, dict) and no_strip and CURB_STRIP.search(str(z.get("where"))):
+            dropped += 1          # v25.2: planting a strip that isn't there made Gemini move the sidewalk
+        elif isinstance(z, dict):
+            design = tidy(z.get("design"))
+            if len(design) >= 15:
+                zones.append({**z, "design": design})
+    if plan.get("zones"):
+        plan["zones"] = zones
+    if path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early"):
+        plan["preserve"] = [p for p in plan["preserve"] if not TO_SIDEWALK.search(p)]
+    if no_strip:
+        # v26.2: the zone was dropped, but the picture and the area to change still described the strip.
+        plan["picture"] = " ".join(p for p in re.split(r"(?<=[.])\s+", str(plan.get("picture") or ""))
+                                   if not CURB_STRIP.search(p))
+        plan["change_area"] = ", ".join(p for p in re.split(r",\s+", str(plan.get("change_area") or ""))
+                                        if not CURB_STRIP.search(p))
+    for key in ("focal_point", "design_summary", "visual_details", "picture"):
+        if plan.get(key):
+            plan[key] = tidy(plan[key])
+    if not plan.get("design_summary"):
+        plan["design_summary"] = f"A {prefs['labels']['style'].lower()} garden for this {prefs['labels']['area'].lower()}."
+    if plan.get("materials"):
+        plan["materials"] = [m for m in plan["materials"] if not mentions_unasked(m, prefs)]
+    if dropped:
+        log("plan_objects_dropped", count=dropped)
+    return plan
+
+
+def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None):
     avoid_pets = "pet_toxic" in prefs["avoid"] or "pets" in prefs["uses"]
     budget_line = (
         f"Our ballpark for this plan is ${cost['low']:,}-${cost['high']:,}; the homeowner's budget is "
@@ -183,8 +461,15 @@ def make_plan(photo, prefs, cost, photo_summary):
            "smaller container sizes over hardscape, keep focal elements modest, and plant the main beds first."
            if prefs.get("budget_fit") else "")
     )
+    chosen = prefs.get("plants") or []
     question = (
         "Homeowner's preferences:\n" + describe(prefs) + "\n"
+        + chosen_block(chosen)
+        + match_block(match)
+        + "".join(line + "\n" for line in side_lines(prefs))
+        + (f"The lawn: {lawn_line(prefs)} Say in the picture where it stays.\n" if lawn_line(prefs) else "")
+        + (BACK_RULE + "\n" if path_kind(prefs) == "back" else "")
+        + yard_block(yard, path_kind(prefs) == "front")
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
         + budget_line + "\n\n"
@@ -192,17 +477,37 @@ def make_plan(photo, prefs, cost, photo_summary):
         '"is_yard": false only if the photo clearly is not a home\'s yard; else true.\n'
         '"design_summary": 2 or 3 sentences describing the redesign for this yard.\n'
         '"plants": up to 8 objects {"name": common name, "why": short reason it suits this yard and '
-        'these preferences, "water": "very low", "low" or "moderate"}.'
-        + (" Never include plants toxic to cats or dogs." if avoid_pets else "") + "\n"
-        '"materials": up to 5 short phrases (hardscape, mulch, irrigation, lighting).\n'
-        '"phasing": if over budget, 1-2 sentences on what to do first and what later; else "".\n'
+        'these preferences, "water": "very low", "low" or "moderate"}: only new plants to buy and plant, never an '
+        'existing plant the design keeps.'
+        + (" Never include plants toxic to cats or dogs" + (", other than the homeowner's own choices"
+                                                          if chosen else "") + "." if avoid_pets else "") + "\n"
+        '"materials": up to 5 short phrases (hardscape, mulch, irrigation).\n'
+        '"phasing": if over budget, 1-2 sentences on what to do first and what can wait, in words only: no dollar '
+        'amounts (the page shows the costs); else "".\n'
         '"care": one sentence on ongoing care matched to their upkeep preference.\n'
         '"zones": 2 to 5 objects {"where": a location in THIS photo named by visible landmarks '
         '(e.g. "strip between the driveway and the front walk", "bed under the right front window", '
         '"parkway strip along the curb"), "design": what goes there, with specific plants, quantities, '
         'installed sizes and materials}. Only ground-level yard areas; leave anything to keep alone.\n'
-        '"preserve": up to 8 short names of visible things that must not change (the house, garage door, '
-        'driveway, sidewalk, curb, street, vehicles, fences, neighbors\' houses, and the homeowner\'s keep items).\n'
+        # v26 (ADR-0032): naming what this photo really shows keeps it better than general rules do.
+        '"preserve": a JSON list of 5 to 10 short strings that together name every fixed thing in THIS photo by its look and its place, so '
+        'an artist could not mistake it. First the house, with its color, floors, roof, windows, front door, steps and '
+        'garage door. Then each tree and large shrub that stays, as it really looks: where it stands, how high it reaches on '
+        'the house, its color and shape, and any dry or bare part (e.g. "the airy gray-green shrub left of the garage door, '
+        'as high as the door, with a dry brown lower half"). Then every driveway, walk, path, '
+        'landing and patio, short and narrow ones too, with where it really starts and ends: many walks run from the '
+        'front door to the driveway and never reach the sidewalk. Never the lawn or bare ground that will change. Then the sidewalk, curb and '
+        'street, fences, vehicles and neighboring houses, and the homeowner\'s keep items. Only what you can clearly '
+        'see: leave out counts and details you are not sure of (e.g. "the narrow concrete path along the house from the front walk to the driveway").\n'
+        '"change_area": one phrase that starts with "only" and names the ground to redo by landmarks (e.g. "only the '
+        'two dry lawn areas on each side of the front walk, and the strip in front of the sidewalk").\n'
+        '"picture": 70 to 130 words for the artist who draws the finished yard. Go area by area with the same places '
+        'as the zones, and say which plants stand there with their color and shape, how they are arranged, and what '
+        'covers the ground between them, all the way to the edges of the yard: no part stays bare dirt. The same '
+        'plants and materials as the zones, 4 to 7 kinds. No container sizes, spacing, prices, phases or reasons.\n'
+        + ('"new_path": one phrase with the new path\'s material, color and width, and where it runs (e.g. "a 4 ft wide path '
+           'of warm tan decomposed granite with steel edging, from the sidewalk to the porch steps"). The same material as '
+           'in the zones and the materials.\n' if walkway_line(prefs) else "") +
         '"screening_plants": up to 4 short descriptions of existing plants that hide part of the house, porch, '
         'windows, doors or fence in this photo (e.g. "large dark shrub in front of the right porch window"). '
         'These stay in every zone (trimmed neatly is fine), because removing them would reveal something '
@@ -210,68 +515,139 @@ def make_plan(photo, prefs, cost, photo_summary):
         '"focal_point": one sentence naming the single standout element and exactly where it goes, or "" if '
         'the budget or change level is too small for one.\n'
         '"visual_details": one sentence summarizing the new look of the yard.\n\n'
-        + DESIGN_RULES.format(palette=STYLES[prefs["style"]]["palette"], focal=STYLES[prefs["style"]]["focal"])
+        + design_rules(prefs["style"])
+        + (f"\n- The homeowner wants a path. {walkway_line(prefs)} Make it its own zone, with its size and material."
+           if walkway_line(prefs) else "")
     )
-    return ai.ask_json([photo], PLAN_SYSTEM, question, max_tokens=2000, temperature=0.4)
+    question += "\n\nAnswer with compact JSON on one line, with no indentation."
+    try:
+        return ai.ask_json([photo], PLAN_SYSTEM, question, max_tokens=PLAN_TOKENS, temperature=0.4, label="plan")
+    except ValueError as err:
+        # Cut off or unreadable (v20.1): once more, asking for shorter fields, before failing the design.
+        log("plan_retry", reason=type(err).__name__, detail=str(err)[:120])
+        return ai.ask_json([photo], PLAN_SYSTEM, question + PLAN_SHORTER, max_tokens=PLAN_TOKENS, temperature=0.2,
+                           label="plan_retry")
+
+
+def chosen_block(chosen):
+    """The homeowner's own plants (Project Pass, ADR-0019): all of them go in."""
+    if not chosen:
+        return ""
+    lines = ["The homeowner chose these plants and wants every one of them in the design:"]
+    for c in chosen[:plant_list.MAX_CHOSEN]:
+        note = f" Note: {' '.join(c.get('warnings') or [])}" if c.get("warnings") else ""
+        lines.append(f"- {c['look']}.{note}")
+    lines.append(
+        "Use each one where it suits the sun and space (shade-lovers in the shadiest spot, trees beside windows, "
+        "never in front of them), in drifts like the rest, and list each in \"plants\" with exactly the name "
+        f"given. Add up to {max(0, 8 - len(chosen))} other plants only to complete the design.")
+    return "\n".join(lines) + "\n"
+
+
+WATER_WORDS = {"VL": "very low", "LO": "low", "M": "moderate", "H": "high"}
+
+
+def _bare(text):
+    """'Apple Tree (Malus domestica)' -> 'apple tree'."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", re.sub(r"\(.*?\)", " ", str(text).lower())).split())
+
+
+def chosen_for(name, chosen):
+    """The homeowner's chosen plant the planner means by this name, if any: same name (ignoring
+    case and anything in brackets), its botanical name inside the planner's, or the same listed plant."""
+    bare = _bare(name)
+    listed = plant_list.find(name, cutoff=0.9)
+    for c in chosen:
+        botanical = _bare(c.get("botanical", ""))
+        if bare == _bare(c["name"]) or (botanical and botanical in _bare(re.sub(r"[()]", " ", str(name)))) \
+                or (listed and listed["id"] == c.get("id")):
+            return c
+    return None
+
+
+def checked_water(name, fallback=""):
+    """Water use from our checked list (WUCOLS Region 2) when we know the plant;
+    otherwise what the planner said. "not rated" never counts toward the rebate."""
+    listed = plant_list.find(name, cutoff=0.9)
+    if listed:
+        return WATER_WORDS.get(listed["water"], "not rated"), True
+    return fallback, False
 
 
 def public_plan(plan, prefs):
     """Keep only what the page shows, with sane sizes; drop pet-toxic plants if asked."""
     avoid_pets = "pet_toxic" in prefs["avoid"] or "pets" in prefs["uses"]
+    chosen = prefs.get("plants") or []
     plants = []
     for p in (plan.get("plants") or [])[:8]:
         if not isinstance(p, dict) or not p.get("name"):
             continue
         name = str(p["name"])[:80]
-        if avoid_pets and any(word in name.lower() for word in PET_TOXIC_WORDS):
+        mine = chosen_for(name, chosen)
+        if mine:
+            name = mine["name"]  # the homeowner's name for it ("Apple Tree", not "Apple Tree (Malus domestica)")
+            if any(x["name"] == name for x in plants):
+                continue
+        if avoid_pets and not mine and pet_toxic(name):
             log("pet_toxic_plant_dropped", plant=name)
             continue
-        water = str(p.get("water", "")).lower()
-        plants.append({"name": name, "why": str(p.get("why", ""))[:200],
-                       "water": water if water in ("very low", "low", "moderate") else ""})
+        said = str(p.get("water", "")).lower()
+        water, checked = checked_water(name, said if said in ("very low", "low", "moderate") else "")
+        if not checked and mine and mine.get("water") in WATER_WORDS:  # an approved typed plant
+            water, checked = WATER_WORDS[mine["water"]], True
+        plants.append({"name": name, "why": str(p.get("why", ""))[:200], "water": water,
+                       **({"water_source": "WUCOLS"} if checked else {}), "water_checked": checked,
+                       **({"chosen": True} if mine else {})})
+    for c in chosen:  # the planner must include them; add any it left out
+        if c["name"] not in {p["name"] for p in plants}:
+            water, checked = checked_water(c["name"])
+            if not checked and c.get("water") in WATER_WORDS:
+                water, checked = WATER_WORDS[c["water"]], True
+            plants.append({"name": c["name"], "why": "Your choice.", "water": water, "chosen": True,
+                           **({"water_source": "WUCOLS"} if checked else {}), "water_checked": checked})
+    others = [p for p in plants if not p.get("chosen")]
+    plants = [p for p in plants if p.get("chosen")] + others[:max(0, 8 - len(chosen))]
     materials = plan.get("materials") if isinstance(plan.get("materials"), list) else []
     zones = []
     for z in (plan.get("zones") or [])[:5]:
         if isinstance(z, dict) and z.get("where") and z.get("design"):
             zones.append({"where": str(z["where"])[:120], "design": str(z["design"])[:400]})
+    # v24.3: a plant the design keeps is shown, not bought; phase prices come only from the estimate.
+    for name in plan_extras.existing_names(plants, zones):
+        for p in plants:
+            if p["name"] == name and not p.get("chosen"):
+                p["existing"] = True
     return {
         "zones": zones,
         "design_summary": str(plan.get("design_summary", ""))[:800],
         "plants": plants,
         "materials": [str(m)[:120] for m in materials][:5],
-        "phasing": str(plan.get("phasing", ""))[:500],
+        "phasing": plan_extras.strip_amounts(plan.get("phasing", ""))[:500],
         "care": str(plan.get("care", ""))[:300],
     }
 
 
+def pet_toxic(name):
+    """On the ASPCA toxic list per our checked list, or one of the known words."""
+    listed = plant_list.find(name, cutoff=0.9)
+    if listed and listed["pet"] in ("S", "T"):
+        return listed["pet"] == "T"
+    return any(word in name.lower() for word in PET_TOXIC_WORDS)
+
+
 # ---------- 3. designer's brief for the image model ----------
 
-# Always in the brief, whatever the plan says: the things image models most
-# often change quietly (ADR-0011).
+# When the plan names too little of what must stay (ADR-0032).
 STANDARD_KEEP = [
-    "the house: every wall, roof line, roof tile, gutter and downspout; the number of floors and the shape "
-    "of each; every window and door at its exact size, position, frame and number of panes; trim, porch, "
-    "columns, steps, lights, cameras and house numbers; no added shutters, awnings or trim; no color changes",
-    "the garage: its door, or if it is open, the open doorway with everything inside it, at exactly the same "
-    "size and place. The driveway still runs straight into it, with nothing planted, built or placed in "
-    "front of it",
-    "any vehicles, wherever they are: inside the garage, on the driveway or on the street",
-    "paving: the driveway's exact shape and edges, every sidewalk panel and joint line, curbs including any "
-    "cracks, gutters and the street",
-    "everything outside this lot: neighboring houses and yards, fences and walls, street trees with their "
-    "stakes and ties, utility boxes and meters",
-    "the camera: same position, angle, framing and aspect ratio with no crop or zoom; the same sky, "
-    "daylight, sun direction and shadows",
+    "the house with its roof, walls, windows, front door, porch, steps, trim and colors",
+    "the garage and its door",
+    "every existing tree and its shade",
+    "the driveway, and every walk, landing and step to the front door, at their full width",
+    "the full width of the public sidewalk, the curb and the street",
 ]
-HIDDEN_RULE = (
-    "Never reveal or redraw anything that plants hide in this photo. Keep these plants where they are "
-    "(trimmed neatly is fine, but not removed, moved or made shorter): {plants}."
-)
-HIDDEN_RULE_GENERIC = (
-    "Never reveal or redraw any part of the house that plants hide in this photo: if a plant hides part of "
-    "the house, keep that plant (trimmed neatly is fine)."
-)
-
+# Always last: what a plan most often forgets.
+ALSO_KEEP = ("every other fixed thing in the photo, such as an open garage and what is in it, paving, fences, walls, "
+             "vehicles, utility boxes, meters, and neighboring houses and yards")
 
 AREA_RULE = (
     "The SECOND image is the same photo with the areas to redesign shaded green and outlined in white. "
@@ -281,52 +657,165 @@ AREA_RULE = (
 )
 
 
-def gemini_instruction(prefs, plan, emphasis="", marked=False):
-    """A designer's brief for Gemini: exactly what to change, and what must not."""
-    area = prefs["labels"]["area"].lower()
-    preserve = list(STANDARD_KEEP)
-    preserve += [str(p) for p in (plan.get("preserve") or [])][:8]
-    preserve += [f"the {k.lower()}" for k in prefs["keep"]]
-    screening = [str(x)[:120] for x in (plan.get("screening_plants") or []) if str(x).strip()][:4]
-    zones = [z for z in (plan.get("zones") or []) if isinstance(z, dict) and z.get("where") and z.get("design")]
-    focal = str(plan.get("focal_point") or "").strip()[:300]
-    lines = [
-        f"Edit this photo of a homeowner's {area} as an award-winning landscape designer would, "
-        "producing a photorealistic 'after' photo of the finished garden.",
-        "",
-        "KEEP EXACTLY AS THEY ARE, pixel for pixel:",
-    ]
-    lines += [f"- {item}" for item in dict.fromkeys(preserve)]
-    lines += [
-        "- " + (HIDDEN_RULE.format(plants="; ".join(screening)) if screening else HIDDEN_RULE_GENERIC),
-        "",
-        "CHANGE ONLY the landscaped ground areas of this lot, as follows. New planting stays inside them and "
-        "must not cover the sidewalk, driveway, curb, street, or the space in front of the garage or any door:",
-    ]
+def plant_lines(plants):
+    """The homeowner's keep / replace choices for the plants we found (ADR-0018)."""
+    lines = []
+    keep = [str(x)[:60] for x in (plants or {}).get("keep") or []][:8]
+    replace = [str(x)[:60] for x in (plants or {}).get("replace") or []][:8]
+    if keep:
+        lines.append("- Keep these plants exactly as they are: " + "; ".join(keep) + ".")
+    walks = [str(x)[:60] for x in (plants or {}).get("walks") or []][:4]
+    if walks:
+        lines.append("- These existing walks stay exactly as they are, clear and in the same material: "
+                     + "; ".join(walks) + ".")
+    if replace:
+        lines.append("- REMOVE these plants completely, from the ground to the top: " + "; ".join(replace) + ". Show "
+                     "what is behind them as it naturally continues (the same wall, window, fence or ground as "
+                     "elsewhere in the photo), then plant the space as described below. For these plants only, this "
+                     "overrides the rule about plants that hide part of the house.")
+    return lines
+
+
+REFERENCE_RULE = (
+    "The {which} image is the homeowner's finished {label} design, which this area connects to. Use the same plants, "
+    "mulch, edging and path material so the two look like one garden. Do not copy its layout, its house, any "
+    "object or anything else from it into this photo."
+)
+VIEW_REFERENCE_RULE = (
+    "The {which} image is the homeowner's finished design of another view of this same {label}, photographed from a "
+    "different spot. Use the same plants, mulch, edging and path material so both views show one garden; where the "
+    "two photos overlap, show the same beds and path. Take only its plants and materials: do not copy its layout, "
+    "camera angle, house or any object from it into this photo."
+)
+
+
+def _phrase(text, limit=220):
+    """One tidy phrase. A long one ends at a comma or a word, not in the middle of one."""
+    text = " ".join(str(text).split()).strip(" .;")
+    if len(text) <= limit:
+        return text
+    cut = text[:limit + 1]
+    at = cut.rfind(", ")
+    return cut[:at if at > limit // 2 else cut.rfind(" ")].strip(" ,;") if " " in cut else cut[:limit]
+
+
+# "Bare soil yard area" and "patchy lawn" were on the list of what stays, next to the order to replace them (v26.3).
+OLD_GROUND = re.compile(r"^\W*(?:the )?(?:(?:bare|patchy|dry|dead|weedy|brown|compacted|existing)(?:\s+\w+){0,2}\s+"
+                        r"(?:soil|dirt|lawn|grass|ground|yard)|(?:front |back )?lawn)\b", re.IGNORECASE)
+
+
+def kept_things(prefs, plan, plants):
+    """What stays, named the way this photo shows it."""
+    named = [_phrase(p) for p in as_list(plan.get("preserve")) if _phrase(p) and not OLD_GROUND.search(str(p))][:10]
+    screening = [_phrase(x, 120) for x in as_list(plan.get("screening_plants")) if _phrase(x)][:4]
+    keep = [_phrase(x, 60) for x in (plants or {}).get("keep") or []][:8]
+    walks = [_phrase(x, 60) for x in (plants or {}).get("walks") or []][:4]
+    out = named if len(named) >= 3 else named + STANDARD_KEEP
+    if keep:
+        out.append("these plants, the same ones even where they look dry or untidy (light trimming is fine, but not removed, "
+                   "replaced or moved): " + ", ".join(keep))
+    if walks:
+        out.append("these walks, uncovered and in the same material: " + ", ".join(walks))
+    if screening:
+        out.append("these plants that hide part of the house, at full height, so nothing behind them is invented: "
+                   + ", ".join(screening))
+    out += [f"the {_phrase(k, 60).lower()}" for k in prefs.get("keep") or []]
+    return list(dict.fromkeys(out)) + [ALSO_KEEP]
+
+
+KEPT_IN_VIEW = ("The finished picture still shows each of these in full, the same plant in the same place: {names}. Only low plants "
+                "stand in front of them. If the new design has a tree in front of one, leave that tree out.")
+
+
+def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, reference=None):
+    """The brief for the image model (ADR-0032): what stays, what changes, the new design, a few rules.
+    Written from this photo, and a third as long as before: the long list of general rules is gone."""
+    style, area = STYLES[prefs["style"]], prefs.get("area")
+    front = area not in SIDE_AREAS and path_kind(prefs) == "front"
+    zones = [z for z in (plan.get("zones") or []) if isinstance(z, dict) and z.get("where") and z.get("design")][:5]
+    picture = " ".join(str(plan.get("picture") or "").split())
+    if len(picture) < 80:
+        picture = " ".join(f"{_phrase(z['where'], 120)}: {_phrase(z['design'], 400)}." for z in zones) or style["prompt"] + "."
+
+    first = "the first photo" if marked or reference else "this photo"
+    change = _phrase(plan.get("change_area") or "", 260)
+    if not change.lower().startswith("only"):
+        change = f"only the lawn, beds and bare ground of this {prefs['labels']['area'].lower()}"
+    ground = [change + "."]
     if marked:
-        lines.insert(-1, AREA_RULE)
-    if zones:
-        lines += [f"- {z['where']}: {z['design']}" for z in zones[:5]]
-    else:
-        lines.append(f"- all lawn and planting areas: {STYLES[prefs['style']]['prompt']}")
-    if focal:
-        lines.append(f"- Focal point: {focal}")
-    extras = [LAWN[prefs["lawn"]]["prompt"]] + [FEATURES[f]["prompt"] for f in prefs["features"]]
-    extras += [COLORS[prefs["colors"]]["prompt"]]
-    extras = [e for e in extras if e]
-    lines += [
+        ground.append(AREA_RULE)
+    if lawn_line(prefs):
+        ground.append(lawn_line(prefs))
+    ground += side_lines(prefs) + [line.lstrip("- ") for line in plant_lines({"replace": (plants or {}).get("replace")})]
+    if area == "back" or path_kind(prefs) == "back":
+        ground.append(BACK_RULE)
+    if prefs.get("curb_strip") is False:
+        ground.append(NO_CURB_STRIP)
+    elif prefs.get("curb_strip"):
+        ground.append("Plants in the strip between the sidewalk and the curb stay under 18 inches tall, so the sidewalk "
+                      "and the walk are in full view.")
+        if not STRIP_ZONE.search(picture):
+            ground.append(PLANT_THE_STRIP)
+
+    design = [picture]
+    if new_path(prefs, plan):
+        design.append(f"The new path the homeowner asked for: {new_path(prefs, plan)}. Draw it in exactly this material, clear of "
+                      "plants, boulders and turf. The walks that are already there stay as they are, and it joins them.")
+    elif walkway_line(prefs):
+        design.append(walkway_line(prefs))
+    shown = [FEATURES[f]["prompt"] for f in prefs["features"] if FEATURES[f]["prompt"]]
+    if shown:
+        design.append("Each of these is clearly visible: " + "; ".join(shown) + ".")
+    if area == "back" or path_kind(prefs) == "back":
+        design += [text for f, text in BACK_LIVING.items() if f in prefs["features"]]
+    chosen = prefs.get("plants") or []
+    if chosen:
+        design.append("The homeowner's own plant choices, each clearly visible and true to this description: "
+                      + "; ".join(c["look"] for c in chosen[:plant_list.MAX_CHOSEN]) + ".")
+    extras = [e for e in (LAWN[prefs["lawn"]]["prompt"], COLORS[prefs["colors"]]["prompt"]) if e]
+    if extras:
+        design.append("Overall: " + "; ".join(extras) + ".")
+    if style.get("avoid"):
+        design.append(f"Avoid {style['avoid']}.")
+    if reference:
+        rule, label = ((VIEW_REFERENCE_RULE, reference[5:]) if reference.startswith("view:")
+                       else (REFERENCE_RULE, reference))
+        design.append(rule.format(which="THIRD" if marked else "SECOND", label=label))
+
+    rules = [
+        "Show the garden about three years after planting: healthy and filled in, little bare ground, crisp edges. Real "
+        "plants at their true size, in groups of the same plant.",
+        "Nothing grows, sits or spills onto the driveway, walks, patio, steps or sidewalk. Boulders and shrubs sit fully "
+        "inside the beds.",
+        "Nothing taller than the window sills in front of a window, no new tree in front of a door or the garage"
+        + (", and the way to the front door stays open." if front else ", and the way out of every door stays open."),
+        "No new tree or shrub where a plant that stays is standing.",
+        *([KEPT_IN_VIEW.format(names="; ".join(_phrase(x, 60) for x in plants["keep"][:8]))] if (plants or {}).get("keep") else []),
+        *([] if may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
+        *(["Every part of the ground that changes is finished, right up to the edge of the picture: planted, mulched, "
+           "graveled, paved or lawn. No bare dirt, clods, weeds or old dry lawn is left."] if all_new_ground(prefs) else []),
+        nothing_else(prefs),
+        "It must look like a real photo taken from the same spot, not a drawing or a rendering.",
+    ]
+    lines = [
+        f"Edit {first}. Keep it the same photograph and change the landscaping only.",
         "",
-        f"Overall style: {STYLES[prefs['style']]['prompt']}" + (f"; {', '.join(extras)}" if extras else "") + ".",
-        f"How much to change: {CHANGE[prefs['change']]['brief']}",
-        "Show it as a professionally designed Sacramento-area garden about three years after planting: "
-        "layered heights, plants filled in and touching in drifts of the same plant, little bare ground, "
-        "crisp edges, and real, buildable materials. Nothing taller than the window sills in front of windows, "
-        "except a tree beside them. Light and shadows must match the original photo.",
-        "Do not add people, animals, text, signs, or anything on the house. Do not change anything else in the image.",
+        "KEEP EXACTLY THE SAME, in the same place and at the same size: " + "; ".join(kept_things(prefs, plan, plants))
+        + ". Also keep the camera position, angle and framing, the shape of the picture, the sky, the light and the "
+        "shadows. No crop and no zoom.",
+        "",
+        "CHANGE: " + " ".join(ground),
+        "",
+        f"NEW DESIGN, {style['label']} style: " + " ".join(design),
+        "",
+        f"HOW MUCH: {CHANGE[prefs['change']]['brief']}",
+        "",
+        "RULES:",
+        *(f"- {r}" for r in rules),
     ]
     if emphasis:
         lines += ["", emphasis]
-    return "\n".join(lines)
+    return "\n".join(lines + ["", "Return one image."])
 
 
 # ---------- 4. render and second look ----------
@@ -337,9 +826,10 @@ REVIEW_SYSTEM = (
 )
 
 
-def review(photo, image, prefs, plan=None):
-    keep = ", ".join(prefs["keep"]) or "nothing specific"
-    screening = "; ".join(str(x) for x in ((plan or {}).get("screening_plants") or [])[:4]) or "none listed"
+def review(photo, image, prefs, plan=None, plants=None):
+    keep = ", ".join(list(prefs["keep"]) + list((plants or {}).get("keep") or [])) or "nothing specific"
+    removed = "; ".join((plants or {}).get("replace") or [])
+    screening = "; ".join(as_list((plan or {}).get("screening_plants"))[:4]) or "none listed"
     question = (
         f"Requested style: {prefs['labels']['style']}. Things to keep: {keep}. "
         f"Plants that hide part of the house in the original: {screening}.\n"
@@ -355,18 +845,42 @@ def review(photo, image, prefs, plan=None):
         'same place and size, and the driveway still runs into it with nothing planted, built or placed in front '
         'of it. True if there is no garage in the original.\n'
         '"hidden_revealed": true if a plant that hid part of the house was removed or cut down, so the image '
-        'now shows parts of the house that the original never showed.\n'
+        'now shows parts of the house that the original never showed'
+        + (f' (except these plants, which the homeowner chose to remove: {removed}; showing what was behind them '
+           'is expected)' if removed else '') + '.\n'
         '"paving_preserved": true if the driveway shape and edges, sidewalk panels and joints, curb and street '
-        'match the original, and no planting spills onto them.\n'
-        '"outside_preserved": true if neighboring houses and yards, fences, street trees, vehicles and the sky '
-        'match the original.\n'
+        'match the original, the sidewalk is just as wide where it crosses the yard (narrower, wider or moved '
+        'means false), and no planting spills onto them.\n'
+        '"entry_clear": first find every walk in the original that leads to the front door, including a short walk '
+        'from the driveway along the house. True if the way to the front door (each of those walks, the landing, '
+        'the steps and the route from the driveway or sidewalk to them) is at least as open as in the original, '
+        'with nothing newly placed on the paving itself, and every walk that was there is still there at the same '
+        'width. Plants in a bed beside a walk are fine, even when a few leaves lean over its edge: false only if '
+        'someone walking to the door would have to step over or around something. In a back yard, the same for each door to '
+        'the yard: false if a new tree, shrub or boulder stands right in front of it. True if no door is visible.\n'
+        '"outside_preserved": true if neighboring houses, side yards and lawns, fences, street trees, vehicles and '
+        'the sky match the original, and every utility meter or box in the original is still uncovered.\n'
         '"kept_items_present": true if the things to keep are still there (true if nothing specific).\n'
-        '"realistic": true if the yard looks like a real photo, at a believable scale, without obvious artifacts.\n'
+        '"added_objects": a JSON list that names each object in the redesign that is not landscaping and is not in the '
+        'original, in 1 to 4 words each and with where it stands, such as ["wooden bench by the door", "path light"]. Look '
+        'for a utility box, transformer, post, pillar, bollard, light or lamp, tree stake or tie, tree guard, mailbox, sign, '
+        'fence, wall, arbor or furniture. Plants, mulch, rock, boulders, edging and paths are landscaping. [] if none.\n'
+        '"realistic": true if the whole picture looks like one real photo. False for see-through or ghostly plants, '
+        'patches in a different colour or light, a tree trunk without a crown, plants cut off in mid-air, plants '
+        'growing out of a driveway or in front of a garage door, or two sidewalks side by side.\n'
         '"style_match": 1-5, how well the yard matches the requested style.\n'
         '"issues": short phrase describing the main problem, or "".'
     )
-    return ai.ask_json([photo, image], REVIEW_SYSTEM, question, max_tokens=700, temperature=0.0,
-                       model_id=os.environ.get("REVIEW_MODEL_ID") or None)
+    return settle_objects(ai.ask_json([photo, image], REVIEW_SYSTEM, question, max_tokens=1200, temperature=0.0,
+                                      model_id=os.environ.get("REVIEW_MODEL_ID") or None), prefs)
+
+
+def settle_objects(r, prefs):
+    """The reviewer names what was added; the code decides whether the homeowner asked for it (v26.2)."""
+    if not isinstance(r, dict) or isinstance(r.get("added_objects"), (bool, type(None))):
+        return r
+    names = truly_added(as_list(r["added_objects"]), prefs)
+    return {**r, "added_objects": bool(names), "added_names": names}
 
 
 def _ok(r, key):
@@ -380,100 +894,329 @@ def score(r):
     return (3 if r.get("house_preserved") else 0) + (3 if _ok(r, "garage_preserved") else 0) \
         + (2 if not r.get("hidden_revealed") else 0) \
         + (2 if _ok(r, "paving_preserved") else 0) + (1 if _ok(r, "outside_preserved") else 0) \
+        + (1 if _ok(r, "entry_clear") else 0) \
         + (1 if _ok(r, "kept_items_present") else 0) + (2 if r.get("realistic") else 0) \
+        + (1 if _ok(r, "ground_finished") else 0) + sum(1 for k in ("new_paving", "wrong_path", "lawn_missing") if not r.get(k)) \
+        + (2 if not r.get("added_objects") else 0) - (6 if r.get("scene_moved") else 0) \
         + min(5, max(0, int(r.get("style_match") or 0))) / 5
 
 
+def measured(r, facts, walks):
+    """What the code measured itself replaces the reviewer's opinion (ADR-0031, ADR-0032). The reviewer
+    passed four designs of one house that had a hedge replaced or plants on the driveway, and failed
+    clear walks for having plants beside them."""
+    if r is None:
+        return None
+    r = dict(r)
+    if facts.get("moved"):
+        r["scene_moved"] = True
+    edges, covered = facts.get("edges"), facts.get("covered")          # None: not measured, the reviewer decides
+    if edges is not None and edges < compose.EDGES_BAD:
+        r["outside_preserved"] = False
+    if facts.get("gone"):
+        r["kept_items_present"] = False
+        r["gone"] = facts["gone"]
+    clear = covered is not None and covered <= compose.PAVING_CLEAR
+    if facts.get("garage") is False or (facts.get("garage") and clear):
+        # v26.5: it failed a clear driveway for the plants beside it, and the design was started over for nothing.
+        # Its words about it are wrong then too, so the second drawing doesn't get them.
+        r["overruled"] = facts["garage"] and not _ok(r, "garage_preserved")
+        r["garage_preserved"] = facts["garage"]
+    if facts.get("gone") and not _ok(r, "garage_preserved"):
+        # v26.6: what stands before the garage is the plant drawn instead of the kept one. Putting that one back
+        # clears it; starting over drew the same plan, and the same tree, again.
+        r["garage_fixable"] = True
+    if facts.get("old_ground") is not None and facts["old_ground"] > compose.GROUND_LEFT:
+        r["ground_finished"] = False
+    if (facts.get("new_paving") or 0) > compose.NEW_PAVING:
+        r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
+    if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE:
+        r["lawn_missing"] = True
+    if facts.get("street") and covered is not None:
+        if covered > compose.PAVING_COVERED:
+            r["paving_preserved"] = False
+        elif covered <= compose.PAVING_CLEAR and edges is not None and edges >= compose.EDGES_GOOD:
+            r["paving_preserved"] = r["outside_preserved"] = True
+    return r
+
+
 def passed(r):
-    return bool(r and r.get("house_preserved") and _ok(r, "garage_preserved") and not r.get("hidden_revealed")
-                and _ok(r, "paving_preserved") and _ok(r, "outside_preserved")
-                and r.get("realistic") and _ok(r, "kept_items_present")
+    return bool(r and not r.get("scene_moved") and r.get("house_preserved") and _ok(r, "garage_preserved") and not r.get("hidden_revealed")
+                and _ok(r, "paving_preserved") and _ok(r, "outside_preserved") and _ok(r, "entry_clear")
+                and r.get("realistic") and _ok(r, "kept_items_present") and not r.get("added_objects")
+                and _ok(r, "ground_finished") and not any(r.get(k) for k in ("new_paving", "wrong_path", "lawn_missing"))
                 and int(r.get("style_match") or 0) >= 3)
+
+
+def failed_checks(r):
+    """The names of the checks a design failed, for the test set and the logs."""
+    if not r or passed(r):
+        return []
+    out = [k for k in ("house_preserved", "garage_preserved", "paving_preserved", "outside_preserved", "entry_clear",
+                       "kept_items_present", "ground_finished", "realistic") if not _ok(r, k)]
+    out += [k for k in ("scene_moved", "hidden_revealed", "added_objects", "new_paving", "wrong_path", "lawn_missing") if r.get(k)]
+    return out + (["style_match"] if int(r.get("style_match") or 0) < 3 else [])
 
 
 def friendly_note(r):
     """Plain words for the homeowner; the model's raw wording stays in the logs."""
     if not r or passed(r):
         return ""
+    if r.get("scene_moved"):
+        return "The picture doesn't line up with your photo as closely as it should."
     if not _ok(r, "garage_preserved"):
         return "The garage or the way into it looks different from your photo."
     if not r.get("house_preserved") or r.get("hidden_revealed"):
         return "Parts of the house look different from your photo."
     if not _ok(r, "paving_preserved"):
         return "The driveway, sidewalk or curb may look different from your photo."
+    if not _ok(r, "entry_clear"):
+        return "Something may be in the way of your front door."
     if not _ok(r, "outside_preserved"):
         return "Something outside your yard may have changed."
     if not _ok(r, "kept_items_present"):
         return "Something you asked to keep may have changed."
+    if r.get("added_objects"):
+        return "Something that isn't part of the garden may have been added."
+    if r.get("lawn_missing"):
+        return "The picture leaves out the lawn you wanted to keep."
+    if r.get("wrong_path"):
+        return "The new path looks like a different material than in your plan."
+    if r.get("new_paving"):
+        return "The picture shows a new walk that you didn't ask for. It isn't in the cost."
+    if not _ok(r, "ground_finished"):
+        return "Part of the ground still looks the way it does in your photo."
     if not r.get("realistic"):
         return "Some details don't look quite realistic."
     return "The style didn't come through as strongly as we'd like."
 
 
-def retry_emphasis(r, prefs):
-    """A firmer instruction for the one retry, naming what went wrong."""
+def retry_emphasis(r, prefs, edit=False):
+    """A firmer instruction for the one retry, naming everything that went wrong (v24.4: all of it, not
+    only the first problem, since one render often has several)."""
     issue = str(r.get("issues", "")).strip()
     named = f" ({issue})" if issue else ""
+    if edit and passed({**r, "style_match": 5}):
+        # Editing plants: a low style score isn't a reason to change more.
+        return ("IMPORTANT: a previous attempt didn't make the plant changes clearly" + named + ". Make exactly "
+                "the changes listed, clearly visible, and nothing else.")
+    fixes = []
+    if r.get("scene_moved"):
+        fixes.append("It drew the scene in a different place. Every fixed thing (the roof line, windows, door, garage, "
+                     "driveway edges, sidewalk and curb) must sit at exactly the same position and size in the frame "
+                     "as in the photo. Same camera, no zoom, no crop, no shift.")
     if r.get("hidden_revealed"):
-        return ("IMPORTANT: a previous attempt removed plants that hide part of the house and invented what was "
-                f"behind them{named}. Keep those plants exactly where they are, at full height.")
+        fixes.append("It removed plants that hide part of the house and invented what was behind them. Keep those "
+                     "plants exactly where they are, at full height.")
     if not _ok(r, "garage_preserved"):
-        return ("IMPORTANT: a previous attempt covered or changed the garage" + named + ". The garage door, or "
-                "the open garage and everything inside it, must stay exactly as in the photo, and the driveway "
-                "must still lead straight into it. Plant nothing in front of the garage.")
+        fixes.append("It covered or changed the garage. The garage door, or the open garage and everything inside "
+                     "it, must stay exactly as in the photo, and the driveway must still lead straight into it. "
+                     "Plant nothing in front of the garage.")
     if not r.get("house_preserved"):
-        return ("IMPORTANT: a previous attempt changed the house" + named + ". Every window, door, the garage "
-                "door, the roof and all colors must stay exactly as in the photo; edit only the ground-level "
-                "planting areas.")
+        fixes.append("It changed the house. Every window, door, the garage door, the roof and all colors must stay "
+                     "exactly as in the photo; edit only the ground-level planting areas.")
+    if not _ok(r, "entry_clear"):
+        fixes.append("It put something in the way of the front door. " + ENTRY_RULE
+                     + " Keep the walk, landing and steps open and easy to reach.")
     if not _ok(r, "paving_preserved") or not _ok(r, "outside_preserved"):
-        return ("IMPORTANT: a previous attempt changed the paving or things outside the yard" + named + ". "
-                "Keep the driveway, sidewalk, curb, street and everything outside this lot exactly as they are, "
-                "and keep plants off them.")
+        fixes.append("It changed the paving or things outside the yard. Keep the driveway, the sidewalk at its full "
+                     "width, the curb, the street and everything outside this lot exactly as they are, and keep "
+                     "plants off them.")
+    if r.get("added_objects"):
+        fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
+    if r.get("lawn_missing"):
+        fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
+    if r.get("wrong_path"):
+        fixes.append(f"It drew the new path in concrete. The new path is {r['wrong_path']}.")
+    if r.get("new_paving"):
+        fixes.append("It added a paved walk that is not in the photo. " + NO_NEW_PAVING)
+    if not _ok(r, "ground_finished"):
+        fixes.append("It left much of the old ground as it was. Finish all of it, right up to the edge of the picture.")
+    if r.get("gone"):
+        fixes.append("It replaced plants that stay: " + ", ".join(r["gone"]) + ". Draw them exactly as in the photo, and no new "
+                     "tree or tall shrub near them.")
     if not _ok(r, "kept_items_present") or not r.get("realistic"):
-        return ("IMPORTANT: a previous attempt changed things it should not have" + named + ". Leave everything "
-                "listed above untouched; edit only the ground-level planting areas, and keep it realistic.")
+        fixes.append("It changed things it should not have. Leave everything listed above untouched; edit only "
+                     "the ground-level planting areas, and keep it realistic.")
+    if fixes:
+        return "IMPORTANT: a previous attempt went wrong" + named + ". Fix all of this:\n- " + "\n- ".join(fixes)
     return (f"IMPORTANT: a previous attempt was too timid. Make the {prefs['labels']['style'].lower()} "
             "design clearly visible across all the planting areas described above.")
 
 
-def render_with_review(photo, prefs, plan=None, base=None, mask=None):
+def _reference_label(reference):
+    """'Front yard' for a connected area; 'view:Front yard' for another view of this area."""
+    if not reference:
+        return None
+    return ("view:" if reference.get("within") else "") + reference["label"]
+
+
+FIXABLE = ("entry_clear", "kept_items_present", "paving_preserved", "outside_preserved", "ground_finished")
+
+
+def can_touch_up(r):
+    """True when the house and the style are right, and what is wrong can be taken away or put back."""
+    if not r or r.get("scene_moved"):
+        return False
+    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", **{k: True for k in FIXABLE}}
+    if r.get("garage_fixable"):
+        good["garage_preserved"] = True
+    return passed(good) and not passed(r)
+
+
+def touch_up_instruction(r, prefs):
+    """The second drawing starts from the first one and fixes only what is wrong (v25). v26: the photo goes
+    along as the second image, so what was lost can be put back as it was."""
+    issue = str(r.get("issues", "")).strip()[:300]
+    lines = ["The first image is a photo of a finished garden. The second image is the same place before the work. The "
+             "first image is right except for the problems below. Fix only these and keep everything else in the first "
+             "image exactly as it is: the house, every other plant, the light, the camera and the framing.", "", "FIX:"]
+    if r.get("added_objects"):
+        if r.get("added_names"):
+            lines.append("- Remove: " + "; ".join(r["added_names"][:6]) + ".")
+        lines.append("- Remove every object that is not a plant, mulch, rock, edging or paving, and that is not in the "
+                     "second image (such as an arbor, arch, trellis, birdbath, bench, seat wall, light, stake, post or "
+                     "box). Fill its place with the planting around it."
+                     + (f" These were asked for and stay: {', '.join(asked_objects(prefs))}." if asked_objects(prefs) else ""))
+    if not _ok(r, "entry_clear"):
+        lines.append("- Clear the way to every door: nothing may stand on the walk, the landing or the steps, and no tree or "
+                     "tall shrub in front of the door. Show the bare paving there, at its full width, as in the second image."
+                     + (" The new path to the door was asked for and stays as it is drawn."
+                        if "path_walkway" in (prefs.get("features") or []) else ""))
+    if r.get("wrong_path"):
+        lines.append(f"- The new path is drawn in concrete. Draw the new path as {r['wrong_path']}. Only the walks in the second "
+                     "image are concrete, and they stay as they are there.")
+    if r.get("new_paving"):
+        lines.append("- Take out the new paved walk that is not in the second image and continue the planting beds and mulch "
+                     "over it. Every walk starts and ends where it does in the second image, at its full width.")
+    if not _ok(r, "ground_finished"):
+        lines.append("- Much of the ground is still as it was before the work. Finish all of it, right up to the edge of the "
+                     "picture, the way the rest of this garden is finished: beds with plants and mulch, and smooth raked "
+                     "gravel, decomposed granite or paving where people walk and sit. No bare dirt, clods or weeds.")
+    if not _ok(r, "paving_preserved"):
+        lines.append("- Plants or beds cover paving. Show the driveway, every walk, the sidewalk and the curb bare and at "
+                     "their full width, exactly as in the second image, and end the planting at their edges.")
+    if not _ok(r, "outside_preserved"):
+        lines.append("- Something outside the yard changed. Show the neighboring houses and yards, the fences, the "
+                     "existing trees and the sky as in the second image.")
+    if not _ok(r, "kept_items_present") or r.get("hidden_revealed"):
+        keep = ", ".join(r.get("gone") or prefs.get("keep") or []) or "the existing trees and large shrubs"
+        lines.append(f"- Put these back exactly as they are in the second image, in the same place and at the same size: "
+                     f"{keep}. Take away any new tree or shrub that stands in their place"
+                     + (" or in front of them, trunk and branches, and fill its spot with the low plants and mulch around it."
+                        if r.get("gone") else "."))
+    if r.get("garage_fixable"):
+        lines.append("- Show the garage door and the driveway exactly as in the second image, with no new plant in front of them.")
+    if issue and not r.get("overruled") and not r.get("garage_fixable"):
+        lines.append(f"- A reviewer described it this way: {issue}")
+    lines += ["", nothing_else(prefs), "Return one image."]
+    return "\n".join(lines)
+
+
+def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
+    """The picture as drawn, lined up with the photo and in its light, and what was measured on it."""
+    yard, street = yard or {}, prefs.get("area") == "front"
+    if compose.moved(base, fit):
+        # Side and back yards: often the same scene with the camera tilted (v25.5). Moved back it lines up.
+        far = align.match_to(base, raw, wide=True) if not street else None
+        if not far or far[1]["agreement"] < align.SAME_SCENE:
+            return align.match_to(base, raw, shift=False)[0], fit, {
+                "moved": True, "edges": None, "covered": None, "gone": [], "street": street}
+        return far[0], far[1], {"moved": False, "edges": round(far[1]["agreement"], 3), "covered": None, "gone": [],
+                                "street": street, "lined_up": True}
+    image = compose.match_colour(base, image, yard.get("areas"))
+    names = {str(x) for x in (plants or {}).get("keep") or []}
+    kept = [p for p in yard.get("plants") or [] if p["label"] in names]
+    facts = compose.fidelity(base, image, yard.get("areas"), fit, street=street, kept=kept, garage=yard.get("garage") or (),
+                             plants=yard.get("all_plants") or ())
+    if not all_new_ground(prefs):
+        facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
+    facts["path"] = loose_path(prefs, plan)
+    if may_add_paving(prefs, plan) and not facts["path"]:
+        facts["new_paving"] = None
+    has_lawn = any(re.search(r"\b(?:lawn|grass|turf)\b", x, re.IGNORECASE) for x in yard.get("labels") or [])
+    facts["lawn_stays"] = bool(lawn_line(prefs) and has_lawn and prefs.get("area") not in SIDE_AREAS)
+    if not facts["lawn_stays"]:
+        facts["lawn"] = None                  # nothing of a lawn was meant to stay, or there wasn't one
+    return image, fit, facts
+
+
+def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None, plants=None, edit=None,
+                       reference=None, yard=None):
     """photo: the base JPEG. Every Gemini result is fitted and lined up to it
     (align.match_to) before the review, so what Claude checks is what the
-    homeowner sees."""
+    homeowner sees.
+
+    edit: changing the plants in a finished design (ADR-0019): {"source": its JPEG,
+    "image": it as a PIL image, "instruction": fn(emphasis) -> text}. Gemini edits the
+    design rather than the photo, and outside the area the design changed the
+    finished design is pasted back, so only the plants change.
+
+    yard: the yard's outlines (_load_yard) for an automatic design. The homeowner sees the picture as
+    it was drawn; the outlines only say where the photo should not have changed (ADR-0032)."""
     plan = plan or {}
     if base is None:
         base, photo = align.prepare_base(photo)
     emphasis = ""
+    touch_up = None
     best = None
     renders = 0
     area_map = [area.overlay(base, mask)] if mask is not None else []
+    extra = area_map + ([reference["image"]] if reference else [])
     for _ in range(MAX_RENDERS):
-        raw, _mime = gemini.edit_image(photo, gemini_instruction(prefs, plan, emphasis, marked=bool(area_map)),
-                                       extra_images=area_map)
         try:
-            image, fit = align.match_to(base, raw)
-        except (OSError, ValueError) as err:
-            raise gemini.GeminiError(f"unreadable image from Gemini: {err}") from err
-        if mask is not None:
-            # The original photo outside the marked area: the house can't change.
+            if edit:
+                raw, _mime = gemini.edit_image(edit["source"], edit["instruction"](emphasis))
+            elif touch_up:
+                raw, _mime = gemini.edit_image(best["image"], touch_up, extra_images=[photo])
+            else:
+                raw, _mime = gemini.edit_image(photo, gemini_instruction(
+                    prefs, plan, emphasis, marked=bool(area_map), plants=plants,
+                    reference=_reference_label(reference)), extra_images=extra)
+            try:
+                image, fit = align.match_to(base, raw)
+            except (OSError, ValueError) as err:
+                raise gemini.GeminiError(f"unreadable image from Gemini: {err}") from err
+        except (gemini.GeminiTransient, gemini.GeminiBlocked, gemini.GeminiError) as err:
+            if best is None:
+                raise
+            # v25: the first picture is paid for and usable. Failing here used to throw it away.
+            log("second_render_failed", error=type(err).__name__, detail=str(err)[:200])
+            break
+        facts = {}
+        if mask is not None and edit:
+            # The finished design outside the area it changed: only plants can change.
+            image = area.composite(edit["image"], image, mask, grow_up=0.03)
+        elif mask is not None:
+            # The homeowner painted the area: the original photo everywhere else, and over the plants to keep.
             image = area.composite(base, image, mask)
+            if keep is not None:
+                image = area.keep_original(base, image, keep)
+        elif not edit:
+            image, fit, facts = _faithful(base, raw, image, fit, prefs, plants, yard, plan)
+            log("fidelity", **{**facts, "gone": len(facts["gone"])})
         log("design_aligned", **{k: v for k, v in fit.items() if k != "gemini_size"},
             gemini_size="x".join(str(n) for n in fit["gemini_size"]))
-        settings = "gemini" + (" (firmer)" if emphasis else "")
+        settings = "gemini" + (" (touch-up)" if touch_up else " (firmer)" if emphasis else "")
         renders += 1
         try:
-            result = review(photo, image, prefs, plan)
+            result = review(photo, image, prefs, plan, plants)
         except (ValueError, KeyError):
             result = None  # couldn't read the review: keep the image, mark it unchecked
+        result = measured(result, facts, (plants or {}).get("walks"))
         if result and not passed(result):
-            log("review_failed", settings=settings, issues=str(result.get("issues", ""))[:200])
-        candidate = {"image": image, "review": result, "settings": settings, "fit": fit}
+            log("review_failed", settings=settings, failed=", ".join(failed_checks(result)), issues=str(result.get("issues", ""))[:200])
+        candidate = {"image": image, "review": result, "settings": settings, "fit": fit, "facts": facts}
         if best is None or score(result) > score(best["review"]):
             best = candidate
         if result is None or passed(result):
             break
-        # One retry with a firmer instruction that names the problem.
-        emphasis = retry_emphasis(result, prefs)
+        # One second render. A good picture with something to take away or put back is touched up; anything
+        # else starts over from the photo with a firmer instruction that names the problem.
+        if not edit and can_touch_up(result):
+            touch_up = touch_up_instruction(result, prefs)
+        else:
+            emphasis = retry_emphasis(result, prefs, edit=bool(edit))
     r = best["review"]
     quality = {
         "renders": renders,
@@ -481,10 +1224,17 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None):
         "passed": passed(r),
         "style_match": int(r.get("style_match") or 0) if r else 0,
         "note": friendly_note(r),
+        "failed": failed_checks(r),
         "issues": "" if not r else str(r.get("issues", ""))[:300],
         "settings": best["settings"],
         "method": "gemini",
         "marked": mask is not None,
+        "kept_plants": keep is not None,
+        **({"moved": True} if best["facts"].get("moved") else {}),
+        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if best["facts"].get(k) is not None},
+        **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
+        **({"edit": True} if edit else {}),
+        **({"matched": True} if reference else {}),
         # DynamoDB stores numbers as Decimal, never float.
         "aligned": {"scale": Decimal(str(best["fit"]["scale"])), "dx": Decimal(str(best["fit"]["dx"])),
                     "dy": Decimal(str(best["fit"]["dy"])), "cropped": best["fit"]["cropped"]},
@@ -492,7 +1242,123 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None):
     return best["image"], quality
 
 
+# ---------- changing the plants in a finished design (ADR-0019) ----------
+
+def edit_instruction(swaps, adds, emphasis=""):
+    lines = [
+        "This is a photo of a finished front or back yard garden. Make ONLY the plant changes listed below. "
+        "Everything else stays exactly as it is, pixel for pixel, including every other plant, the boulders, "
+        "mulch, edging, paths and lighting.",
+        "",
+        "CHANGES:",
+    ]
+    for s in swaps:
+        lines.append(f"- Replace every {s['from']} with {s['to']['look']}. Use the same spots, the same number "
+                     "of plants and the same spacing, sized as they look about three years after planting.")
+    for a in adds:
+        lines.append(f"- Add a drift of 3 to 7 {a['look']}, inside the existing planting beds where it suits the "
+                     "space: taller plants behind lower ones, never on paths or paving, never in front of windows "
+                     "or doors, and without hiding the other plants.")
+    lines += ["", "KEEP EXACTLY AS THEY ARE:"] + [f"- {item}" for item in STANDARD_KEEP]
+    lines += ["- every plant not named above, at its size and place",
+              "- the way to the front door: " + ENTRY_RULE[0].lower() + ENTRY_RULE[1:],
+              "", "Light and shadows must match the photo. Do not add people, animals, text or signs."]
+    if emphasis:
+        lines += ["", emphasis]
+    return "\n".join(lines)
+
+
+def edited_analysis(analysis, swaps, adds):
+    """The plan's plants and wording after the swaps; the rest of the plan stays."""
+    analysis = json.loads(json.dumps(analysis or {}, default=str))
+
+    def rename(text):
+        for s in swaps:
+            text = _replace_word(text, s["from"], s["to"]["name"])
+        return text
+    plants_out = []
+    for p in analysis.get("plants") or []:
+        swap = next((s for s in swaps if s["from"].lower() == str(p.get("name", "")).lower()), None)
+        if swap:
+            water, checked = checked_water(swap["to"]["name"])
+            p = {"name": swap["to"]["name"], "why": f"Your choice, in place of {swap['from']}.", "water": water,
+                 "chosen": True, **({"water_source": "WUCOLS"} if checked else {})}
+        plants_out.append(p)
+    for a in adds:
+        water, checked = checked_water(a["name"])
+        plants_out.append({"name": a["name"], "why": "Your choice.", "water": water, "chosen": True,
+                           **({"water_source": "WUCOLS"} if checked else {})})
+    chosen = [p for p in plants_out if p.get("chosen")]
+    analysis["plants"] = chosen + [p for p in plants_out if not p.get("chosen")][:max(0, 8 - len(chosen))]
+    for z in analysis.get("zones") or []:
+        z["design"] = rename(str(z.get("design", "")))
+    analysis["design_summary"] = rename(str(analysis.get("design_summary", "")))
+    return analysis
+
+
+def _replace_word(text, old, new):
+    return re.sub(re.escape(old), new, text, flags=re.IGNORECASE)
+
+
+def process_edit(design_id, design, s3, bucket):
+    """A new version of a finished design with the homeowner's plant swaps and
+    additions. Errors are handled by process()."""
+    previous = table().get_item(Key={"pk": f"DESIGN#{design['edit_of']}"}).get("Item")
+    if not previous or previous.get("status") != "done":
+        raise Rejected("The design you changed has expired. Please make a new design.")
+    from PIL import Image
+    try:
+        base_jpeg = s3.get_object(Bucket=bucket, Key=previous["before_key"])["Body"].read()
+        source = s3.get_object(Bucket=bucket, Key=previous["design_key"])["Body"].read()
+    except ClientError as err:
+        raise Rejected("The design you changed has expired. Please make a new design.") from err
+    base = Image.open(io.BytesIO(base_jpeg)).convert("RGB")
+    source_image = Image.open(io.BytesIO(source)).convert("RGB")
+    if source_image.size != base.size:
+        source_image = source_image.resize(base.size, Image.LANCZOS)
+    marked = _load_mask(s3, bucket, previous.get("mask_key"))
+    allowed = area.fit(marked, base.size) if marked is not None else area.changed_area(base, source_image)
+    kept = _load_mask(s3, bucket, previous.get("keep_mask_key"))
+    swaps, adds = list(design.get("plant_swaps") or []), list(design.get("plant_adds") or [])
+    plants = {"replace": [], "keep": list(previous.get("keep_labels") or []),
+              "walks": list(previous.get("walk_labels") or [])}
+    edit = {"source": source, "image": source_image,
+            "instruction": lambda emphasis: edit_instruction(swaps, adds, emphasis)}
+    image, quality = render_with_review(base_jpeg, design["prefs"], {}, base=base, mask=allowed, keep=kept,
+                                        plants=plants, edit=edit)
+    before_key = f"designs/{design_id}-before.jpg"
+    design_key = f"designs/{design_id}.jpg"
+    cache = "private, max-age=86400"
+    s3.put_object(Bucket=bucket, Key=before_key, Body=base_jpeg, ContentType="image/jpeg", CacheControl=cache)
+    s3.put_object(Bucket=bucket, Key=design_key, Body=image, ContentType="image/jpeg", CacheControl=cache)
+    table().update_item(
+        Key={"pk": f"DESIGN#{design_id}"},
+        UpdateExpression="SET #s = :done, design_key = :k, before_key = :b, image_size = :wh, "
+        "analysis = :a, estimate = :e, quality = :q, finished_at = :now",
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={
+            ":done": "done", ":k": design_key, ":b": before_key, ":wh": [base.width, base.height],
+            ":a": edited_analysis(previous.get("analysis"), swaps, adds), ":e": previous.get("estimate") or {},
+            ":q": quality, ":now": now(),
+        },
+    )
+    _count_done(quality)
+    log("design_done", design=design_id, renders=quality["renders"], passed=quality["passed"], edit=True,
+        swaps=len(swaps), adds=len(adds))
+
+
+def _count_done(quality):
+    """v24.3: finished designs, and how many needed the second render (cost and quality)."""
+    funnel.count("design_done")
+    if int(quality.get("renders") or 1) > 1:
+        funnel.count("design_retried")
+        if quality.get("passed"):
+            funnel.count("design_retry_fixed")
+
+
 def _finish(design_id, status, message):
+    if status in ("failed", "rejected"):
+        funnel.count("design_failed")
     table().update_item(
         Key={"pk": f"DESIGN#{design_id}"},
         UpdateExpression="SET #s = :s, message = :m, finished_at = :now",

@@ -63,6 +63,31 @@ def designs_per_day():
     return int(os.environ.get("PASS_DESIGNS_PER_DAY", "10"))
 
 
+def total_designs():
+    """Designs a new Pass includes over its days (v24.3). Passes bought earlier have no total."""
+    return int(os.environ.get("PASS_TOTAL_DESIGNS", "60"))
+
+
+def designs_left(user):
+    """Designs left on an active Pass, or None for a Pass with no total (bought before v24.3)."""
+    if not active_until(user) or user.get("pass_designs_left") is None:
+        return None
+    return max(0, int(user["pass_designs_left"]))
+
+
+def use_design(user):
+    """Take one design off an active Pass that has a total. Quietly does nothing at 0."""
+    if designs_left(user) is None:
+        return
+    try:
+        table().update_item(Key={"pk": user["pk"]}, UpdateExpression="ADD pass_designs_left :minus",
+                            ConditionExpression="pass_designs_left > :zero",
+                            ExpressionAttributeValues={":minus": -1, ":zero": 0})
+    except ClientError as err:
+        if err.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+            raise
+
+
 def price_label():
     return os.environ.get("PASS_PRICE_LABEL", "$29")
 
@@ -115,6 +140,8 @@ def offer(user):
         "price": price_label(),
         "days": days(),
         "designs_per_day": designs_per_day(),
+        "designs_total": total_designs(),
+        "designs_left": designs_left(user),
     }
 
 
@@ -219,7 +246,16 @@ def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
         return {"email": user["email"], "pass_until": int(order["pass_until"]), "already": True}
 
     t = now()
+    running = int(user.get("pass_until", 0) or 0) > t
     until = max(t, int(user.get("pass_until", 0) or 0)) + pass_days * 86400
+    # v24.3: a new Pass holds total_designs(); extending one with a total adds to it; a running Pass
+    # bought before totals existed keeps no total, as sold.
+    if not running:
+        left = total_designs()
+    elif user.get("pass_designs_left") is not None:
+        left = int(user["pass_designs_left"]) + total_designs()
+    else:
+        left = None
     if order:
         try:
             table().update_item(
@@ -238,6 +274,9 @@ def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
             raise
     update = "SET pass_until = :u"
     values = {":u": until}
+    if left is not None:
+        update += ", pass_designs_left = :left"
+        values[":left"] = left
     if order:
         update += ", pass_orders = list_append(if_not_exists(pass_orders, :empty), :o)"
         values.update({":empty": [], ":o": [order_id]})
@@ -246,14 +285,15 @@ def grant(order_id=None, user_pk=None, pass_days=None, payment_ref=""):
     log("pass_granted", id=user_pk[:12], order=order_id or "", days=pass_days)
     if order:  # paid through Stripe; manual grants from the admin portal aren't sales
         import funnel
-        funnel.count("pass_paid")
+        if not funnel.is_internal(user_pk):  # v24.3: a test purchase isn't a sale
+            funnel.count("pass_paid")
     return {"email": user["email"], "pass_until": until, "already": False}
 
 
 def send_active_email(result):
     """The "your pass is active" email. A failed send never undoes the pass."""
     try:
-        emails.pass_active(result["email"], date_label(result["pass_until"]), designs_per_day())
+        emails.pass_active(result["email"], date_label(result["pass_until"]), designs_per_day(), total_designs())
         log("pass_email_sent")
     except Exception as err:  # noqa: BLE001 - SES sandbox or outage: the pass is already on
         log("pass_email_failed", error=type(err).__name__)

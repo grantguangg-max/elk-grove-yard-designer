@@ -3,6 +3,7 @@
 The front end shows the same keys (web/design.html). The API validates against
 these lists; the worker turns them into prompts; estimate.py prices them.
 """
+import re
 
 # "palette": plants that grow well here and that Sacramento-area garden centers
 # (Home Depot, Lowe's, Green Acres) commonly sell, checked December 2026.
@@ -25,8 +26,11 @@ STYLES = {
                   "ornamental grasses, succulents and agave, black steel edging, minimalist planting",
         "palette": "red yucca, 'Blonde Ambition' blue grama grass, silver-blue agave, Lomandra, clipped "
                    "Westringia, 'Little Ollie' dwarf olive",
-        "focal": "a low board-formed concrete seat wall with a wood bench top; or oversized pavers floating in "
+        "focal": "a block of silver-blue agaves in dark gravel; or oversized pavers floating in "
                  "black river pebbles; or a multi-trunk strawberry tree (Arbutus unedo)",
+        # v23.1: without this, the picture drifts to boulders and mixed flowers (cottage or native).
+        "avoid": "clusters of boulders, mixed flower borders, wildflowers, loose meadow planting and curving beds; "
+                 "use 3 or 4 plants repeated in rows or blocks, in a calm palette of greens, silvers and one accent",
     },
     "pollinator_cottage": {
         "label": "Pollinator cottage",
@@ -34,8 +38,8 @@ STYLES = {
                   "flowering perennials, a curving flagstone path and abundant blooms",
         "palette": "lavender 'Provence', Salvia 'May Night', Mexican bush sage, Russian sage, white gaura, "
                    "coneflower, gaillardia, catmint 'Walker's Low', yarrow 'Moonshine', Salvia 'Hot Lips'",
-        "focal": "a black metal garden arbor with star jasmine where the path starts at the sidewalk; "
-                 "or a stone birdbath half surrounded by flowers",
+        "focal": "a small multi-trunk western redbud underplanted with a sweep of lavender; "
+                 "or a deep, layered drift of roses, lavender and salvia framing the way to the door",
     },
     "family_lawn_lite": {
         "label": "Family lawn-lite",
@@ -43,12 +47,31 @@ STYLES = {
                   "water-wise borders, a shade tree and an open play space",
         "palette": "tall fescue lawn, dwarf pittosporum, Westringia, Lomandra, coreopsis, Abelia "
                    "'Kaleidoscope', Dymondia (walkable groundcover); nothing thorny or toxic",
-        "focal": "a multi-trunk 'Natchez' crape myrtle shading part of the lawn; or a low natural-stone "
-                 "seat wall wrapping one side of the lawn",
+        "focal": "a multi-trunk 'Natchez' crape myrtle shading part of the lawn; or a generous curved "
+                 "bed of flowering shrubs wrapping one side of the lawn",
     },
 }
 
-AREAS = {"front": "Front yard", "back": "Back yard"}
+AREAS = {"front": "Front yard", "back": "Back yard", "left": "Left side yard", "right": "Right side yard",
+         "strip": "Parkway strip", "other": "Other area"}  # "other" carries the homeowner's own name (ADR-0020)
+SIDE_AREAS = ("left", "right")
+
+# What a side yard is for (ADR-0020). Side yards are mostly for getting through.
+SIDE_USES = {
+    "utility": {"label": "Utility", "prompt": "a practical utility side yard: a clear 3 to 4 ft gravel or paver path "
+                "the full length to the gate, a tidy gravel pad for the trash bins, and tough low plants along the "
+                "fence; the AC unit, gate, meters and hose bib stay clear and reachable"},
+    "path": {"label": "Path with narrow plantings", "prompt": "a 3 ft stepping-stone or gravel path the full length "
+             "of the side yard, with a narrow planting bed of slim upright and low plants along the fence"},
+    "dog": {"label": "Dog run", "prompt": "a durable dog run: decomposed granite or pea gravel ground, pet-safe "
+            "plants only along the fence, and shade where it fits"},
+    "edible": {"label": "Edibles or storage", "prompt": "narrow raised beds along the sunniest fence with a clear "
+               "path beside them, or a tidy pad for a small shed or bins"},
+}
+SIDE_KEEP = ["AC unit", "Side gate", "Trash bins", "Hose bib", "Gas and water meters"]
+SIDE_RULE = ("This is a side yard, mainly for getting through: keep a clear path at least 3 ft wide from end to end, "
+             "keep the gate usable, no turf, and nothing tall in front of windows. Raised beds, walls, fences, paving and "
+             "equipment already in the photo stay exactly where they are, at the same size: don't add, move or mirror any.")
 
 BUDGETS = {
     "under_5k": {"label": "Under $5,000", "max": 5000},
@@ -69,7 +92,7 @@ USES = {
 
 FEATURES = {
     "patio_seating": {"label": "Patio or seating", "prompt": "a paved patio with outdoor seating"},
-    "path_walkway": {"label": "Path or walkway", "prompt": "a defined garden path"},
+    "path_walkway": {"label": "Path or walkway", "prompt": ""},  # its own line in the brief: see entry_walk()
     "shade_tree": {"label": "Shade tree", "prompt": "a young shade tree"},
     "vegetable_beds": {"label": "Vegetable beds", "prompt": "raised wooden vegetable beds"},
     "lighting": {"label": "Outdoor lighting", "prompt": "subtle landscape path lighting"},
@@ -79,7 +102,7 @@ FEATURES = {
 }
 
 LAWN = {
-    "replace_all": {"label": "Replace all of the lawn", "prompt": "the existing lawn fully replaced with planting beds and hardscape"},
+    "replace_all": {"label": "Replace all of the lawn", "prompt": "the existing lawn fully replaced with planting beds, mulch and gravel"},
     "replace_part": {"label": "Replace part of the lawn", "prompt": "a smaller lawn with new planting beds around it"},
     "keep": {"label": "Keep the lawn", "prompt": "the existing lawn kept and refreshed"},
     "no_lawn": {"label": "There's no lawn", "prompt": ""},
@@ -135,6 +158,238 @@ PET_TOXIC_WORDS = (
 )
 
 
+PHOTO_SHOWS = {"front": "the photo shows the front of the house", "back": "the photo shows the back of the house",
+               "side": "the photo shows a side yard"}
+
+
+def path_kind(prefs):
+    """Which kind of path suits this yard. The homeowner's area, except a named area
+    follows what the photo check saw: "Front yard side" may well show the front door (v21.1)."""
+    area = prefs.get("area")
+    if area == "other" and prefs.get("photo_area") in PHOTO_SHOWS:
+        return {"front": "front", "back": "back", "side": "left"}[prefs["photo_area"]]
+    return area
+
+
+def walkway_line(prefs):
+    """What "Path or walkway" means for this yard, for the planner and the image model."""
+    if "path_walkway" not in prefs.get("features", []):
+        return ""
+    kind = path_kind(prefs)
+    if kind in SIDE_AREAS:
+        return ("Path: a 3 ft wide path the full length of the side yard to the gate, in gravel, decomposed granite "
+                "or stepping stones, with clean edging. Keep it clear of plants, boulders and turf.")
+    if kind != "front":
+        return ("Path: a 3 to 4 ft wide path from the back door or patio out into the garden, in a material that "
+                "suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Keep it clear "
+                "of plants, boulders and turf.")
+    return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
+            "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
+            "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. It splits the "
+            "planting into beds on each side and stays clear of plants, boulders and turf.")
+
+
+ENTRY_RULE = ("Keep the way to the front door clear and inviting: never put boulders, turf, plants, planters or "
+              "furniture on the walk, the landing or the steps, or between the driveway and the porch steps. Every "
+              "existing walk, landing and step stays exactly as it is, in the same material, and still connects "
+              "the front door to the driveway and the sidewalk as it does now; a new path may be added beside "
+              "them, never on top of them.")
+# v23.1: a bare gravel strip or a path to nowhere in the curb strip reads as unfinished.
+CURB_RULE = ("If the planting strip between the sidewalk and the curb changes, keep it at its current width and "
+             "fill it with low plants in mulch; never a path, bare gravel or an empty strip there. Nothing in it is "
+             "taller than 18 inches: no shrubs or new trees, so the sidewalk, the walk and the beds behind it stay in "
+             "full view.")
+PLANT_THE_STRIP = ("The planting strip between the sidewalk and the curb, on both sides of the driveway: repeat two of the "
+                   "low plants from the beds in drifts along its whole length, under 18 inches tall, in the same mulch.")
+# v26: four backyards came out as front yards, with a path to the door and a bed on each side of it.
+BACK_RULE = ("This is a private backyard, seen from the yard toward the back of the house. Arrange it as a place to be "
+             "outside, around an open middle, with the planting along the fences and edges. The open middle is finished ground "
+             "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
+             "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
+             "leading from the camera to the door, and no matching flower beds on both sides of a path. Keep the way out "
+             "of every door and any side passage open.")
+BACK_LIVING = {
+    "patio_seating": "The patio by the house is the outdoor dining room: a simple table and chairs, empty of people.",
+    "fire_pit": "The fire pit has its own sitting area with a few simple chairs, away from the house and the fences.",
+}
+# v26.1: the reviewer failed a back yard for the table and chairs that come with a patio. It is told what each
+# feature looks like, not only its name on the form.
+FEATURE_OBJECTS = {
+    "patio_seating": "a paved patio with its table, chairs or benches",
+    "fire_pit": "a fire pit with its chairs or benches",
+    "lighting": "landscape and path lights",
+    "vegetable_beds": "raised wooden vegetable beds",
+}
+
+
+def asked_objects(prefs):
+    """What the homeowner asked for that the review would otherwise call an added object."""
+    return [FEATURE_OBJECTS.get(f, FEATURES[f]["label"]) for f in prefs.get("features") or [] if f in FEATURES] \
+        + sorted(unasked_objects(prefs)[1])
+
+
+# v26.2: told in words, the reviewer still failed a back yard for its chairs ("not requested, but acceptable").
+# Now it only names what was added, and this decides: what each feature brings with it is fine.
+FEATURE_WORDS = {
+    "patio_seating": (r"tables?|chairs?|bench(?:es)?|stools?|sofas?|loungers?|cushions?|umbrellas?|rugs?|furniture|"
+                      r"seat(?:s|ing)?|dining|patio"),
+    "fire_pit": r"fire ?(?:pits?|bowls?)|chairs?|bench(?:es)?|stools?|seat(?:s|ing)?|furniture",
+    "lighting": r"lights?|lighting|lamps?|lanterns?|uplights?|spotlights?|bollards?|fixtures?",
+    "vegetable_beds": r"raised beds?|vegetable beds?|garden beds?|planters?|planter box(?:es)?",
+    "synthetic_turf": r"turf",
+}
+LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
+                         r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|walkways?|lawn|turf|succulents?|agaves?|"
+                         r"(?:planting|garden|flower|mulch|mulched) beds?)$", re.IGNORECASE)
+
+
+# "path light by the lawn" is a light: what comes after these words is only where it stands.
+PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front)\b.*$",
+                   re.IGNORECASE)
+
+
+def truly_added(names, prefs):
+    """The added objects that are neither landscaping nor part of something the homeowner asked for."""
+    words = [FEATURE_WORDS[f] for f in prefs.get("features") or [] if f in FEATURE_WORDS]
+    words += [re.escape(w) + r"\w*" for w in unasked_objects(prefs)[1]]
+    fine = re.compile(r"\b(?:" + "|".join(words) + r")\b", re.IGNORECASE) if words else None
+    out = []
+    for name in names:
+        full = re.sub(r"\(.*?\)", "", str(name)).strip(" .")
+        plain = PLACE.sub("", full)
+        if plain and plain.lower() not in ("none", "n/a", "no") and not LANDSCAPING.search(plain) \
+                and not (fine and fine.search(plain)):
+            out.append(full[:60])
+    return out
+
+
+PLANNED_PAVING = re.compile(r"\bpavers?\b|\bstepping[- ]?stones?\b|\bflagstones?\b|\bpaving\b", re.IGNORECASE)
+NO_NEW_PAVING = ("The paving is exactly the paving in the photo: every walk starts and ends where it does now. Add no new walk, "
+                 "path, patio or concrete.")
+
+
+def may_add_paving(prefs, plan=None):
+    """True when the homeowner asked for a path or a patio, or the plan (and so its materials) has pavers in it, and
+    always outside a front yard, where a finished middle or a side path can be paved. v26.3: two designs gained a concrete walk to the sidewalk that nobody asked for or priced."""
+    planned = " ".join(str(z.get("design")) for z in (plan or {}).get("zones") or [] if isinstance(z, dict))
+    return bool({"path_walkway", "patio_seating"} & set(prefs.get("features") or []) or PLANNED_PAVING.search(planned)
+                or path_kind(prefs) != "front")
+
+
+# v26.4: "Replace part of it" is the form's default, and the first live design took out the whole lawn. The cost counts
+# half of it (estimate.LAWN_SHARE), so the planner, the picture and the checks now say the same.
+LAWN_STAYS = {
+    "replace_part": "About half of today's lawn stays: healthy, green, mowed grass in one simple shape with a clean edge. The new "
+                    "beds take the other half. The lawn that stays is clearly visible in the picture.",
+    "keep": "Today's lawn stays at its full size, healthy, green and mowed, with a clean edge. Only the beds beside it change.",
+}
+# "Established lawn" and "Front lawn (green)", not "Oak tree on the lawn".
+LAWN_NAME = re.compile(r"^(?:(?!on\b|in\b|by\b|near\b|beside\b|around\b)[\w'-]+\s+){0,4}(?:lawn|turf)(?: areas?)?\s*(?:\(.*\))?$",
+                       re.IGNORECASE)
+
+
+def lawn_line(prefs):
+    """What stays of the lawn, for the planner and the image model. "" when all of it goes or there is none."""
+    return "" if "synthetic_turf" in (prefs.get("features") or []) else LAWN_STAYS.get(prefs.get("lawn"), "")
+
+
+def without_lawn(names):
+    """The keep list without the lawn: the lawn has its own question, and "Established lawn, keep as it is" next to
+    "replace part of it" can't both be done."""
+    return [n for n in names or [] if not LAWN_NAME.search(str(n))]
+
+
+LOOSE = re.compile(r"\bdecomposed granite\b|\bgravel\b|\bcrushed\b|\bbark\b|\bmulch\b", re.IGNORECASE)
+SOLID = re.compile(r"\bpavers?\b|\bflagstones?\b|\bstepping[- ]?stones?\b|\bconcrete\b|\bbricks?\b|\bslabs?\b", re.IGNORECASE)
+
+
+def new_path(prefs, plan):
+    """The path the homeowner asked for, in the plan's own words: material, width, where it runs. "" when there is none."""
+    if "path_walkway" not in (prefs.get("features") or []):
+        return ""
+    said = " ".join(str((plan or {}).get("new_path") or "").split()).strip(" .")
+    if LOOSE.search(said) or SOLID.search(said):
+        return said[:220]
+    for z in (plan or {}).get("zones") or []:
+        design = " ".join(str(z.get("design") if isinstance(z, dict) else "").split())
+        first = re.split(r"(?<=[.;])\s+", design)[0].strip(" .;")
+        if re.search(r"\b(?:path|walk|walkway)\b", first, re.IGNORECASE) and (LOOSE.search(first) or SOLID.search(first)):
+            return first[:220]
+    return ""
+
+
+def loose_path(prefs, plan):
+    """That path when it is gravel or decomposed granite, so smooth concrete in the picture is the wrong material."""
+    path = new_path(prefs, plan)
+    return path if path and LOOSE.search(path) and not SOLID.search(path) \
+        and "patio_seating" not in (prefs.get("features") or []) and path_kind(prefs) == "front" else ""
+
+
+def all_new_ground(prefs):
+    """True when the old ground should be gone: no lawn is kept, and it isn't a refresh or a side path."""
+    return (prefs.get("lawn") in ("replace_all", "no_lawn") and prefs.get("change") != "refresh"
+            and path_kind(prefs) not in SIDE_AREAS)
+
+
+# v23.1: Gemini sometimes adds equipment or structures (one design gained a utility box and a post).
+# v24.4: path lights are no longer allowed by default: unasked, they read as clutter (ADR-0029).
+ADD_ONLY_LANDSCAPING = ("Add only landscaping: plants, mulch, rock, boulders, edging, paths and the features asked "
+                        "for here. Add no lights unless lighting is one of those features, and no structures, "
+                        "equipment, posts, boxes, mailboxes, signs, fences, walls or furniture that are not already "
+                        "in the photo.")
+
+
+# v25: objects the picture may not add unless the homeowner asked. The plan used to suggest some of
+# them (arbors, birdbaths, seat walls) as focal points, and the review then failed the design for them.
+SEATS = r"bench(?:es)?|seat(?:ing)?[- ](?:walls?|ledges?)|garden seats?"
+LIGHTS = (r"(?:path|landscape|bollard|solar|low[- ]voltage)[- ]?light(?:s|ing)?|uplight(?:s|ing)?|spotlights?|"
+          r"lanterns?|light fixtures?")
+ORNAMENTS = (r"arbou?rs?|(?:metal|garden|wooden|wood|iron|steel) arch(?:es)?|archways?|trellis(?:es)?|obelisks?|tuteurs?|"
+             r"pergolas?|gazebos?|bird ?baths?|bird ?houses?|bird ?feeders?|fountains?|water features?|statues?|"
+             r"sculptures?|sundials?|urns?|gnomes?|tree stakes?")
+
+
+# What the picture may never gain, in the brief's own short words (v26), and the feature that allows it.
+NOTHING_ELSE = (("lights", "lighting"), ("furniture", "patio_seating"), ("planters", "vegetable_beds"), ("stakes", None),
+                ("fences", None), ("walls", None), ("arbors", None), ("birdbaths", None), ("sheds", None), ("boxes", None),
+                ("signs", None), ("people", None), ("animals", None), ("cars", None), ("text", None), ("logos", None))
+
+
+def nothing_else(prefs):
+    """The brief's line on what not to add, without anything this homeowner asked for."""
+    features, wanted = set(prefs.get("features") or []), unasked_objects(prefs)[1]
+    if "fire_pit" in features:
+        features.add("patio_seating")
+    words = [w for w, feature in NOTHING_ELSE if feature not in features and _root(w) not in wanted]
+    return "Add no " + ", ".join(words[:-1]) + " or " + words[-1] + "."
+
+
+def _root(word):
+    return re.sub(r"(?:(?<=ch)es|(?<=s)es|s)$", "", word.lower())
+
+
+def unasked_objects(prefs):
+    """Objects the design may not add: (pattern, words the homeowner's own note asks for)."""
+    features, notes = prefs.get("features") or [], str(prefs.get("notes") or "").lower()
+    words = [ORNAMENTS]
+    if "patio_seating" not in features and "fire_pit" not in features:
+        words.append(SEATS)
+    if "lighting" not in features:
+        words.append(LIGHTS)
+    pattern = re.compile(r"\b(?:" + "|".join(words) + r")\b", re.IGNORECASE)
+    # Something the homeowner's own note asks for is fine ("a birdbath by the roses"), unless the
+    # note says not to ("no birdbath").
+    wanted = {_root(m.group(0)) for m in pattern.finditer(notes)
+              if not re.search(r"\b(?:no|not|without|don't|avoid|remove)\b[^.;,]{0,20}$", notes[:m.start()])}
+    return pattern, wanted
+
+
+def mentions_unasked(text, prefs):
+    """True when the text names an object the homeowner didn't ask for."""
+    pattern, wanted = unasked_objects(prefs)
+    return any(_root(m.group(0)) not in wanted for m in pattern.finditer(str(text)))
+
+
 class InvalidPrefs(ValueError):
     pass
 
@@ -166,7 +421,9 @@ def validate_prefs(form, keep_candidates=()):
         raise InvalidPrefs("sqft")
     keep = form.get("keep") or []
     allowed_keep = {str(k) for k in keep_candidates}
-    if not isinstance(keep, list) or len(keep) > 6 or any(str(k) not in allowed_keep for k in keep):
+    if form.get("area") in SIDE_AREAS:
+        allowed_keep |= set(SIDE_KEEP)
+    if not isinstance(keep, list) or len(keep) > 10 or any(str(k) not in allowed_keep for k in keep):
         raise InvalidPrefs("keep")
     prefs = {
         "area": _one(form, "area", AREAS),
@@ -185,13 +442,22 @@ def validate_prefs(form, keep_candidates=()):
         "change": _one(form, "change", CHANGE, "balanced"),
         "notes": " ".join(str(form.get("notes", "")).split())[:200],
     }
+    if prefs["area"] == "other":
+        name = " ".join(str(form.get("areaLabel", "")).split())[:40]
+        if len(name) < 2:
+            raise InvalidPrefs("area_label")
+        prefs["area_label"] = name
+    if prefs["area"] in SIDE_AREAS:
+        prefs["side_use"] = _one(form, "sideUse", SIDE_USES, "path")
+        if prefs["side_use"] == "dog" and "pet_toxic" not in prefs["avoid"]:
+            prefs["avoid"] = prefs["avoid"] + ["pet_toxic"]
     prefs["labels"] = labels(prefs)
     return prefs
 
 
 def labels(p):
-    return {
-        "area": AREAS[p["area"]],
+    out = {
+        "area": p.get("area_label") or AREAS[p["area"]],
         "style": STYLES[p["style"]]["label"],
         "budget": BUDGETS[p["budget"]]["label"],
         "uses": [USES[u]["label"] for u in p["uses"]],
@@ -203,13 +469,17 @@ def labels(p):
         "avoid": [AVOID[a] for a in p["avoid"]],
         "change": CHANGE[p["change"]]["label"],
     }
+    if p.get("side_use"):
+        out["side_use"] = SIDE_USES[p["side_use"]]["label"]
+    return out
 
 
 def describe(p):
     """Plain-language summary of the preferences, for the planning model and emails."""
     lab = p["labels"]
+    seen = f" ({PHOTO_SHOWS[p['photo_area']]})" if p.get("area") == "other" and p.get("photo_area") in PHOTO_SHOWS else ""
     lines = [
-        f"Area: {lab['area']}, about {p['sqft']} sq ft",
+        f"Area: {lab['area']}{seen}, about {p['sqft']} sq ft",
         f"Style: {lab['style']}",
         f"Budget: {lab['budget']}",
         f"Lawn: {lab['lawn']}",
@@ -217,6 +487,8 @@ def describe(p):
         f"Upkeep: {lab['upkeep']}",
         f"How much change: {lab['change']}",
     ]
+    if lab.get("side_use"):
+        lines.append(f"Side yard use: {lab['side_use']}")
     if lab["uses"]:
         lines.append("Uses: " + ", ".join(lab["uses"]))
     if lab["features"]:

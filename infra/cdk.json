@@ -29,7 +29,7 @@
     "passDays": 30,
     "passDesignsPerDay": 10,
     "passPriceLabel": "$29",
-    "geminiModel": "gemini-3.1-flash-image",
+    "geminiModel": "gemini-nano-banana-3",
     "segmentModel": "gemini-3.8-flash",
     "geminiKeyParameter": "/yardviz/gemini-api-key"
   }

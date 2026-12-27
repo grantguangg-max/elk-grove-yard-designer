@@ -1,4 +1,4 @@
-"""Image editing with Google's Gemini 3.1 Flash Image ("Nano Banana 2").
+"""Image editing with Google's Nano Banana 3 (gemini-nano-banana-3, ADR-0032).
 
 Called directly over HTTPS with the standard library (no extra packages).
 The API key lives in SSM Parameter Store as a SecureString; only the worker's
@@ -27,6 +27,10 @@ class GeminiBlocked(Exception):
 
 class GeminiError(Exception):
     """Anything else (bad key, billing, bad request): fail the design and alert."""
+
+
+class GeminiNoImage(GeminiError):
+    """It answered without a picture and without a reason."""
 
 
 def api_key():
@@ -66,21 +70,55 @@ def edit_image(photo, instruction, timeout=90, extra_images=()):
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {"responseModalities": ["IMAGE"]},
     }
-    return extract_image(_post(os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-image"), body, timeout))
+    model = os.environ.get("GEMINI_MODEL", "gemini-nano-banana-3")
+    try:
+        return extract_image(_draw(model, body, timeout))
+    except GeminiNoImage:
+        # v25.4: now and then the answer is empty (NO_IMAGE) for a photo it draws fine a minute later.
+        return extract_image(_draw(model, body, timeout))
+
+
+_image_api = {"url": None}
+
+
+def _draw(model, body, timeout):
+    """v26: a new model can be served at the beta address first. Remembers which one answered."""
+    try:
+        return _post(model, body, timeout, api=_image_api["url"] or API)
+    except GeminiError as err:
+        if "HTTP 404" not in str(err) or _image_api["url"]:
+            raise
+        answer = _post(model, body, timeout, api=API_BETA)
+        _image_api["url"] = API_BETA
+        return answer
 
 
 # ---------- automatic area suggestion (ADR-0018) ----------
 
 API_BETA = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 SEGMENT_PROMPT = (
-    "Give the segmentation masks for the ground-level parts of this home's yard that a landscaper could replant: "
-    "lawn, low planting beds, groundcover, bare soil, mulch and gravel areas. Do not include the house, garage, "
-    "porch, steps, driveway, walkways, sidewalk, curb, street, vehicles, fences, walls, street trees, anything on "
-    "a neighbouring property, or shrubs and hedges growing against the house walls. Trace each area's real outline "
-    "as a polygon of 8 to 40 points that follows its edges, where it meets the paving, the house and other plants; "
-    "never a plain rectangle. Output a JSON list of segmentation masks where each entry contains the 2D bounding "
-    'box in the key "box_2d", the segmentation mask in key "mask", and the text label in the key "label". Use '
-    'descriptive labels such as "lawn by the sidewalk" or "bed under the front window".'
+    "Give the segmentation masks for these kinds of things in this home's yard. "
+    'Kind "area": the ground-level parts a landscaper could replant: lawn, low planting beds, groundcover, bare soil, '
+    "mulch and gravel areas. Every separate piece is its own entry, small ones too: the ground on the far side of the "
+    "driveway, beside the house or fence, and the strip between the sidewalk and the curb on each side of the "
+    "driveway. Leave out ground that lies in front of another house: that is the neighbor's. "
+    'Kind "plant": each shrub, hedge or tree that grows on this lot, including ones against the house walls, one '
+    "entry per plant (a row of matching small shrubs may be one entry), at most 8; never a weed. "
+    'Kind "walk": each existing walkway, path, stepping-stone path, landing or step on this lot that leads to the '
+    "front door, the porch or a gate (not the driveway, the public sidewalk or the street), one entry each, at most 4; "
+    "trace only the paving itself. "
+    # v25.3: rulers. Their real size is known, so the yard can be measured from them (area.ground_sqft).
+    'Kind "garage_door": each garage door of this home, and kind "front_door": its front door. For these two the box '
+    "matters most: fit it tightly to the door itself, from its top edge down to the ground; the mask is its four "
+    "corners. Leave them out if you can't see them. "
+    "Never include the house, garage, porch floor, driveway, sidewalk, curb, street, vehicles, fences, "
+    "walls, or anything on a neighbouring property. Trace each outline as a polygon of 8 to 40 points that follows "
+    "its real edges (for a plant, from the ground to the top of its leaves); never a plain rectangle. Output a JSON "
+    'list of segmentation masks where each entry contains the 2D bounding box in the key "box_2d", the segmentation '
+    'mask in key "mask", the text label in the key "label" and the kind in the key "kind". '
+    # v25.3: example labels were copied word for word, even for a side yard with no window bed.
+    "Each label is 3 to 8 plain words for what the thing is and where it is in this photo (left, middle or right, and "
+    "what it is next to). Describe only what you see, and give no two things the same label."
 )
 
 
@@ -94,8 +132,9 @@ SEGMENT_SCHEMA = {
             "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
             "mask": {"type": "ARRAY", "items": {"type": "ARRAY", "items": {"type": "INTEGER"}}},
             "label": {"type": "STRING"},
+            "kind": {"type": "STRING", "enum": ["area", "plant", "walk", "garage_door", "front_door"]},
         },
-        "required": ["box_2d", "mask", "label"],
+        "required": ["box_2d", "mask", "label", "kind"],
     },
 }
 
@@ -150,4 +189,4 @@ def extract_image(result):
     log("gemini_no_image", reasons=reasons)
     if any(r and ("SAFETY" in r or "PROHIBITED" in r or "BLOCK" in r) for r in reasons):
         raise GeminiBlocked(",".join(r for r in reasons if r))
-    raise GeminiError(f"no image in response (finish: {reasons})")
+    raise GeminiNoImage(f"no image in response (finish: {reasons})")
