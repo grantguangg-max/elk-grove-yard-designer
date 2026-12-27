@@ -82,3 +82,48 @@ def test_changing_plants_still_takes_two_at_most(monkeypatch):
     base = garage_scene()
     edit = {"source": align.to_jpeg(base), "image": base, "instruction": lambda emphasis: "swap " + emphasis}
     assert len(drawings(monkeypatch, [{**GOOD, "house_preserved": False}] * 3, edit=edit)[0]) == 2
+
+
+# ---------- the open question: what the scores missed in the saved stucco drawings ----------
+
+LABEL = BUSH["label"]
+WALK = prefs(features=["path_walkway"])
+
+
+def test_the_open_question_never_says_what_was_asked_for(monkeypatch):
+    asked = []
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (asked.append(question), {"new_paths": []})[1])
+    assert worker.look(b"a", b"b", WALK, {"keep": [LABEL]}) == {"new_paths": []}
+    assert LABEL in asked[0] and "granite" not in asked[0] and "asked" not in asked[0]
+    assert worker.look(b"a", b"b", prefs(), {}) == {} and len(asked) == 1            # nothing to look for: no call
+
+
+def test_a_failed_open_question_leaves_the_review_alone(monkeypatch):
+    def broken(*a, **k):
+        raise ValueError("cut off")
+    monkeypatch.setattr(worker.ai, "ask_json", broken)
+    assert worker.look(b"a", b"b", WALK, {}) == {} and worker.with_look(GOOD, {}, WALK) == GOOD
+
+
+@pytest.mark.parametrize("paths,ok", [
+    (["tan decomposed granite, from the sidewalk to the porch steps"], True), (["Tan gravel path across the lawn to the door"], True),
+    ([], False), (["dry creek of gray river rock from the lawn to the driveway"], False), (["mulched bed beside the lawn"], False)])
+def test_a_missing_path_is_seen(paths, ok):
+    r = worker.measured(worker.with_look(GOOD, {"new_paths": paths}, WALK), {}, [])
+    assert worker.passed(r) is ok and worker.broken_rules(r) == ([] if ok else ["path_missing"])
+    assert worker.passed(worker.measured(worker.with_look(GOOD, {"new_paths": paths}, prefs()), {}, []))     # none was asked for
+
+
+def test_a_partly_replaced_bush_needs_both_the_eye_and_the_measurement():
+    seen, facts = {"plants": {LABEL: "partly replaced"}}, {"part_changed": [LABEL]}
+    r = worker.measured(worker.with_look(GOOD, seen, prefs()), facts, [])
+    assert worker.broken_rules(r) == ["kept_items_present"] and r["altered"] == [LABEL] and worker.can_touch_up(r)
+    assert LABEL in worker.touch_up_instruction(r, prefs()) and "Draw them whole" in worker.retry_emphasis(r, prefs())
+    assert worker.passed(worker.measured(worker.with_look(GOOD, seen, prefs()), {}, []))
+    assert worker.passed(worker.measured(worker.with_look(GOOD, {"plants": {LABEL: "same"}}, prefs()), facts, []))
+
+
+def test_the_flat_stone_over_a_planned_dry_creek_is_not_an_object():
+    creek = {"picture": "A dry creek of river rock, crossed by a flat stone slab.", "zones": []}
+    assert worker.truly_added(["small wooden bridge or culvert", "wooden bench"], prefs(), creek) == ["wooden bench"]
+    assert worker.truly_added(["small wooden bridge"], prefs(), {}) == ["small wooden bridge"]

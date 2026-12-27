@@ -251,10 +251,12 @@ PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behi
                    re.IGNORECASE)
 
 
-def truly_added(names, prefs):
+def truly_added(names, prefs, plan=None):
     """The added objects that are neither landscaping nor part of something the homeowner asked for."""
     words = [FEATURE_WORDS[f] for f in prefs.get("features") or [] if f in FEATURE_WORDS]
     words += [re.escape(w) + r"\w*" for w in unasked_objects(prefs)[1]]
+    if re.search(r"\b(?:slabs?|creek)\b", str((plan or {}).get("picture")) + str((plan or {}).get("zones")), re.IGNORECASE):
+        words.append(r"bridges?|culverts?|footbridges?")     # v27: what the reviewer called the flat stone over a planned dry creek
     fine = re.compile(r"\b(?:" + "|".join(words) + r")\b", re.IGNORECASE) if words else None
     out = []
     for name in names:

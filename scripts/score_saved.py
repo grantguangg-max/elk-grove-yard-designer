@@ -3,7 +3,7 @@
   python3 scripts/score_saved.py output/test-set/v26.7-1 output/test-set/v26.7-2 --website [--repeat 2]
 
 Every saved drawing (raw/NAME-1.img, NAME-2.img, ...) goes through the same measurements and the same review as on
-the site, so the checks can be compared with a verdict by eye. Costs about one cent for each drawing and repeat.
+the site, so the checks can be compared with a verdict by eye. Costs about one and a half cents for each drawing and repeat.
 Prints one line for each and writes scores.json in the first folder.
 """
 import argparse
@@ -25,9 +25,11 @@ def score_one(folder, result, raw, website):
     data = raw.read_bytes()
     image, fit = align.match_to(base, data)
     image, _fit, found = worker._faithful(base, data, image, fit, prefs, plants, yard, plan)
-    r = worker.measured(worker.review(jpeg, image, prefs, plan, plants), found, plants["walks"])
+    seen = worker.look(jpeg, image, prefs, plants)
+    r = worker.measured(worker.with_look(worker.review(jpeg, image, prefs, plan, plants), seen, prefs), found, plants["walks"])
     return {"run": folder.name, "drawing": raw.name, "passed": worker.passed(r), "rules_broken": worker.broken_rules(r),
             "points": worker.points(r), "failed": worker.failed_checks(r), "gone": r.get("gone") or [], "hidden": r.get("hidden") or [],
+            "altered": r.get("altered") or [], "look": seen, "part_changed": found.get("part_changed") or [],
             "added": r.get("added_names") or [], "path_seen": r.get("new_path_seen"), "issues": r.get("issues", ""),
             "measured": {k: v for k, v in found.items() if isinstance(v, (int, float, bool))}}
 
@@ -43,7 +45,7 @@ def main():
         for result in json.loads((folder / "results.json").read_text())["results"]:
             if "error" not in result:
                 jobs += [(folder, result, raw, args.website) for raw in sorted((folder / "raw").glob(f"{result['name']}-[0-9].img"))] * args.repeat
-    print(f"{len(jobs)} reviews, about ${len(jobs) * 0.01:.2f}")
+    print(f"{len(jobs)} reviews, about ${len(jobs) * 0.015:.2f}")
     out = []
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda job: score_one(*job), jobs):

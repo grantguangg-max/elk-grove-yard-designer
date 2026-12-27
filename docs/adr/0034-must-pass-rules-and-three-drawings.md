@@ -19,6 +19,9 @@ with a threshold, corrected instructions, a maximum number of tries, and the bes
   over from the photo and names every problem seen so far, because editing an edited picture adds new mistakes.
 - **When all fail**, the one with the lightest broken rules is shown, with the existing note about what is off.
 - **Changing plants in a finished design** still takes at most two.
+- **A second, open question** (`worker.look`) says which new paths there are and how each kept plant looks, without being told what was
+  asked for. Asked about "the path that was asked for", the reviewer described it from the request in a picture that had none.
+  A plant counts as altered when that answer and the measurements (`part_changed`) agree.
 - **`scripts/score_saved.py`** scores saved drawings again without drawing, to compare the checks with a verdict by eye.
 
 ## Consequences
@@ -27,4 +30,8 @@ with a threshold, corrected instructions, a maximum number of tries, and the bes
 - The worker's time limit goes from 4 to 5 minutes and the queue's from 8 to 10. No drawing starts later than 2 minutes after the first
   one began, so the limit isn't reached. The page waits 6 minutes.
 - The daily limits count designs, not drawings, and stay as they are.
-- The score is only as good as the checker.
+- The open question adds about half a cent and a few seconds for each drawing.
+- The score is only as good as the checker. On 12 saved stucco drawings judged by eye, each scored twice, the first version of
+  these rules failed no good drawing and caught 4 of 6 bad ones. It missed the path that was gone and a bush whose lower half was replaced,
+  which is why the open question was added.
+- Nearly every review gives the same style mark, so the points rarely separate two drawings. The must-pass rules do most of the work.

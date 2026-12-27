@@ -868,7 +868,7 @@ def test_the_path_that_was_asked_for_survives_the_second_drawing(monkeypatch):
     monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: (answers.append(question), {
         **GOOD, "added_objects": ["decomposed granite path from the sidewalk to the porch"], "new_path_seen": "tan path to the porch"})[1])
     r = worker.review(b"a", b"b", p, {"new_path": GRANITE})
-    assert '"new_path_seen"' in answers[0] and worker.passed(worker.measured(r, {}, []))
+    assert worker.passed(worker.measured(r, {}, []))
     bad = {**GOOD, "added_objects": True, "added_names": ["wooden bench"],
            "issues": "The decomposed granite path is hardscape, not native. A wooden bench stands by the door."}
     text = worker.touch_up_instruction(bad, p)

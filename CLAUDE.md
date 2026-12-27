@@ -20,7 +20,7 @@ python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r requirements-dev.tx
 /tmp/venv/bin/python -m pytest -q
 ```
 
-All tests must pass (508 at v27, about 2 minutes). They need no AWS account and make no paid calls. Paste the last line
+All tests must pass (517 at v27, about 2 minutes). They need no AWS account and make no paid calls. Paste the last line
 of the result in the pull request.
 
 `scripts/run_test_set.py` draws real pictures. It needs Grant's AWS login and costs about 5 to 9 cents a design, so write
