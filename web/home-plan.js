@@ -3,6 +3,8 @@
 // one shopping list, the lawn rebate counted once, and one quote request.
 (function () {
   "use strict";
+  // From the City's terms, checked December 26, 2026 (ADR-0033).
+  var ELIGIBLE_COSTS = "The City pays back planting, weed barrier, mulch and irrigation materials, plus at most $800 of labor by a licensed C-27 landscaper. Boulders, border materials, soil amendments, seeds and tools aren't covered. Funds are limited, first come, first served.";
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var tries = 0;
@@ -203,7 +205,7 @@
     var t = el("table", null, "pl-table pl-rebate-table"), b = el("tbody");
     b.appendChild(row(["Grass your picked designs replace (estimate)", "about " + Number(reb.grass_sqft).toLocaleString() + " sq ft"]));
     b.appendChild(row(["Possible City of Sacramento rebate for the property", "up to " + money(reb.estimate) +
-      " ($" + Number(reb.rate).toFixed(2) + " per sq ft, " + money(reb.cap) + " cap)"]));
+      " of eligible costs ($" + Number(reb.rate).toFixed(2) + " per sq ft, " + money(reb.cap) + " cap)"]));
     t.appendChild(b);
     box.appendChild(t);
     if (reb.capped) {
@@ -240,12 +242,13 @@
     box.appendChild(el("h3", "Steps, in order"));
     var ol = el("ol", null, "pl-steps");
     ["Check your water bill: only City of Sacramento water customers qualify.",
-     "Apply by February 28, 2027 with lawn photos, a plant coverage worksheet for each area and a landscape plan (this plan can help).",
+     "Apply by February 28, 2027 with lawn photos, a plant coverage worksheet for each area and the City's landscape plan sketch. The sketch needs measurements, the place of every plant and a legend: draw it with this plan as a guide.",
      "Wait for approval and the pre-inspection before removing any grass.",
      "Do the work within 120 days of approval: water-wise plants and mulch (no artificial turf), and a smart irrigation controller unless you hand-water. Phasing areas? Apply for the ones you'll finish in that window.",
-     "Send receipts and a photo of the finished yard. The rebate is paid against receipts, usually about 12 weeks later."
+     "Send itemized receipts and a photo, then book the final inspection. The rebate check usually comes within about 12 weeks of it."
     ].forEach(function (s) { ol.appendChild(el("li", s)); });
     box.appendChild(ol);
+    box.appendChild(el("p", ELIGIBLE_COSTS, "pl-fine"));
     box.appendChild(el("p", "Questions: City of Sacramento rebate team, 916-808-1337, riverfriendly@cityofsacramento.org.", "pl-fine"));
   }
 

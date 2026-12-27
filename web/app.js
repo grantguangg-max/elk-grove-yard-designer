@@ -51,6 +51,13 @@
     });
   });
 
+  // The Project Pass is offered first as help with the City of Sacramento lawn rebate until its
+  // deadline (ADR-0033). The page holds both wordings; the general one shows without JavaScript.
+  var rebateOpen = Date.now() < Date.UTC(2027, 2, 1, 8);  // end of Feb 28, 2027 in Pacific time
+  document.querySelectorAll("[data-rebate-season]").forEach(function (el) {
+    el.hidden = (el.getAttribute("data-rebate-season") === "on") !== rebateOpen;
+  });
+
   // verified.html: show the message that matches ?status=expired|invalid
   var messages = document.querySelectorAll("[data-status]");
   if (messages.length) {

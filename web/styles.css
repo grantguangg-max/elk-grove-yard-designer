@@ -417,6 +417,8 @@ footer p { margin: 0 0 10px; }
 .rb-calc-result p { color: var(--text); font-size: 0.98rem; }
 .rb-calc-result .rb-label { font-weight: 700; }
 .rb-calc-result .rb-amount { font-size: 3.4rem; font-weight: 800; line-height: 1; color: var(--green); }
+.rb-pass { display: grid; gap: 8px; margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.rb-pass-fine { font-size: 0.85rem; color: var(--muted); }
 .rb-calc-result .rb-fine { font-size: 0.82rem; color: var(--muted); }
 .rb-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
 .rb-steps li { position: relative; border: 1px solid var(--line); border-radius: 20px; padding: 24px; background: #fff; }
@@ -744,13 +746,11 @@ button.adm-danger:hover { background: #FBE7E1; }
 .pl-sample-note { max-width: 900px; margin: 0 auto 14px; background: var(--sun-soft); border-radius: 12px; padding: 12px 16px; font-size: 0.92rem; }
 @media print { .pl-sample-note { display: none !important; } }
 .rb-calc-help { font-size: 0.85rem !important; color: #A9BDAF !important; margin-top: -4px !important; }
-.rb-calc-result .rb-net { font-size: 2.1rem; font-weight: 800; line-height: 1; color: var(--ink); margin: 0; }
 .rp-sample { font-weight: 700; color: var(--green-dark); }
 .budget-note { margin: 10px 0 0; font-size: 0.88rem; background: var(--green-soft); border-radius: 10px; padding: 8px 10px; }
 .fit-budget { margin-top: 12px; }
 .fit-budget .hint { margin: 6px 0 0; }
 .rb-calc-help { font-size: 0.85rem !important; color: #A9BDAF !important; margin-top: -4px !important; }
-.rb-calc-result .rb-net { font-size: 2.1rem; font-weight: 800; line-height: 1; color: var(--ink); margin: 0; }
 .rp-sample { font-weight: 700; color: var(--green-dark); }
 .budget-note { margin: 10px 0 0; font-size: 0.88rem; background: var(--green-soft); border-radius: 10px; padding: 8px 10px; }
 .fit-budget { margin-top: 12px; }
@@ -1152,6 +1152,8 @@ body.home .nav .pill:hover { background: var(--green-dark); }
 .ns-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
 .ns-cta .primary, .ns-cta .button { min-width: 200px; text-align: center; }
 .ns-link { font-weight: 700; }
+.ns-rebate, .price-rebate { display: grid; gap: 10px; }
+.price-rebate p { margin: 0; }
 .ns-fine { margin: 0; font-size: 0.82rem; color: var(--muted); }
 .ns-card .form-status:empty { display: none; }
 .quote-card { margin-top: 14px; }
