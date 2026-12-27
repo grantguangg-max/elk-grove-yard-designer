@@ -33,3 +33,19 @@ Options considered: Stripe Payment Links (2.9% + 30¢), Square Payment Links (3.
 - Buyers wait for a manual switch-on (promised within one business day). Pass emails only reach unverified addresses once SES has production access.
 - Pass holders still count toward the site-wide cap of 20 designs a day; raise `dailyDesignsTotal` as sales grow.
 - Venmo and PayPal aren't offered. If many buyers ask, add PayPal Checkout as a second button; `passes.grant()` stays the single way a pass turns on.
+
+## Addendum: straight to checkout after sign-in (December 26, 2026)
+
+A visitor who chose the Pass was told "Then you'll go to checkout", but the emailed link opened the design page with no
+mention of the Pass. On a finished design, the Pass button sent visitors up to a separate "Save this design" form.
+
+- `POST /api/auth/start` accepts `next: "pass"` (the only value it knows) and keeps it on the account as `login_next`.
+  It lives on the server because the link is often opened in another browser or app. A later sign-in without it clears it,
+  and using the link removes it.
+- `GET /api/auth/verify` then redirects to `/design.html#pass`, or to `#pass=<design id>` when the link also saved a
+  trial design. The page shows that design and opens checkout. Its address becomes `#d=<design id>`, so Back from Stripe
+  returns to the design and doesn't start checkout again.
+- Asking to buy within a minute of asking for a link sends no second email. The link already sent goes to checkout.
+- The Pass card on a design has its own email box for visitors without an account.
+
+Nobody is charged by following the link: it opens Stripe's page, where the buyer still has to pay.

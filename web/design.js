@@ -81,11 +81,20 @@
     var hash = window.location.hash;
     var d = /^#d=([0-9a-f]{32})$/.exec(hash);
     var p = /^#p=([0-9a-f]{32})$/.exec(hash);
+    var buy = /^#pass=([0-9a-f]{32})$/.exec(hash);
+    state.buyFor = null;
     if (d) { loadDesign(d[1], Date.now()); }
     else if (p) { reopenPhoto(p[1]); }
     else if (hash === "#signin") { showSignin(""); }
-    else if (hash === "#pass" && state.me.guest) {
-      showSignin("Add your email first: the Project Pass belongs to your account. Then you'll go to checkout.");
+    else if ((hash === "#pass" || buy) && state.me.guest) {
+      showSignin("Add your email first: the Project Pass belongs to your account. Then you'll go to checkout.", "pass");
+    }
+    else if (buy) {
+      // Signed in from a design's Pass button: show that design, then open checkout.
+      // The address becomes the design's own, so Back from Stripe doesn't loop.
+      history.replaceState(null, "", window.location.pathname + "#d=" + buy[1]);
+      state.buyFor = buy[1];
+      loadDesign(buy[1], Date.now());
     }
     else {
       showNew(true);
@@ -126,7 +135,10 @@
     });
   }
 
-  function showSignin(note) {
+  // next: "pass" when they're signing in to buy, so the emailed link goes on to checkout.
+  function showSignin(note, next) {
+    var form = $("#view-signin form");
+    if (next) { form.setAttribute("data-next", next); } else { form.removeAttribute("data-next"); }
     var el = $("#signin-note");
     el.textContent = note || "";
     el.hidden = !note;
@@ -2287,6 +2299,8 @@
     state.shareOpen = false;
     renderShare(d);
     renderPassOffer(d);
+    var buying = state.buyFor === d.id && !!passOffer();
+    state.buyFor = null;
     track("result_viewed");
 
     // v24: quotes open from "I want professional help"; the card stays closed until then.
@@ -2302,6 +2316,7 @@
     $("#quote-intro").hidden = done;
     $("#quote-form").dataset.designId = d.id;
     showView("result");
+    if (buying) { startCheckout($("#rp-btn"), $("#rp-status"), $("#ns-diy")); }
   }
 
   // ---------- change the plants in a finished design (ADR-0019) ----------
@@ -2497,7 +2512,16 @@
   }
 
   function wireSave() {
-    var form = $("#save-form"), status = $("#save-status");
+    wireEmailLink($("#save-form"), $("#save-status"), null,
+      "Check your inbox: the link in our email saves this design to your account and signs you in. " +
+      "It can take a minute, and may land in spam.");
+    wireEmailLink($("#rp-form"), $("#rp-form-status"), "pass",
+      "Check your inbox: the link in our email saves this design and takes you to checkout. " +
+      "It can take a minute, and may land in spam.");
+  }
+
+  // A guest's email form: sends the sign-in link that saves their design.
+  function wireEmailLink(form, status, next, sent) {
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var email = form.elements.email.value.trim();
@@ -2505,11 +2529,10 @@
       var button = $("button[type=submit]", form);
       button.disabled = true;
       setStatus(status, "Sending…");
-      api("/api/auth/start", { method: "POST", body: { email: email, agree: true, updates: form.elements.updates.checked } })
-        .then(function () {
-          setStatus(status, "Check your inbox: the link in our email saves this design to your account and signs you in. " +
-            "It can take a minute, and may land in spam.", "ok");
-        })
+      var body = { email: email, agree: true, updates: !!(form.elements.updates && form.elements.updates.checked) };
+      if (next) { body.next = next; }
+      api("/api/auth/start", { method: "POST", body: body })
+        .then(function () { setStatus(status, sent, "ok"); })
         .catch(function (err) { setStatus(status, err.message, "error"); })
         .then(function () { button.disabled = false; });
     });
@@ -2592,6 +2615,8 @@
     $("#rp-open").href = "/plan.html#d=" + d.id;
     $("#rp-open").hidden = !pass.active_until;
     $("#rp-btn").hidden = !offer;
+    $("#rp-form").hidden = true;
+    setStatus($("#rp-form-status"), "");
     $("#rp-fine").hidden = !offer;
     $("#rp-sample").hidden = !!pass.active_until;
     setStatus($("#rp-status"), !offer && !pass.active_until ? "The Project Pass isn't available right now." : "");
@@ -2660,12 +2685,14 @@
   }
 
   // Unlock with the Pass from anywhere on the result page. The Pass belongs to an
-  // account, so a guest saves the design (and signs in) first.
+  // account, so a guest gives an email first, right here in the Pass card; the link
+  // we send saves the design, signs them in and opens checkout.
   function unlockPass(button, status) {
     if (state.me && state.me.guest) {
-      setStatus($("#save-status"), "Save your design first. Then you can unlock the project plan from your account.", "");
-      $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
-      $("#save-email").focus({ preventScroll: true });
+      $("#rp-form").hidden = false;
+      $("#rp-btn").hidden = true;
+      $("#rp-form").scrollIntoView({ block: "center", behavior: "smooth" });
+      $("#rp-email").focus({ preventScroll: true });
       return;
     }
     startCheckout(button, status, null);

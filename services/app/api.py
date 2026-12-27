@@ -190,6 +190,7 @@ def auth_start(event):
     if form.get("agree") is not True:
         raise BadRequest("Please agree to the Terms of Use and Privacy Policy.")
     wants_updates = form.get("updates") is True
+    buying = form.get("next") == "pass"  # came from a Project Pass button: go on to checkout after the link
     guest = _optional_guest(event)
 
     pk = email_id(email)
@@ -217,10 +218,13 @@ def auth_start(event):
         # The sign-in link saves this guest's designs to the account (see _claim_guest).
         sets.append("claim_guest = :guest")
         values[":guest"] = guest["pk"]
+    if buying:
+        sets.append("login_next = :next")
+        values[":next"] = "pass"
     try:
         table().update_item(
             Key={"pk": pk},
-            UpdateExpression="SET " + ", ".join(sets),
+            UpdateExpression="SET " + ", ".join(sets) + ("" if buying else " REMOVE login_next"),
             ConditionExpression="attribute_not_exists(pk) OR sent_at < :cooldown",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues=values,
@@ -228,6 +232,8 @@ def auth_start(event):
     except ClientError as err:
         if _code(err) == "ConditionalCheckFailedException":
             log("signin_cooldown", id=pk[:12])
+            if buying:
+                _buy_after_sign_in(pk)  # the link already in their inbox now goes to checkout
             return json_response(200, {"ok": True, "message": CHECK_INBOX})
         raise
 
@@ -243,6 +249,17 @@ def auth_start(event):
     log("signin_sent", id=pk[:12], new=not existing, claim=bool(guest))
     funnel.count("signin_requested", pk)
     return json_response(200, {"ok": True, "message": CHECK_INBOX})
+
+
+def _buy_after_sign_in(pk):
+    """Point a link sent moments ago at checkout. Nothing changes if it was used already."""
+    try:
+        table().update_item(Key={"pk": pk}, UpdateExpression="SET login_next = :next",
+                            ConditionExpression="attribute_exists(login_token_hash)",
+                            ExpressionAttributeValues={":next": "pass"})
+    except ClientError as err:
+        if _code(err) != "ConditionalCheckFailedException":
+            raise
 
 
 CHECK_INBOX = "Check your inbox for a sign-in link. It can take a minute, and may land in spam."
@@ -263,7 +280,7 @@ def auth_verify(event):
         table().update_item(
             Key={"pk": pk},
             UpdateExpression="SET #s = :verified, verified_at = if_not_exists(verified_at, :now), "
-            "last_login = :now REMOVE login_token_hash, login_expires, expires_at, claim_guest",
+            "last_login = :now REMOVE login_token_hash, login_expires, expires_at, claim_guest, login_next",
             ConditionExpression="login_token_hash = :h",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={":verified": "verified", ":now": t, ":h": sha256(token)},
@@ -279,7 +296,10 @@ def auth_verify(event):
         "pk": f"SESSION#{sha256(session)}", "user": pk, "created_at": t, "expires_at": t + SESSION_TTL,
     })
     log("signin_ok", id=pk[:12], claimed=len(claimed))
-    target = f"/design.html#d={claimed[-1]}" if claimed else "/design.html"
+    if user.get("login_next") == "pass":  # the design page opens checkout from here
+        target = f"/design.html#pass={claimed[-1]}" if claimed else "/design.html#pass"
+    else:
+        target = f"/design.html#d={claimed[-1]}" if claimed else "/design.html"
     return redirect(target, cookies=[_cookie(session, SESSION_TTL)])
 
 

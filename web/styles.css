@@ -1154,6 +1154,7 @@ body.home .nav .pill:hover { background: var(--green-dark); }
 .ns-link { font-weight: 700; }
 .ns-fine { margin: 0; font-size: 0.82rem; color: var(--muted); }
 .ns-card .form-status:empty { display: none; }
+.rp-form { display: grid; gap: 8px; }
 .quote-card { margin-top: 14px; }
 @media (max-width: 600px) {
   .ns-card { padding: 16px; }

@@ -19,6 +19,8 @@
         updates: form.elements.updates ? form.elements.updates.checked : false,
         website: form.elements.website ? form.elements.website.value : ""
       };
+      // Signing in to buy: the emailed link goes on to checkout (ADR-0012).
+      if (form.getAttribute("data-next")) { payload.next = form.getAttribute("data-next"); }
       if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(payload.email)) {
         return show("Please enter a valid email address.", "error");
       }

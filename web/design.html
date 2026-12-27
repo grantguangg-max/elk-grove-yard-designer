@@ -604,6 +604,15 @@
                 <a class="button" id="rp-open" href="/plan.html" hidden>Open my project plan</a>
                 <a class="ns-link" id="rp-sample" href="/plan.html#sample" target="_blank" rel="noopener">See a sample plan</a>
               </div>
+              <!-- Visitors without an account: email first, then checkout (ADR-0012) -->
+              <form class="rp-form" id="rp-form" novalidate hidden>
+                <label for="rp-email">Your email. We'll send a link that saves this design and opens checkout.</label>
+                <div class="signin-row">
+                  <input id="rp-email" name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@email.com">
+                  <button type="submit">Email me the checkout link</button>
+                </div>
+                <p class="form-status" id="rp-form-status" role="status" aria-live="polite"></p>
+              </form>
               <p class="form-status" id="rp-status" role="status" aria-live="polite"></p>
               <p class="ns-fine" id="rp-fine">Up to <span class="rp-total">60</span> designs over <span class="rp-days">30</span> days (<span class="rp-per-day">10</span> a day) · One-time payment, no subscription · Full refund within 7 days</p>
             </div>
