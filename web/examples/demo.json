@@ -18,6 +18,13 @@
     "low": 7000,
     "high": 15500
    },
+   "lighter": {
+    "under_5k": {
+     "how": "keeping more of the plants already there",
+     "low": 5000,
+     "high": 12000
+    }
+   },
    "plants": [
     {
      "name": "Cleveland sage",
@@ -54,6 +61,13 @@
     "low": 8000,
     "high": 20500
    },
+   "lighter": {
+    "under_5k": {
+     "how": "keeping more of the plants already there and without the new walk",
+     "low": 5000,
+     "high": 11500
+    }
+   },
    "plants": [
     {
      "name": "Blue Glow agave",
@@ -84,6 +98,13 @@
    "estimate": {
     "low": 6000,
     "high": 14500
+   },
+   "lighter": {
+    "under_5k": {
+     "how": "without the new walk",
+     "low": 4500,
+     "high": 10500
+    }
    },
    "plants": [
     {
@@ -120,6 +141,13 @@
    "estimate": {
     "low": 5500,
     "high": 13500
+   },
+   "lighter": {
+    "under_5k": {
+     "how": "without the new walk",
+     "low": 4000,
+     "high": 9500
+    }
    },
    "plants": [
     {

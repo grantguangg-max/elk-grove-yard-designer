@@ -2242,7 +2242,8 @@
         (e.over_budget ? " Still over, so the plan suggests what to do first." : " The ballpark now fits your budget.");
     }
     var fit = $("#fit-budget"), left = state.me ? state.me.designs_left_today : 0;
-    var gap = ["partial", "edge", "over"].indexOf(budgetStatus(e, d.prefs)) >= 0;
+    // Only when the low end is over: that is when the server has a lighter version to make (estimate.fit_budget).
+    var gap = budgetStatus(e, d.prefs) === "over";
     fit.hidden = !gap || !!d.prefs.budget_fit;
     if (gap) {
       $("#fit-budget-btn").textContent = "Redesign this to fit my " + d.prefs.labels.budget + " budget";
