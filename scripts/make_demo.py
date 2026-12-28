@@ -64,6 +64,14 @@ SUMMARIES = {
 
 # The "Under $5k" pictures (ADR-0040, scripts/make_budget_examples.py): a smaller area, refreshed, without a new walk.
 LIGHT = {"sqft": 230, "change": "refresh", "lawn": "no_lawn", "features": [], "budget": "under_5k"}
+# The California native picture shows more new planting than the others: about 270 sq ft, measured roughly from the photo.
+LIGHT_SQFT = {"california_native": 270}
+
+
+def light_choices(style):
+    return {**LIGHT, "sqft": LIGHT_SQFT.get(style, LIGHT["sqft"])}
+
+
 # The $5,000-$15,000 pictures (ADR-0042): new low planting and a simple walk. The two shrubs by the porch stay, so it's less than
 # the whole yard. Modern costs more per square foot, so its planting is simpler.
 MID = {"sqft": 500, "change": "balanced", "lawn": "no_lawn", "features": ["path_walkway"], "budget": "5k_15k"}
@@ -163,10 +171,10 @@ def listed(names, key):
 
 def light_entry(key, prefill):
     """The "Under $5k" version of this style: its own picture, area, ballpark and plants."""
-    cost = estimate.compute({"area": prefill.get("area", "front"), "style": key, **LIGHT})
+    cost = estimate.compute({"area": prefill.get("area", "front"), "style": key, **light_choices(key)})
     if cost["budget_status"] != "within":
         raise SystemExit(f"the small {key} design costs up to ${cost['high']:,}: not under $5k")
-    return {"after": f"examples/light-{key}.jpg", "sqft": LIGHT["sqft"], "summary": LIGHT_SUMMARIES[key],
+    return {"after": f"examples/light-{key}.jpg", "sqft": light_choices(key)["sqft"], "summary": LIGHT_SUMMARIES[key],
             "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(LIGHT_PLANTS[key], key)}
 
 

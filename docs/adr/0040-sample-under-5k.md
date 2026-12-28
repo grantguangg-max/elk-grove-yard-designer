@@ -13,5 +13,5 @@ Status: draft. Changes ADR-0038, where the sample had one picture per style and 
 - Family lawn-lite keeps some of the old groundcover by the curb, also on a second try. Its text says so.
 - The page says "about 230 of 550 sq ft" and that the tall shrubs and the ground behind them stay, because 230 beside 550 looked
   like a mistake. A rough check from the photo (flat-ground perspective, scaled to a 16-foot garage door) puts the new planting at
-  about 185-345 sq ft in California native, 130-260 in Modern, 90-200 in Pollinator and 145-285 in Family. The pictures look
+  about 185-345 sq ft in California native (so its area is now 270, at the same ballpark), 130-260 in Modern, 90-200 in Pollinator and 145-285 in Family. The pictures look
   fuller than that because the front of the bed is closest to the camera and the kept shrubs hide the ground behind them.

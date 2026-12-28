@@ -19,7 +19,7 @@ import json
 
 from run_test_set import OTHER_COST, RENDER_COST, ROOT, STYLES, area, estimate, gemini, prepare, validate_prefs, worker
 
-from make_demo import BIG, BIG_FEATURES, LIGHT, mid_choices
+from make_demo import BIG, BIG_FEATURES, light_choices, mid_choices
 
 OUT = ROOT / "output" / "budget-examples"
 MAX_DRAWINGS = 11          # over the whole run, whatever happens
@@ -41,7 +41,7 @@ assert all(len(n) <= 200 for n in NOTES.values()), "the site cuts longer notes"
 
 def prefs_for(version, style, fill):
     keep = [k for k in fill["keep_candidates"] if "shrub" not in k.lower()]       # the outlines name which shrubs stay
-    choices = {"light": LIGHT, "mid": mid_choices(style), "big": {**BIG, "features": BIG_FEATURES[style]}}[version]
+    choices = {"light": light_choices(style), "mid": mid_choices(style), "big": {**BIG, "features": BIG_FEATURES[style]}}[version]
     note = NOTES["modern" if version == "big" and "patio_seating" not in choices["features"] else version]
     prefs = validate_prefs({"area": "front", "style": style, "sun": fill["sun"], "keep": keep, "notes": note, **choices}, keep)
     return prefs if version == "big" else {**prefs, "budget_fit": True}
