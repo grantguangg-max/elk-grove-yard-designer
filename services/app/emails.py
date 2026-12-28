@@ -258,13 +258,14 @@ def _money(n):
 
 def design_ready(to, facts, unsubscribe_url):
     """Service email: the design someone started has finished."""
+    more = "Try another style any time." if facts.get("pass") else "Try another style any time; you get 3 free designs a day."
     cost = f"Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.\n" if facts.get("high") else ""
     rebate = (f"Replacing your lawn? City of Sacramento water customers may get up to {_money(facts['rebate'])} back: "
               f"{site()}/rebate.html\n") if facts.get("rebate") else ""
     foot_t, foot_h = _footer(unsubscribe_url)
     text = (
         f"Hi,\n\nYour {facts['style']} design for your {facts['area']} is ready:\n\n{facts['url']}\n\n"
-        f"{cost}{rebate}\nWe keep it until {facts['kept_until']}. Try another style any time; you get 3 free designs a day.\n\n"
+        f"{cost}{rebate}\nWe keep it until {facts['kept_until']}. {more}\n\n"
         f"Grant, YardViz\n{site()}\n{foot_t}"
     )
     html = (
@@ -273,7 +274,7 @@ def design_ready(to, facts, unsubscribe_url):
         + (f"<p>Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.</p>" if facts.get("high") else "")
         + (f'<p>Replacing your lawn? City of Sacramento water customers may get up to {_money(facts["rebate"])} back. '
            f'<a href="{esc(site())}/rebate.html">See if you qualify</a>.</p>' if facts.get("rebate") else "")
-        + f"<p>We keep it until {esc(facts['kept_until'])}. Try another style any time; you get 3 free designs a day.</p>"
+        + f"<p>We keep it until {esc(facts['kept_until'])}. {more}</p>"
         f'<p>Grant, YardViz<br><a href="{esc(site())}">{esc(site())}</a></p>{foot_h}'
     )
     send_simple(to, "Your YardViz design is ready", text, html, reply_to=sender())

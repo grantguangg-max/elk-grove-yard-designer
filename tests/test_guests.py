@@ -1,15 +1,18 @@
 """v16 (ADR-0017): designs before email, saving them, the sample yard, design emails."""
 import json
+from pathlib import Path
 
 import boto3
 import pytest
-from conftest import BUCKET, PREFS, REGION, make_jpeg
-from test_api import EMAIL, sent  # noqa: F401  (fixture)
+from botocore.exceptions import ClientError
+from conftest import BUCKET, PREFS, REGION, call, make_jpeg
+from test_api import EMAIL, new_design, sent, sign_in  # noqa: F401  (fixture)
 
 import api
 import emails
 import followups
 import mailer
+import worker
 from common import email_id, now, table, today, viewer_ip
 
 
@@ -201,9 +204,24 @@ def make_design(owner, design_id="d" * 32):
     return table().get_item(Key={"pk": f"DESIGN#{design_id}"})["Item"]
 
 
+def finished(owner, design_id="d" * 32):
+    """The design finishes, and ten minutes pass without anyone opening it."""
+    followups.design_done(make_design(owner, design_id))
+    return waited(design_id)
+
+
+def waited(design_id):
+    return worker.handler({"Records": [{"messageId": "m", "attributes": {}, "body": json.dumps(
+        {"id": design_id, "ready_email": True})}]}, None)
+
+
+def let_a_day_pass(owner):
+    table().update_item(Key={"pk": owner}, UpdateExpression="ADD ready_email_at :d", ExpressionAttributeValues={":d": -86400})
+
+
 def test_ready_email_and_series_for_people_who_opted_in(aws, mail):
     owner = make_user(updates=True)
-    followups.design_done(make_design(owner))
+    finished(owner)
     assert mail["ready"][0][0] == EMAIL.lower() and "/api/unsubscribe?id=" in mail["ready"][0][2]
     assert mail["ready"][0][1]["rebate"] > 0 and mail["ready"][0][1]["url"].endswith("#d=" + "d" * 32)
     item = table().get_item(Key={"pk": f"FOLLOWUP#{owner}"})["Item"]
@@ -221,22 +239,97 @@ def test_ready_email_and_series_for_people_who_opted_in(aws, mail):
 
 def test_no_series_without_opt_in_address_or_when_ready_only(aws, mail):
     owner = make_user(updates=False)
-    followups.design_done(make_design(owner))
+    finished(owner)
     assert len(mail["ready"]) == 1 and "Item" not in table().get_item(Key={"pk": f"FOLLOWUP#{owner}"})
     make_user(updates=True)
     mail["address"] = ""
-    followups.design_done(make_design(owner))
+    finished(owner)
     assert "Item" not in table().get_item(Key={"pk": f"FOLLOWUP#{owner}"})
+    make_user(updates=True)
     mail.update(address="PO Box 1", mode="ready")
-    followups.design_done(make_design(owner))
+    finished(owner)
     assert "Item" not in table().get_item(Key={"pk": f"FOLLOWUP#{owner}"})
+    make_user(updates=True)
     mail["mode"] = "off"
-    followups.design_done(make_design(owner))
+    finished(owner)
     assert len(mail["ready"]) == 3  # off: no ready email either
 
 
+def test_the_check_waits_ten_minutes(aws, mail, monkeypatch):
+    messages = []
+    monkeypatch.setattr(followups, "client", lambda name: type("Q", (), {"send_message": lambda self, **kw: messages.append(kw)})())
+    owner = make_user()
+    followups.design_done(make_design(owner))
+    assert mail["ready"] == [] and messages[0]["DelaySeconds"] == 600 <= 900
+    assert json.loads(messages[0]["MessageBody"]) == {"id": "d" * 32, "ready_email": True}
+    mail["mode"] = "off"
+    followups.design_done(make_design(owner))
+    assert len(messages) == 1
+
+
+def test_an_opened_design_gets_no_ready_email_but_starts_the_series(sent, mail):  # noqa: F811
+    cookies = sign_in(sent)
+    owner = email_id(EMAIL)
+    table().update_item(Key={"pk": owner}, UpdateExpression="SET updates_opt_in = :t", ExpressionAttributeValues={":t": True})
+    design_id = body_of(new_design(cookies))["id"]
+    path = {"id": design_id}
+    call(api, "GET /api/designs/{id}", cookies=cookies, path=path, query={"seen": "1"})   # still drawing: not opened yet
+    done(design_id)
+    call(api, "GET /api/designs/{id}", cookies=cookies, path=path)                        # a tab in the background
+    design = table().get_item(Key={"pk": f"DESIGN#{design_id}"})["Item"]
+    assert "opened_at" not in design
+    followups.design_done(design)
+    assert call(api, "GET /api/designs/{id}", cookies=cookies, path=path, query={"seen": "1"})["statusCode"] == 200
+    waited(design_id)
+    assert mail["ready"] == [] and "Item" in table().get_item(Key={"pk": f"FOLLOWUP#{owner}"})
+
+
+def test_at_most_one_ready_email_a_day(aws, mail):
+    owner = make_user(updates=False, pass_until=now() + 30 * 86400)     # a Pass buyer: ten designs in a day
+    ids = [f"{n:x}" * 32 for n in range(10)]
+    for design_id in ids:
+        finished(owner, design_id)
+    waited(ids[0])                                                       # SQS can deliver twice
+    assert len(mail["ready"]) == 1 and mail["ready"][0][1]["url"].endswith(ids[0]) and mail["ready"][0][1]["pass"] is True
+    let_a_day_pass(owner)
+    finished(owner, "a" * 32)
+    assert len(mail["ready"]) == 2
+
+
+def test_no_ready_email_for_a_deleted_design_or_after_a_change_of_mind(aws, mail):
+    owner = make_user()
+    followups.design_done(make_design(owner))
+    table().delete_item(Key={"pk": "DESIGN#" + "d" * 32})
+    waited("d" * 32)
+    followups.design_done(make_design(owner))
+    mail["mode"] = "off"
+    waited("d" * 32)
+    mail["mode"] = "ready"
+    table().update_item(Key={"pk": owner}, UpdateExpression="SET followups_off = :t", ExpressionAttributeValues={":t": True})
+    waited("d" * 32)
+    assert mail["ready"] == []
+
+
+def test_a_failed_send_does_not_use_up_the_day(aws, mail, monkeypatch):
+    owner = make_user()
+
+    def broken(*_):
+        raise ClientError({"Error": {"Code": "Throttling"}}, "SendEmail")
+    with monkeypatch.context() as m:
+        m.setattr(emails, "design_ready", broken)
+        assert finished(owner) == {"batchItemFailures": []}
+    finished(owner, "e" * 32)
+    assert len(mail["ready"]) == 1
+
+
+def test_the_page_says_when_the_design_was_seen():
+    js = (Path(__file__).resolve().parents[1] / "web" / "design.js").read_text()
+    assert 'document.visibilityState === "visible"' in js and '(inView ? "?seen=1" : "")' in js
+    assert "if (!inView) { seenWhenShown(id); }" in js
+
+
 def test_guest_designs_get_no_email(aws, mail):
-    followups.design_done(make_design("GUEST#" + "a" * 32))
+    finished("GUEST#" + "a" * 32)
     assert mail["ready"] == []
 
 
@@ -253,7 +346,7 @@ def test_series_stops_for_pass_buyers(aws, mail):
 
 def test_unsubscribe_link(sent, mail):  # noqa: F811
     owner = make_user(updates=True)
-    followups.design_done(make_design(owner))
+    finished(owner)
     url = mail["ready"][0][2]
     query = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))
     assert guest_call("GET /api/unsubscribe", query={**query, "t": "wrong-token-123"})["headers"]["Location"] \
@@ -263,7 +356,8 @@ def test_unsubscribe_link(sent, mail):  # noqa: F811
     user = table().get_item(Key={"pk": owner})["Item"]
     assert user["followups_off"] is True and user["updates_opt_in"] is False
     assert "Item" not in table().get_item(Key={"pk": f"FOLLOWUP#{owner}"})
-    followups.design_done(make_design(owner, "e" * 32))
+    let_a_day_pass(owner)
+    finished(owner, "e" * 32)
     assert len(mail["ready"]) == 1  # no more design emails
 
 
@@ -288,6 +382,20 @@ def test_email_templates_render(aws, monkeypatch):
     emails.followup_last("a@example.com", facts, "https://u", "PO Box 1, Elk Grove, CA", "February 28, 2027")
     assert [s for s, _, _ in seen] == ["Your YardViz design is ready", "From yard design to a plan you can build",
                                        "Your yard design: next steps"]
+    assert all("3 free designs a day" in part for part in seen[0][1:])
+    seen.clear()
+    emails.design_ready("a@example.com", {**facts, "pass": True}, "https://u")
+    assert not any("3 free designs" in part or "{more}" in part for part in seen[0][1:])
+
+
+def test_every_design_email_has_a_way_out(aws, monkeypatch):
+    seen = []
+    monkeypatch.setattr(emails, "send_simple", lambda to, subject, text, html, reply_to=None: seen.append((subject, text, html)))
+    facts = {"url": "https://yardviz.com/design.html#d=x", "style": "California native", "area": "front yard",
+             "low": 9000, "high": 18000, "rebate": 1050, "kept_until": "March 21, 2027"}
+    emails.design_ready("a@example.com", facts, "https://u")
+    emails.followup_plan("a@example.com", facts, "https://u", "PO Box 1, Elk Grove, CA")
+    emails.followup_last("a@example.com", facts, "https://u", "PO Box 1, Elk Grove, CA", "February 28, 2027")
     assert "Stop design emails" in seen[0][1] and "PO Box" not in seen[0][1]
     assert all("Unsubscribe" in t and "PO Box 1" in t and "PO Box 1" in h for _, t, h in seen[1:])
     assert "$1,050" in seen[1][1] and "February 28, 2027" in seen[2][2]

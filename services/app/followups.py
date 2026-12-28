@@ -1,7 +1,9 @@
 """Design emails (ADR-0017): "your design is ready", then two follow-ups.
 
 Who gets what
-  * Ready email: a service email to signed-in owners when a design finishes.
+  * Ready email: a service email to signed-in owners who left before their design finished.
+    Ten minutes after it finishes the worker checks: nothing is sent if they opened it, and
+    never more than one in 24 hours, Pass buyers included (ADR-0039).
   * Day 2 and day 6: only to people who ticked "Send me occasional YardViz updates"
     (that's what the privacy policy promises), one series per person, starting with
     their first finished design. It stops when they buy the Project Pass or unsubscribe.
@@ -15,6 +17,7 @@ Two settings in SSM Parameter Store turn this on without a deploy:
 Data: FOLLOWUP#<user pk> = {design, step (2 or 6), next_at, started_at}, kept up
 to 10 days. The hourly mailer Lambda (mailer.py) sends what's due.
 """
+import json
 import os
 import secrets
 import time
@@ -28,6 +31,8 @@ from common import client, log, now, table
 
 DAY = 86400
 STEPS = {2: 2 * DAY, 6: 6 * DAY}
+READY_WAIT = 600        # seconds to open a finished design before the email goes out (SQS allows 900 at most)
+READY_EVERY = DAY       # one ready email per person in this time
 REBATE_DEADLINE = "2027-02-28"
 REBATE_DEADLINE_LABEL = "February 28, 2027"
 MODES = ("off", "ready", "all")
@@ -84,14 +89,71 @@ def design_done(design):
         if mode == "off":
             return
         user = table().get_item(Key={"pk": owner}).get("Item")
-        if not user or user.get("status") != "verified" or user.get("followups_off"):
+        if not _may_email(user):
             return
-        emails.design_ready(user["email"], _design_facts(design), unsubscribe_url(user))
-        log("design_ready_email", design=design["pk"][7:])
+        design_id = design["pk"][7:]
         if mode == "all":
-            start(user, design["pk"][7:])
+            start(user, design_id)      # whether or not a ready email goes out
+        client("sqs").send_message(QueueUrl=os.environ["QUEUE_URL"], DelaySeconds=READY_WAIT,
+                                   MessageBody=json.dumps({"id": design_id, "ready_email": True}))
     except Exception as err:  # noqa: BLE001 - an email problem must never fail a design
         log("design_ready_email_error", error=type(err).__name__)
+
+
+def _may_email(user):
+    return bool(user) and user.get("status") == "verified" and not user.get("followups_off")
+
+
+def opened(design):
+    """The owner has the finished design in front of them: no ready email for it. Never raises."""
+    if design.get("opened_at") or str(design.get("owner", "")).startswith("GUEST#"):
+        return
+    try:
+        table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET opened_at = :t",
+                            ConditionExpression="attribute_exists(pk)", ExpressionAttributeValues={":t": now()})
+    except ClientError as err:
+        log("design_opened_error", code=err.response.get("Error", {}).get("Code", ""))
+
+
+def send_ready(design_id):
+    """Ten minutes after a design finished: email the owner, unless they opened it or had one today. Never raises."""
+    try:
+        if settings()[0] == "off":
+            return False
+        design = table().get_item(Key={"pk": f"DESIGN#{design_id}"}, ConsistentRead=True).get("Item")
+        if not design or design.get("status") != "done" or design.get("opened_at"):
+            return False
+        user = table().get_item(Key={"pk": design.get("owner", "")}).get("Item")
+        if not _may_email(user):
+            return False
+        link = unsubscribe_url(user)
+        if not _claim_ready(user["pk"]):
+            log("design_ready_email_skipped", design=design_id, reason="one a day")
+            return False
+        try:
+            emails.design_ready(user["email"], {**_design_facts(design), "pass": bool(passes.active_until(user))}, link)
+        except ClientError:
+            table().update_item(Key={"pk": user["pk"]}, UpdateExpression="REMOVE ready_email_at")  # it never went out
+            raise
+        log("design_ready_email", design=design_id)
+        return True
+    except Exception as err:  # noqa: BLE001 - a retry could send it twice, and an email isn't worth an alarm
+        log("design_ready_email_error", error=type(err).__name__)
+        return False
+
+
+def _claim_ready(user_pk):
+    """Take this person's one ready email for the next 24 hours. False if it's taken (also when two designs race)."""
+    t = now()
+    try:
+        table().update_item(Key={"pk": user_pk}, UpdateExpression="SET ready_email_at = :t",
+                            ConditionExpression="attribute_exists(pk) AND (attribute_not_exists(ready_email_at) OR ready_email_at <= :old)",
+                            ExpressionAttributeValues={":t": t, ":old": t - READY_EVERY})
+        return True
+    except ClientError as err:
+        if err.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
 
 
 def start(user, design_id):

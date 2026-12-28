@@ -147,7 +147,7 @@ read -s -p "Restricted key (rk_...): " KEY && echo && aws ssm put-parameter --re
 
    Homeowners can share designs as link-only pages at `/s/<id>` ([ADR-0013](docs/adr/0013-share-links-for-designs.md)).
 
-9. Design emails ([ADR-0017](docs/adr/0017-guest-designs-sample-yard-and-design-emails.md)) are off until you turn them on. Once SES production access is approved:
+9. Design emails ([ADR-0017](docs/adr/0017-guest-designs-sample-yard-and-design-emails.md)) are off until you turn them on. The "design ready" email goes only to people who left before their design finished, at most one a day ([ADR-0039](docs/adr/0039-fewer-ready-emails.md)). Once SES production access is approved:
 
    ```bash
    aws ssm put-parameter --name /yardviz/design-emails --value ready --overwrite   # "design ready" emails only
