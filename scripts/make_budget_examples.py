@@ -30,7 +30,7 @@ PATIO_NOTE = ("New walk from the sidewalk to the porch. Right of it, a small pav
 NOTES = {
     "light": ("Small first phase: replace all the groundcover in the curb strip and the low shrubs at the front of the bed. Keep the "
               "other plants. Low plants and mulch only: no tree, wall, path, stones or turf."),
-    "mid": ("New plain walk, sidewalk to porch. Replace all low shrubs and curb strip groundcover: low flowering plants, mulch. Keep "
+    "mid": ("New plain walk, sidewalk to porch. Replace all low shrubs and curb strip groundcover: low plants, mulch. Keep "
             "both porch shrubs, driveway clear. No tree, wall, arbor, boulders, pots, patio, lights."),
     "big": PATIO_NOTE,
     "modern": ("New walk of large pavers from the sidewalk to the porch, low path lights beside it, big agaves and boulders in "
