@@ -62,6 +62,10 @@ SUMMARIES = {
 }
 
 
+# The "Under $5k" pictures (ADR-0040, scripts/make_light_examples.py): a smaller area, refreshed, without a new walk.
+LIGHT = {"sqft": 230, "change": "refresh", "lawn": "no_lawn", "features": [], "budget": "under_5k"}
+
+
 def lighter_versions(prefs):
     """For each budget this design is over: the lighter version the site's own button would make, and its ballpark."""
     out = {}
