@@ -11,6 +11,7 @@ from test_api import sent  # noqa: F401  (sent is a fixture)
 import api
 import estimate
 import funnel
+import options
 from common import table
 
 WEB = Path(__file__).resolve().parents[1] / "web"
@@ -216,6 +217,27 @@ def test_demo_content_matches_the_site():
     for key, style in demo["styles"].items():
         assert style == make_demo.style_entry(key, examples["after"][key], fill)   # rerun the script after changes
         assert all(plants.find(p["name"]) for p in style["plants"])
+
+
+def test_every_demo_budget_changes_something():
+    """The demo has one picture per style, so the budget sits by the cost and never before it (ADR-0038)."""
+    import json
+    html, js = page("demo.html"), page("demo.js")
+    assert html.index('id="demo-show"') < html.index('id="demo-range"') < html.index('name="demo-budget"')
+    offered = re.findall(r'name="demo-budget" value="(\w+)"', html)
+    assert offered == [k for k in options.BUDGETS if k != "not_sure"] and all(k in js for k in offered)
+    for key, style in json.loads(page("examples/demo.json"))["styles"].items():
+        over = [b for b in offered if estimate.budget_fit(style["estimate"]["low"], 10 ** 6, b)["budget_status"] == "over"]
+        assert list(style["lighter"]) == over, key
+        assert all(v["low"] <= options.BUDGETS[b]["max"] and v["how"] for b, v in style["lighter"].items())
+
+
+def test_the_budget_button_shows_only_when_there_is_a_lighter_version():
+    assert 'var gap = budgetStatus(e, d.prefs) === "over";' in page("design.js")
+    prefs = {"sqft": 550, "change": "balanced", "style": "california_native", "lawn": "no_lawn", "features": ["path_walkway"]}
+    for budget, status, offered in (("under_5k", "over", True), ("5k_15k", "partial", False), ("15k_30k", "within", False)):
+        p = {**prefs, "budget": budget}
+        assert estimate.compute(p)["budget_status"] == status and bool(estimate.fit_budget(p)) is offered
 
 
 def test_demo_makes_no_design_calls():

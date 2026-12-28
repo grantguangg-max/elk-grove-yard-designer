@@ -8,7 +8,7 @@
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // The same ceilings and rule as the site's estimate (estimate.budget_fit).
   var BUDGETS = { under_5k: ["Under $5,000", 5000], "5k_15k": ["$5,000-$15,000", 15000], "15k_30k": ["$15,000-$30,000", 30000],
-                  over_30k: ["$30,000+", null], not_sure: ["Not sure yet", null] };
+                  over_30k: ["$30,000+", null] };
   var data = null, slider = null, current = "california_native", shown = false;
 
   function track(name) {
@@ -30,15 +30,14 @@
   }
 
   function budgetLine(low, high, key) {
-    var b = BUDGETS[key] || BUDGETS.not_sure, max = b[1], yours = "your budget (" + b[0].replace(/^Under /, "under ") + ")";
-    if (max === null) { return { text: "", cls: "" }; }
-    if (high <= max) { return { text: "Fits " + yours + ".", cls: "" }; }
+    var b = BUDGETS[key], max = b[1], yours = "your budget (" + b[0].replace(/^Under /, "under ") + ")";
+    if (max === null || high <= max) { return { text: "Fits " + yours + ".", cls: "" }; }
     if (low < max) {
       return { text: "Only " + money(low) + " – " + money(max) + " of this range fits " + yours +
         ". The high end is about " + money(high - max) + " over, so the plan would start with a first phase.", cls: "near" };
     }
     if (low === max) { return { text: "Only the lowest estimate fits " + yours + ".", cls: "over" }; }
-    return { text: "Over " + yours + " by at least " + money(low - max) + ". \u201CRedesign this to fit my budget\u201D makes a lighter version.", cls: "over" };
+    return { text: "Over " + yours + " by at least " + money(low - max) + ".", cls: "over" };
   }
 
   // A quick count up to the ballpark: a little motion, not a pretend calculation.
@@ -54,7 +53,7 @@
     requestAnimationFrame(frame);
   }
 
-  function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "not_sure"; }
+  function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "5k_15k"; }
 
   function render(style, animate) {
     var s = data.styles[style];
@@ -68,7 +67,11 @@
     var line = budgetLine(s.estimate.low, s.estimate.high, chosenBudget());
     $("#demo-budget-line").textContent = line.text;
     $("#demo-budget-line").className = "budget-line" + (line.cls ? " " + line.cls : "");
-    $("#demo-budget-line").hidden = !line.text;
+    // Over budget: what "Redesign this to fit my budget" would do to this yard, from the site's own estimate.
+    var lighter = (s.lighter || {})[chosenBudget()];
+    $("#demo-lighter").hidden = !lighter;
+    $("#demo-lighter").textContent = lighter ? "A lighter version, " + lighter.how + ", would be about " + money(lighter.low) + " – " +
+      money(lighter.high) + ". On your own yard, one button makes it." : "";
     $("#demo-summary").textContent = s.summary;
     var list = $("#demo-plants");
     list.innerHTML = "";

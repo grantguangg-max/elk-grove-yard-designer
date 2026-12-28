@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "services" / "app"))
 
 import estimate  # noqa: E402
 import plants  # noqa: E402
-from options import STYLES  # noqa: E402
+from options import BUDGETS, STYLES  # noqa: E402
 
 WATER = {"VL": "very low", "LO": "low", "M": "moderate", "H": "high"}
 
@@ -62,6 +62,23 @@ SUMMARIES = {
 }
 
 
+def lighter_versions(prefs):
+    """For each budget this design is over: the lighter version the site's own button would make, and its ballpark."""
+    out = {}
+    for budget in BUDGETS:
+        fitted = estimate.fit_budget({**prefs, "budget": budget})
+        if not fitted:
+            continue
+        new, _, fits = fitted
+        if not fits:
+            raise SystemExit(f"no lighter version of {prefs['style']} fits {budget}: the demo would promise one")
+        how = (["keeping more of the plants already there"] if new["change"] != prefs["change"] else []) \
+            + (["without the new walk"] if new["features"] != prefs["features"] else [])
+        cost = estimate.compute(new)
+        out[budget] = {"how": " and ".join(how), "low": cost["low"], "high": cost["high"]}
+    return out
+
+
 def style_entry(key, after, prefill):
     sqft = round((prefill["sqft_low"] + prefill["sqft_high"]) / 2 / 10) * 10
     prefs = {"area": prefill.get("area", "front"), "sqft": sqft, "style": key, "change": "balanced",
@@ -76,7 +93,7 @@ def style_entry(key, after, prefill):
             raise SystemExit(f"{name} isn't in the plant list: pick another for {key}")
         listed.append({"name": p["name"], "water": WATER.get(p["water"], "not rated"), "why": why})
     return {"label": STYLES[key]["label"], "after": after, "summary": SUMMARIES[key],
-            "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed}
+            "estimate": {"low": cost["low"], "high": cost["high"]}, "lighter": lighter_versions(prefs), "plants": listed}
 
 
 def main():

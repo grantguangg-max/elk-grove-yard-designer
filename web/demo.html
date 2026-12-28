@@ -40,7 +40,7 @@
         <p class="lead">Three quick steps with a real Sacramento-area front yard. The designs were made in advance by YardViz, so it's instant and doesn't use any of your free designs.</p>
         <ol class="demo-rail" aria-label="Demo steps">
           <li class="is-current" data-rail="photo"><span>1</span> The photo</li>
-          <li data-rail="choices"><span>2</span> Your choices</li>
+          <li data-rail="choices"><span>2</span> The style</li>
           <li data-rail="result"><span>3</span> The design</li>
         </ol>
       </div>
@@ -60,9 +60,9 @@
         <button type="button" class="primary demo-next" id="demo-to-choices" disabled>Next: pick a style</button>
       </section>
 
-      <!-- 2: style and budget -->
+      <!-- 2: the style (the budget is compared next to the cost, where it changes something) -->
       <section class="card step demo-step" id="demo-choices" aria-labelledby="demo-choices-title" hidden>
-        <h2 id="demo-choices-title"><span class="num">2</span> Your choices</h2>
+        <h2 id="demo-choices-title"><span class="num">2</span> The style</h2>
         <fieldset>
           <legend>Pick a style</legend>
           <div class="style-grid" id="demo-styles">
@@ -78,16 +78,6 @@
             <label class="style-card"><input type="radio" name="demo-style" value="family_lawn_lite">
               <span class="swatch" aria-hidden="true"><i style="background:#5f9a4a"></i><i style="background:#a7c47a"></i><i style="background:#c8b28a"></i><i style="background:#3f6b3a"></i></span>
               <strong>Family lawn-lite</strong><span>A small lawn, shade and space to play, with water-wise borders.</span></label>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Budget</legend>
-          <div class="choice-row wrap-row" id="demo-budgets">
-            <label class="chip"><input type="radio" name="demo-budget" value="under_5k"> <span>Under $5k</span></label>
-            <label class="chip"><input type="radio" name="demo-budget" value="5k_15k" checked> <span>$5k–15k</span></label>
-            <label class="chip"><input type="radio" name="demo-budget" value="15k_30k"> <span>$15k–30k</span></label>
-            <label class="chip"><input type="radio" name="demo-budget" value="over_30k"> <span>$30k+</span></label>
-            <label class="chip"><input type="radio" name="demo-budget" value="not_sure"> <span>Not sure yet</span></label>
           </div>
         </fieldset>
         <button type="button" class="primary big demo-next" id="demo-show">Show the design</button>
@@ -118,8 +108,21 @@
           <div class="card demo-cost">
             <p class="plan-label">Ballpark cost · about <span id="demo-sqft">550</span> sq ft</p>
             <p class="range" id="demo-range"></p>
-            <p class="budget-line" id="demo-budget-line"></p>
             <p class="demo-summary" id="demo-summary"></p>
+            <fieldset class="demo-budget">
+              <legend>Compare with your budget</legend>
+              <div class="choice-row wrap-row" id="demo-budgets">
+                <label class="chip"><input type="radio" name="demo-budget" value="under_5k"> <span>Under $5k</span></label>
+                <label class="chip"><input type="radio" name="demo-budget" value="5k_15k" checked> <span>$5k–15k</span></label>
+                <label class="chip"><input type="radio" name="demo-budget" value="15k_30k"> <span>$15k–30k</span></label>
+                <label class="chip"><input type="radio" name="demo-budget" value="over_30k"> <span>$30k+</span></label>
+              </div>
+            </fieldset>
+            <div aria-live="polite">
+              <p class="budget-line" id="demo-budget-line"></p>
+              <p class="demo-lighter" id="demo-lighter" hidden></p>
+            </div>
+            <p class="hint">The sample has one picture per style, so only the cost check changes here. On your own yard, the plan is made with your budget in mind.</p>
             <p class="hint">A planning estimate, not a bid. Your own design gives a range for your yard.</p>
           </div>
           <div class="card demo-plants">
