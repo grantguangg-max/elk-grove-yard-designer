@@ -80,6 +80,43 @@
       "why": "Bright orange spring color that reseeds itself"
      }
     ]
+   },
+   "big": {
+    "after": "examples/big-california_native.jpg",
+    "sqft": 550,
+    "what": "A bigger version: the new walk plus a small patio with two chairs and path lights",
+    "summary": "A walk through sage and poppies to the porch, and two chairs on a small stone patio.",
+    "estimate": {
+     "low": 12000,
+     "high": 30000
+    },
+    "plants": [
+     {
+      "name": "Cleveland sage",
+      "water": "low",
+      "why": "Fragrant purple flowers in spring, silver leaves all year"
+     },
+     {
+      "name": "Pacific Mist manzanita",
+      "water": "moderate",
+      "why": "A low, gray-green carpet beside the walk"
+     },
+     {
+      "name": "Deer grass",
+      "water": "low",
+      "why": "Fine fountains of grass that move in the wind"
+     },
+     {
+      "name": "California fuchsia",
+      "water": "low",
+      "why": "Orange-red flowers for hummingbirds in late summer"
+     },
+     {
+      "name": "California poppy",
+      "water": "very low",
+      "why": "Bright orange spring color that reseeds itself"
+     }
+    ]
    }
   },
   "modern_low_maintenance": {
@@ -140,6 +177,38 @@
       "name": "Blue grama",
       "water": "low",
       "why": "Fine tufts of grass for the strip by the curb"
+     }
+    ]
+   },
+   "big": {
+    "after": "examples/big-modern_low_maintenance.jpg",
+    "sqft": 550,
+    "what": "A bigger version: the new walk plus path lights and drip irrigation",
+    "summary": "A paver walk with low lights, agaves and boulders on one side and rows of grasses on the other.",
+    "estimate": {
+     "low": 12000,
+     "high": 30000
+    },
+    "plants": [
+     {
+      "name": "Blue Glow agave",
+      "water": "very low",
+      "why": "A cluster of sculptural accents by the porch"
+     },
+     {
+      "name": "Red yucca",
+      "water": "low",
+      "why": "Tall coral flower spikes over neat grassy clumps"
+     },
+     {
+      "name": "Coast rosemary",
+      "water": "low",
+      "why": "A row of soft gray shrubs behind the grasses"
+     },
+     {
+      "name": "Breeze dwarf mat rush",
+      "water": "moderate",
+      "why": "Tidy green tufts, repeated by the walk and the curb"
      }
     ]
    }
@@ -204,6 +273,43 @@
       "why": "Red and gold flowers all summer"
      }
     ]
+   },
+   "big": {
+    "after": "examples/big-pollinator_cottage.jpg",
+    "sqft": 550,
+    "what": "A bigger version: the new walk plus a small patio with two chairs and path lights",
+    "summary": "Lavender by the walk, flowers around a small paver patio, and a full border along the curb.",
+    "estimate": {
+     "low": 10500,
+     "high": 28000
+    },
+    "plants": [
+     {
+      "name": "Grosso lavender",
+      "water": "low",
+      "why": "Purple summer spikes that bees love"
+     },
+     {
+      "name": "May Night salvia",
+      "water": "moderate",
+      "why": "Deep purple spikes along the curb"
+     },
+     {
+      "name": "Blanket flower",
+      "water": "low",
+      "why": "Red and gold flowers all summer"
+     },
+     {
+      "name": "Moonshine yarrow",
+      "water": "low",
+      "why": "Flat yellow flower heads for butterflies"
+     },
+     {
+      "name": "Russian sage",
+      "water": "low",
+      "why": "Airy blue haze behind the chairs"
+     }
+    ]
    }
   },
   "family_lawn_lite": {
@@ -259,6 +365,38 @@
       "name": "Coast rosemary",
       "water": "low",
       "why": "A tough, soft border that kids can brush past"
+     }
+    ]
+   },
+   "big": {
+    "after": "examples/big-family_lawn_lite.jpg",
+    "sqft": 550,
+    "what": "A bigger version: the new walk plus a small patio with two chairs and path lights",
+    "summary": "A place to sit out front, an easy walk to the door, and soft, low plants all around.",
+    "estimate": {
+     "low": 10000,
+     "high": 27000
+    },
+    "plants": [
+     {
+      "name": "Coreopsis",
+      "water": "moderate",
+      "why": "Cheerful yellow flowers beside the walk"
+     },
+     {
+      "name": "Walker's Low catmint",
+      "water": "low",
+      "why": "Long-blooming lavender-blue mounds along the curb"
+     },
+     {
+      "name": "Dymondia",
+      "water": "low",
+      "why": "A walkable silver groundcover beside the path"
+     },
+     {
+      "name": "Moonshine yarrow",
+      "water": "low",
+      "why": "Flat yellow flower heads around the patio"
      }
     ]
    }

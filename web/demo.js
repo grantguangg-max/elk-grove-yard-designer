@@ -55,8 +55,23 @@
 
   function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "5k_15k"; }
 
-  // "Under $5k" has its own picture, plan and cost: a smaller first phase (ADR-0040). The other budgets show the full design.
-  function version(s) { return chosenBudget() === "under_5k" && s.light ? s.light : s; }
+  // "Under $5k" has its own picture, plan and cost: a smaller first phase (ADR-0040). From $15,000 up, a style with a bigger
+  // version shows that one (ADR-0041). Everything else is the full design.
+  function version(s) {
+    var b = chosenBudget();
+    return (b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null) || s;
+  }
+
+  function versionLine(s, v) {
+    var about = "about " + Number(v.sqft || data.sqft).toLocaleString("en-US") + " sq ft.";
+    if (v === s.light) {
+      return "A smaller first phase: only the strip by the curb and the front of the bed, " + about +
+        " A new walk to the front door isn't included at this budget.";
+    }
+    var text = v === s.big ? v.what + ", " + about : "The full design, " + about;
+    if (chosenBudget() === "over_30k") { return text + " This yard doesn't need $30,000 or more: that budget suits larger yards."; }
+    return v === s.big ? text : text + " Pick another budget to see a smaller or bigger version.";
+  }
 
   // The picture for the latest choice, also when an earlier one finishes loading after it.
   function showAfter() {
@@ -71,13 +86,11 @@
     $("#demo-style-name").textContent = s.label;
     $$("#demo-switch button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-style") === style)); });
     $$("input[name=demo-style]").forEach(function (r) { r.checked = r.value === style; });
-    var v = version(s), small = v === s.light;
+    var v = version(s);
     if (animate) { countTo($("#demo-range"), v.estimate.low, v.estimate.high); }
     else { $("#demo-range").textContent = money(v.estimate.low) + " – " + money(v.estimate.high); }
     $("#demo-sqft").textContent = Number(v.sqft || data.sqft).toLocaleString("en-US");
-    $("#demo-version").textContent = small ? "A smaller first phase: only the strip by the curb and the front of the bed, about " + s.light.sqft +
-      " sq ft. Everything else stays." : "The full design, about " + Number(data.sqft).toLocaleString("en-US") +
-      " sq ft. Pick “Under $5k” to see a smaller first phase.";
+    $("#demo-version").textContent = versionLine(s, v);
     var line = budgetLine(v.estimate.low, v.estimate.high, chosenBudget());
     $("#demo-budget-line").textContent = line.text;
     $("#demo-budget-line").className = "budget-line" + (line.cls ? " " + line.cls : "");
@@ -142,7 +155,9 @@
       showAfter();
     }
     if (!showResult.tracked) { showResult.tracked = true; track("demo_result_viewed");
-      Object.keys(data.styles).forEach(function (k) { if (data.styles[k].light) { new Image().src = "/" + data.styles[k].light.after; } });
+      Object.keys(data.styles).forEach(function (k) {
+        [data.styles[k].light, data.styles[k].big].forEach(function (v) { if (v) { new Image().src = "/" + v.after; } });
+      });
     }
     $("#demo-result").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   }

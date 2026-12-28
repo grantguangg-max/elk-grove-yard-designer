@@ -219,20 +219,23 @@ def test_demo_content_matches_the_site():
         assert all(plants.find(p["name"]) for p in style["plants"])
 
 
-def test_the_under_5k_budget_has_its_own_picture():
-    """Picking "Under $5k" shows a smaller design whose whole ballpark fits; the budget sits by the picture (ADR-0040)."""
+def test_each_sample_budget_has_its_own_picture():
+    """The budget sits by the picture, which follows it: a smaller and a bigger version whose whole ballpark fits (ADR-0040, 0041)."""
     import json
     html, js = page("demo.html"), page("demo.js")
     assert html.index('id="demo-compare"') < html.index('name="demo-budget"') < html.index('id="demo-range"')
     offered = re.findall(r'name="demo-budget" value="(\w+)"', html)
     assert offered == [k for k in options.BUDGETS if k != "not_sure"] and all(k in js for k in offered)
-    assert 'chosenBudget() === "under_5k" && s.light ? s.light : s' in js and "slider.setAfter(url)" in js
+    assert 'b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null' in js and "slider.setAfter(url)" in js
+    assert "A new walk to the front door isn't included at this budget." in js
+    assert "This yard doesn't need $30,000 or more" in js
     for key, style in json.loads(page("examples/demo.json"))["styles"].items():
-        light = style["light"]
-        assert estimate.budget_fit(light["estimate"]["low"], light["estimate"]["high"], "under_5k")["budget_status"] == "within", key
-        assert light["after"] != style["after"] and (WEB / light["after"]).exists() and light["plants"]
-        # Every other budget has room for at least part of the full design.
-        assert all(style["estimate"]["low"] <= options.BUDGETS[b]["max"] for b in ("5k_15k", "15k_30k"))
+        for version, budget in (("light", "under_5k"), ("big", "15k_30k")):
+            v = style[version]
+            assert estimate.budget_fit(v["estimate"]["low"], v["estimate"]["high"], budget)["budget_status"] == "within", key
+            assert v["after"] != style["after"] and (WEB / v["after"]).exists() and v["plants"]
+        assert style["light"]["estimate"]["high"] < style["estimate"]["high"] < style["big"]["estimate"]["high"]
+        assert style["estimate"]["low"] <= options.BUDGETS["5k_15k"]["max"]
 
 
 def test_the_budget_button_shows_only_when_there_is_a_lighter_version():

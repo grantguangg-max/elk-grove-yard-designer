@@ -105,6 +105,43 @@ LIGHT_SUMMARIES = {
 }
 
 
+BIG_PLANTS = {
+    "california_native": [
+        ("Cleveland sage", "Fragrant purple flowers in spring, silver leaves all year"),
+        ("Pacific Mist manzanita", "A low, gray-green carpet beside the walk"),
+        ("Deer grass", "Fine fountains of grass that move in the wind"),
+        ("California fuchsia", "Orange-red flowers for hummingbirds in late summer"),
+        ("California poppy", "Bright orange spring color that reseeds itself"),
+    ],
+    "modern_low_maintenance": [
+        ("Blue Glow agave", "A cluster of sculptural accents by the porch"),
+        ("Red yucca", "Tall coral flower spikes over neat grassy clumps"),
+        ("Coast rosemary", "A row of soft gray shrubs behind the grasses"),
+        ("Breeze dwarf mat rush", "Tidy green tufts, repeated by the walk and the curb"),
+    ],
+    "pollinator_cottage": [
+        ("Grosso lavender", "Purple summer spikes that bees love"),
+        ("May Night salvia", "Deep purple spikes along the curb"),
+        ("Blanket flower", "Red and gold flowers all summer"),
+        ("Moonshine yarrow", "Flat yellow flower heads for butterflies"),
+        ("Russian sage", "Airy blue haze behind the chairs"),
+    ],
+    "family_lawn_lite": [
+        ("Coreopsis", "Cheerful yellow flowers beside the walk"),
+        ("Walker's Low catmint", "Long-blooming lavender-blue mounds along the curb"),
+        ("Dymondia", "A walkable silver groundcover beside the path"),
+        ("Moonshine yarrow", "Flat yellow flower heads around the patio"),
+    ],
+}
+
+BIG_SUMMARIES = {
+    "california_native": "A walk through sage and poppies to the porch, and two chairs on a small stone patio.",
+    "modern_low_maintenance": "A paver walk with low lights, agaves and boulders on one side and rows of grasses on the other.",
+    "pollinator_cottage": "Lavender by the walk, flowers around a small paver patio, and a full border along the curb.",
+    "family_lawn_lite": "A place to sit out front, an easy walk to the door, and soft, low plants all around.",
+}
+
+
 def listed(names, key):
     out = []
     for name, why in names:
@@ -124,6 +161,18 @@ def light_entry(key, prefill):
             "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(LIGHT_PLANTS[key], key)}
 
 
+def big_entry(key, prefill):
+    """The $15,000-$30,000 version of this style (ADR-0041)."""
+    prefs = {"area": prefill.get("area", "front"), "style": key, **BIG, "features": BIG_FEATURES[key]}
+    cost = estimate.compute(prefs)
+    if cost["budget_status"] != "within":
+        raise SystemExit(f"the big {key} design costs up to ${cost['high']:,}: not under $30k")
+    what = "the new walk plus a small patio with two chairs and path lights" if "patio_seating" in prefs["features"] \
+        else "the new walk plus path lights and drip irrigation"
+    return {"after": f"examples/big-{key}.jpg", "sqft": BIG["sqft"], "what": f"A bigger version: {what}",
+            "summary": BIG_SUMMARIES[key], "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(BIG_PLANTS[key], key)}
+
+
 def style_entry(key, after, prefill):
     sqft = round((prefill["sqft_low"] + prefill["sqft_high"]) / 2 / 10) * 10
     prefs = {"area": prefill.get("area", "front"), "sqft": sqft, "style": key, "change": "balanced",
@@ -133,7 +182,7 @@ def style_entry(key, after, prefill):
     cost = estimate.compute(prefs)
     return {"label": STYLES[key]["label"], "after": after, "summary": SUMMARIES[key],
             "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(PLANTS[key], key),
-            "light": light_entry(key, prefill)}
+            "light": light_entry(key, prefill), "big": big_entry(key, prefill)}
 
 
 def main():
