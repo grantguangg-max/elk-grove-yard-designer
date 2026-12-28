@@ -130,7 +130,7 @@ def process(design_id):
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
                 ":done": "done", ":k": design_key, ":b": before_key, ":wh": [base.width, base.height],
-                ":a": public_plan(plan, prefs), ":e": cost, ":q": quality, ":now": now(),
+                ":a": public_plan(plan, prefs, quality.get("path_seen")), ":e": cost, ":q": quality, ":now": now(),
             },
         )
         _count_done(quality)
@@ -576,6 +576,21 @@ def clean_plan(plan, prefs, yard=None):
         plan["materials"] = [m for m in plan["materials"] if not mentions_unasked(m, prefs)]
     if dropped:
         log("plan_objects_dropped", count=dropped)
+    return placed(plan, prefs)
+
+
+def placed(plan, prefs):
+    """That plan without plants no area mentions (v27.1), before it is drawn. The homeowner's own choices always stay, and
+    so does everything when the areas name hardly any plant."""
+    plants = [p for p in plan.get("plants") or [] if isinstance(p, dict) and p.get("name")]
+    lost = [n for n in plan_extras.unplaced(plants, plan.get("zones")) if not chosen_for(n, prefs.get("plants") or [])]
+    if not lost or len(plants) - len(lost) < max(3, len(lost)):
+        return plan
+    log("plan_plants_without_a_place", count=len(lost))
+    plan["plants"] = [p for p in plants if p["name"] not in lost]
+    for key in ("picture", "design_summary", "visual_details", "focal_point", "phasing", "care"):
+        if plan.get(key):
+            plan[key] = plan_extras.without_names(plan[key], lost)
     return plan
 
 
@@ -651,7 +666,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         '"design_summary": 2 or 3 sentences describing the redesign for this yard.\n'
         '"plants": up to 8 objects {"name": common name, "why": short reason it suits this yard and '
         'these preferences, "water": "very low", "low" or "moderate"}: only new plants to buy and plant, never an '
-        'existing plant the design keeps.'
+        'existing plant the design keeps. Each one also stands in a zone by the same name with how many; list no other plant.'
         + (" Never include plants toxic to cats or dogs" + (", other than the homeowner's own choices"
                                                           if chosen else "") + "." if avoid_pets else "") + "\n"
         '"materials": up to 5 short phrases (hardscape, mulch, irrigation).\n'
@@ -747,8 +762,9 @@ def checked_water(name, fallback=""):
     return fallback, False
 
 
-def public_plan(plan, prefs):
-    """Keep only what the page shows, with sane sizes; drop pet-toxic plants if asked."""
+def public_plan(plan, prefs, path_seen=""):
+    """Keep only what the page shows, with sane sizes; drop pet-toxic plants if asked. path_seen is the new path
+    the review saw in the picture, so the words name no other start (ADR-0035)."""
     avoid_pets = "pet_toxic" in prefs["avoid"] or "pets" in prefs["uses"]
     chosen = prefs.get("plants") or []
     plants = []
@@ -784,15 +800,16 @@ def public_plan(plan, prefs):
     zones = []
     for z in (plan.get("zones") or [])[:5]:
         if isinstance(z, dict) and z.get("where") and z.get("design"):
-            zones.append({"where": str(z["where"])[:120], "design": str(z["design"])[:400]})
+            zones.append({"where": plan_extras.shorten(z["where"], 160), "design": plan_extras.shorten(z["design"], 700)})
     # v24.3: a plant the design keeps is shown, not bought; phase prices come only from the estimate.
     for name in plan_extras.existing_names(plants, zones):
         for p in plants:
             if p["name"] == name and not p.get("chosen"):
                 p["existing"] = True
+    zones, summary = plan_extras.as_drawn(zones, str(plan.get("design_summary", "")), path_seen)
     return {
         "zones": zones,
-        "design_summary": str(plan.get("design_summary", ""))[:800],
+        "design_summary": summary[:800],
         "plants": plants,
         "materials": [str(m)[:120] for m in materials][:5],
         "phasing": plan_extras.strip_amounts(plan.get("phasing", ""))[:500],
@@ -1631,6 +1648,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "failed": failed_checks(r),
         "points": points(r) if r else 0,
         **({"tries": tries} if len(tries) > 1 else {}),
+        **({"path_seen": str(r["new_path_seen"])[:200]} if r and r.get("new_path_seen") else {}),
         "issues": "" if not r else str(r.get("issues", ""))[:300],
         "settings": best["settings"],
         "method": "gemini",

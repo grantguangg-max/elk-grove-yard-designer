@@ -78,10 +78,24 @@ def _clean(raw, allowed_names):
 
 
 # v24.3: what a design keeps isn't bought, and only the estimate gives prices.
-_KEPT = r"\b(existing|retain|retained|retaining|keep|kept|keeping|already there|stays|remain|remains)\b"
+# v27.1: only words that belong to the plant itself count. "Keep existing shrubs visible: 6 Pacific Mist manzanita"
+# marked 15 new manzanitas as kept, so they were left off the list a Pass buyer shops from.
+_STAYS = r"(?:existing|retained|kept|stays?|remains?|already there|to (?:remain|stay|keep))\b(?!\s+(?:low|short|small|under|below|clear|trimmed|at|to|about|\d))"
+_KEEP = r"\b(?:keep(?:ing)?|kept|retain(?:ed|ing)?|existing)\s+(?:(?:the|all|both|your|\d+|two|three|four)\s+){0,2}"
+# What can stand between "keep" and the plant's name: "the mature", "roses and". Not another place, action or number.
+_BETWEEN = r"(?:(?!(?:add|plant|with|for|under|in|behind|front|of|along|new|then|visible|clear|by|around|near|beside|below|above|to|from|so)\b)[a-z'-]+\s+){0,4}"
+_COUNT = r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten|a dozen)\s*(?:x\s+)?"
 _NUM = r"\$\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?[kK]\b)?"
 _AMOUNT = re.compile(r"(?:\s*\(|\s+)(?:for |at |costing |costs? |of )?(?:about |around |roughly |approximately |approx\. |~)?"
                      + _NUM + r"(?:\s*(?:-|–|to)\s*" + _NUM.replace(r"\$\s?", r"\$?\s?") + r")?\)?")
+
+
+def _word(name):
+    """A pattern for a plant's name, one or many: "California poppy" and "California poppies"."""
+    core = re.sub(r"\s*\(.*?\)", "", str(name)).strip()
+    if not core:
+        return ""
+    return rf"{re.escape(core[:-1])}(?:y|ies)" if core[-1] in "yY" else rf"{re.escape(core)}(?:e?s)?"
 
 
 def existing_names(plants, zones):
@@ -91,13 +105,94 @@ def existing_names(plants, zones):
     found = set()
     for p in plants or []:
         name = str(p.get("name", "")) if isinstance(p, dict) else str(p)
-        core = re.escape(re.sub(r"\s*\(.*?\)", "", name).strip())
+        core = _word(name)
         if not core:
             continue
-        near = rf"(?i)\b{core}\b[^.;]{{0,40}}{_KEPT}|{_KEPT}[^.;]{{0,30}}\b{core}\b"
-        if re.search(near, text):
+        name_ = rf"{core}\b"
+        after = rf"{name_}(?:\s*\((?:[a-z-]+,?\s+){{0,2}}{_STAYS}|,?\s*(?:is|are|that|which|—|-)?\s*{_STAYS})"
+        before = rf"{_KEEP}{_BETWEEN}{name_}"
+        # A number right before the name means plants to buy, unless "keep" comes right before the number.
+        bought = re.search(rf"(?i)(?<!keep )(?<!retain )(?<!existing )(?<!the )(?<![\d-]){_COUNT}{name_}(?!\s*\((?:[a-z-]+,?\s+){{0,2}}{_STAYS})", text)
+        if re.search(rf"(?i)\b{after}|{before}", text) and not bought:
             found.add(name)
     return found
+
+
+# Words that many plants share, so they don't tell which plant a bed is about.
+_COMMON = {"grass", "blue", "white", "green", "gray", "silver", "purple", "yellow", "orange", "pink", "gold", "golden", "dwarf", "compact",
+           "similar", "california", "western", "common", "small", "large", "native", "plant", "shrub", "bush", "tree", "cultivar", "clipped"}
+
+
+def unplaced(plants, zones):
+    """Names of listed plants that no planting area mentions (v27.1): nobody could say where they go or how many to buy."""
+    text = " ".join(str(z.get("design", "")) + " " + str(z.get("where", "")) for z in zones or [] if isinstance(z, dict)).lower()
+    out = []
+    for p in plants or []:
+        name = str(p.get("name", "") if isinstance(p, dict) else p).lower()
+        words = [w for w in re.findall(r"[a-z]{4,}", name) if w not in _COMMON]
+        whole = re.sub(r"\s*\(.*?\)", "", name).strip()
+        if whole and whole not in text and not any(re.search(rf"\b{_word(w)}\b", text) for w in words):
+            out.append(p.get("name") if isinstance(p, dict) else p)
+    return out
+
+
+def without_names(text, names):
+    """That text without these plants: "(toyon, coyote brush)" becomes "(coyote brush)". A sentence about nothing else goes."""
+    text = str(text or "")
+    for name in names:
+        n = _word(name)
+        text = re.sub(rf"(?i)\b{n}\s*,\s*(?:(?:and|or)\s+(?=[^,.;()]*,))?", "", text)
+        text = re.sub(rf"(?i),?\s+(?:and|or)\s+{n}\b(?=\s*(?:[,.;:)]|$))", "", text)
+        text = re.sub(rf"(?i)\b{n}\s+(?:and|or)\s+", "", text)
+        text = " ".join(x for x in re.split(r"(?<=[.;])\s+", text) if not re.search(rf"(?i)\b{n}\b", x))
+    return text.strip()
+
+
+# v27.1: where the path runs. The plan is written first, and the picture may take another way to the same door.
+_ROUTE = re.compile(r"\b(?:from|between)\s+(?:the\s+)?([^,.;]{3,60}?)\s+(?:to|and)\s+(?:the\s+)?([^,.;()]{3,60}?)"
+                    r"(?=\s*(?:[,.;()]|$)|\s+(?:in|with|at|that|which|while|flanked|lined|and|through|along|for|on|via|past|around)\b)", re.IGNORECASE)
+_PLACES = [("sidewalk", r"sidewalk|street|curb"), ("driveway", r"driveway"), ("gate", r"gate"), ("patio", r"patio|terrace"),
+           ("house", r"door|porch|steps?|entry|entrance|front walk|walkway|landing|house")]
+
+
+def _place(text):
+    return next((name for name, words in _PLACES if re.search(rf"\b(?:{words})\b", str(text), re.IGNORECASE)), "")
+
+
+def _route(text):
+    m = _ROUTE.search(str(text or ""))
+    ends = (_place(m[1]), _place(m[2])) if m else ("", "")
+    return (m, set(ends)) if all(ends) and ends[0] != ends[1] else (None, set())
+
+
+def as_drawn(zones, summary, seen):
+    """The plan's path without the start it names, when the review saw the drawn one start somewhere else (v27.1):
+    (zones, summary). The review's own start isn't written instead: asked twice about one picture, it once named two."""
+    ends = _route(seen)[1] if ";" not in str(seen or "") else set()
+    if "house" not in ends:
+        return zones, summary
+
+    def fixed(text):
+        parts = re.split(r"(?<=[.;])(\s+)", str(text or ""))
+        for i, part in enumerate(parts):
+            m, planned = _route(part)
+            if m and "house" in planned and planned != ends and re.search(r"\b(?:path|pathway|walkway)\b", part, re.IGNORECASE):
+                end = m[2] if _place(m[2]) == "house" else m[1]
+                parts[i] = part[:m.start()] + f"to the {end.strip()}" + part[m.end():]
+        return "".join(parts)
+    out = []
+    for z in zones:
+        new = {**z, "where": fixed(z.get("where")), "design": fixed(z.get("design"))}
+        if new != z:
+            new["design"] = new["design"].rstrip() + " The picture shows where it starts."
+        out.append(new)
+    return out, fixed(summary)
+
+
+def shorten(text, limit):
+    """At most that long, cut between words."""
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:(") + "…"
 
 
 def strip_amounts(text):
@@ -114,7 +209,9 @@ def public_analysis(design):
     if not a:
         return a
     kept = existing_names(a.get("plants"), a.get("zones"))
-    a["plants"] = [{**p, "existing": True} if p.get("name") in kept and not p.get("chosen") else p
+    # The mark saved with the design is worked out again: before v27.1 it could be wrong.
+    a["plants"] = [{**{k: v for k, v in p.items() if k != "existing"},
+                    **({"existing": True} if p.get("name") in kept and not p.get("chosen") else {})}
                    for p in a.get("plants") or []]
     if a.get("phasing"):
         a["phasing"] = strip_amounts(a["phasing"])
@@ -123,17 +220,26 @@ def public_analysis(design):
 
 def has_list(design):
     """True if the design's shopping list is made (and current), or it has no plants to list."""
-    if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
-        return True
-    return not _names(design)
+    return _current(design) or not _names(design)
+
+
+def _current(design):
+    """True if the saved list is new enough and was made for every plant to buy (v27.1): a list made while a new
+    plant was marked as kept misses it, so it is made once more."""
+    saved = design.get("shopping")
+    if not saved or int(saved.get("version", 1)) < LIST_VERSION:
+        return False
+    marked = {p.get("name") for p in (design.get("analysis") or {}).get("plants") or [] if p.get("existing")}
+    known = {p.get("name") for p in saved.get("plants") or []} | set(saved.get("asked") or [])
+    return not (marked & set(_names(design))) - known
 
 
 def _names(design):
     """The plants to buy: everything the plan lists except plants the design keeps (v24.3)."""
     a = design.get("analysis") or {}
     plants = [p for p in a.get("plants") or [] if p.get("name")]
-    kept = {p["name"] for p in plants if p.get("existing")} | existing_names(plants, a.get("zones"))
-    return [p["name"] for p in plants if p["name"] not in kept]
+    kept = existing_names(plants, a.get("zones"))
+    return [p["name"] for p in plants if p.get("chosen") or p["name"] not in kept]
 
 
 def make_list(design):
@@ -142,6 +248,7 @@ def make_list(design):
     result = _clean(raw, _names(design))
     result["generated_at"] = now()
     result["version"] = LIST_VERSION
+    result["asked"] = _names(design)
     return result
 
 
@@ -155,7 +262,7 @@ def save_list(design, result):
 def shopping(design):
     """The design's shopping list, made on first use and saved. Lists saved before v24.3
     may name a plant the design keeps: it's left off here, not bought."""
-    if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
+    if _current(design):
         buy = set(_names(design))
         saved = design["shopping"]
         return {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]}
@@ -223,7 +330,7 @@ def rebate(design, shop):
 
 def saved_shopping(design):
     """The saved shopping list (kept plants left off), or None. Never asks the model."""
-    if design.get("shopping") and int(design["shopping"].get("version", 1)) >= LIST_VERSION:
+    if _current(design):
         return shopping(design)
     return None
 
