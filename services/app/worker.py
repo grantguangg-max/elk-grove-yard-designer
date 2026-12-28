@@ -363,21 +363,25 @@ def tree_line(yard, asked=False):
             "all: not in the plants, the zones, the picture or the focal point. The focal point is a group of low plants, or stone.\n")
 
 
-def walk_behind_the_yard(yard):
-    """True when a walk runs across the photo with yard ground between it and the camera (v27.2), such as a short walk from
-    the porch to the driveway. Plants of normal height in that ground hide it, even when none stands on it."""
+def walks_behind_the_yard(yard):
+    """The walks that run across the photo with yard ground between them and the camera (v27.2), such as a short walk from the
+    porch to the driveway. Plants of normal height in that ground hide them, even when none stands on the paving."""
     if not (yard or {}).get("walk_ends_early"):
-        return False                       # a walk that reaches the sidewalk at an angle is wider than it is high, too
+        return []                          # a walk that reaches the sidewalk at an angle is wider than it is high, too
+    found = []
     for walk in (yard or {}).get("walks") or []:
         xs, ys = [p[0] for p in walk], [p[1] for p in walk]
         if not xs or max(xs) - min(xs) <= max(ys) - min(ys):
             continue                                                    # it runs toward the camera
         wide, below = max(xs) - min(xs), max(ys) + 30
         spots = [(min(xs) + wide * share, below) for share in (0.25, 0.5, 0.75)]
-        for ground in (yard or {}).get("areas") or []:
-            if ground and sum(_inside(ground, x, y) for x, y in spots) >= 2:
-                return True
-    return False
+        if any(ground and sum(_inside(ground, x, y) for x, y in spots) >= 2 for ground in (yard or {}).get("areas") or []):
+            found.append(walk)
+    return found
+
+
+def walk_behind_the_yard(yard):
+    return bool(walks_behind_the_yard(yard))
 
 
 def _inside(polygon, x, y):
@@ -1587,7 +1591,8 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     names = {str(x) for x in (plants or {}).get("keep") or []}
     kept = [p for p in yard.get("plants") or [] if p["label"] in names]
     facts = compose.fidelity(base, image, yard.get("areas"), fit, street=street, kept=kept, garage=yard.get("garage") or (),
-                             plants=yard.get("all_plants") or (), walks=paving_to_measure(prefs, yard))
+                             plants=yard.get("all_plants") or (), walks=paving_to_measure(prefs, yard),
+                             short_walks=walks_behind_the_yard(yard) if path_kind(prefs) == "front" else ())
     if not all_new_ground(prefs):
         facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
     facts["path"] = loose_path(prefs, plan)
@@ -1707,7 +1712,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "marked": mask is not None,
         "kept_plants": keep is not None,
         **({"moved": True} if best["facts"].get("moved") else {}),
-        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost") if best["facts"].get(k) is not None},
+        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost", "walk_hidden") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
         **({"added": r["added_names"][:6]} if r and r.get("added_names") else {}),
         **({"altered": r["altered"]} if r and r.get("altered") else {}),
