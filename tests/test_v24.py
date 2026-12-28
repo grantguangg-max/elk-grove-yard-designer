@@ -212,10 +212,10 @@ def test_demo_content_matches_the_site():
     demo = json.loads(page("examples/demo.json"))
     examples = json.loads(page("examples/examples.json"))
     assert demo["before"] == examples["before"]
-    assert {k: v["after"] for k, v in demo["styles"].items()} == {k: v for k, v in examples["after"].items()}
+    assert list(demo["styles"]) == list(examples["after"])
     fill = json.loads((Path(__file__).resolve().parents[1] / "samples" / "sample-yard.json").read_text())["prefill"]
     for key, style in demo["styles"].items():
-        assert style == make_demo.style_entry(key, examples["after"][key], fill)   # rerun the script after changes
+        assert style == make_demo.style_entry(key, fill)   # rerun the script after changes
         assert all(plants.find(p["name"]) for p in style["plants"])
 
 
@@ -231,12 +231,12 @@ def test_each_sample_budget_has_its_own_picture():
     assert "This yard doesn't need $30,000 or more" in js
     assert '"First phase: about " + areaText(v)' in js and "The tall shrubs and the ground behind them stay as they are." in js
     for key, style in json.loads(page("examples/demo.json"))["styles"].items():
-        for version, budget in (("light", "under_5k"), ("big", "15k_30k")):
-            v = style[version]
+        for v, budget in ((style["light"], "under_5k"), (style, "5k_15k"), (style["big"], "15k_30k")):
             assert estimate.budget_fit(v["estimate"]["low"], v["estimate"]["high"], budget)["budget_status"] == "within", key
-            assert v["after"] != style["after"] and (WEB / v["after"]).exists() and v["plants"]
+            assert (WEB / v["after"]).exists() and v["plants"]
+        assert len({style["after"], style["light"]["after"], style["big"]["after"]}) == 3
+        assert style["light"]["sqft"] < style["sqft"] < style["big"]["sqft"]
         assert style["light"]["estimate"]["high"] < style["estimate"]["high"] < style["big"]["estimate"]["high"]
-        assert style["estimate"]["low"] <= options.BUDGETS["5k_15k"]["max"]
 
 
 def test_the_budget_button_shows_only_when_there_is_a_lighter_version():

@@ -56,7 +56,7 @@
   function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "5k_15k"; }
 
   // "Under $5k" has its own picture, plan and cost: a smaller first phase (ADR-0040). From $15,000 up, a style with a bigger
-  // version shows that one (ADR-0041). Everything else is the full design.
+  // version shows that one (ADR-0041). Everything else is the $5,000-$15,000 design (ADR-0042).
   function version(s) {
     var b = chosenBudget();
     return (b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null) || s;
@@ -74,7 +74,8 @@
         "The tall shrubs and the ground behind them stay as they are. A new walk to the front door isn't included at this budget.";
     }
     var about = "about " + areaText(v) + " sq ft.";
-    var text = v === s.big ? v.what + ", " + about : "The full design, " + about;
+    var text = v === s.big ? v.what + ", " + about : "New plants and a simple new walk, " + about +
+      " The two shrubs by the porch stay.";
     if (chosenBudget() === "over_30k") { return text + " This yard doesn't need $30,000 or more: that budget suits larger yards."; }
     return v === s.big ? text : text + " Pick another budget to see a smaller or bigger version.";
   }

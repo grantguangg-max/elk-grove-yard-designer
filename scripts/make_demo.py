@@ -1,8 +1,8 @@
 """Build web/examples/demo.json: the interactive demo's content (ADR-0027).
 
 The demo (web/demo.html) walks a visitor through a design of the sample yard with
-no model calls: the before and after images are the home page examples (real
-YardViz designs of samples/sample-yard.jpg), the photo-check facts come from
+no model calls: the pictures are YardViz designs of samples/sample-yard.jpg, one per
+style and budget (scripts/make_budget_examples.py), the photo-check facts come from
 samples/sample-yard.json, and the ballparks come from the same estimate the site
 uses. Run it again whenever the examples or the sample photo change:
 
@@ -21,44 +21,42 @@ from options import STYLES  # noqa: E402
 
 WATER = {"VL": "very low", "LO": "low", "M": "moderate", "H": "high"}
 
-# Plants that suit each style (from its palette), with a short reason. Each name must
-# be in the checked plant list, so its water use comes from WUCOLS like a real design.
+# The $5,000-$15,000 pictures' plants (ADR-0042): what the pictures show, with a short reason. Each name must be in the
+# checked plant list, so its water use comes from WUCOLS like a real design.
 PLANTS = {
     "california_native": [
-        ("Cleveland sage", "Fragrant purple flowers in spring, silver leaves all year"),
-        ("Deer grass", "Fine fountains of grass that move in the wind"),
         ("California fuchsia", "Orange-red flowers for hummingbirds in late summer"),
-        ("Western redbud", "A small focal tree with magenta spring blooms"),
-        ("California poppy", "Bright orange spring color that reseeds itself"),
+        ("Cleveland sage", "Fragrant purple flowers in spring, silver leaves all year"),
+        ("Pacific Mist manzanita", "A low, gray-green carpet beside the walk"),
+        ("Deer grass", "Fine fountains of grass along the curb"),
+        ("Blue-eyed grass", "Small blue flowers in spring at the front of the bed"),
     ],
     "modern_low_maintenance": [
-        ("Blue Glow agave", "A sculptural accent that almost never needs water"),
-        ("Red yucca", "Tall coral flower spikes over neat grassy clumps"),
-        ("Coast rosemary", "A soft gray shrub that clips into clean shapes"),
-        ("Blue fescue", "Tidy blue tufts for crisp, repeating rows"),
+        ("New Zealand flax", "Red, sword-shaped leaves repeated through the beds"),
+        ("Parry's agave", "Blue-gray rosettes beside the walk"),
+        ("Coast rosemary", "Two rows of soft, rounded gray shrubs"),
+        ("Blue grama", "Fine tufts of grass along the walk and the curb"),
     ],
     "pollinator_cottage": [
         ("Grosso lavender", "Purple summer spikes that bees love"),
-        ("Walker's Low catmint", "Long-blooming lavender-blue mounds"),
-        ("Russian sage", "Airy blue haze from summer into fall"),
+        ("May Night salvia", "Deep purple spikes by the walk and the curb"),
+        ("Purple coneflower", "Pink summer flowers for bees and butterflies"),
         ("Moonshine yarrow", "Flat yellow flower heads for butterflies"),
-        ("Hot Lips sage", "Red-and-white flowers spring to frost"),
+        ("Blanket flower", "Red and gold flowers all summer"),
     ],
     "family_lawn_lite": [
-        ("Crape myrtle", "Summer flowers and light shade for the play lawn"),
-        ("Dymondia", "A walkable silver groundcover between stepping stones"),
-        ("Coast rosemary", "A tough, soft border that kids can brush past"),
         ("Coreopsis", "Cheerful yellow flowers through summer"),
+        ("Coast rosemary", "A tough, soft border that kids can brush past"),
+        ("Breeze dwarf mat rush", "Soft green tufts by the walk and the curb"),
+        ("Dymondia", "A walkable silver groundcover beside the walk"),
     ],
 }
 
 SUMMARIES = {
-    "california_native": "Native shrubs, grasses and wildflowers in drifts, with natural boulders: very low water and "
-                         "spring color.",
-    "modern_low_maintenance": "Clean lines, gravel and a few sculptural plants repeated in rows: almost no upkeep.",
-    "pollinator_cottage": "Lavender, catmint and salvia in soft, flowering drifts for bees and butterflies, spring to "
-                          "fall.",
-    "family_lawn_lite": "A small, neat lawn for play, with water-wise borders and a tree for shade.",
+    "california_native": "Red fuchsia, sage and native grasses on both sides of a new walk to the porch.",
+    "modern_low_maintenance": "A paver walk between neat rows of shrubs and grasses, with red accents.",
+    "pollinator_cottage": "Lavender, salvia and coneflowers for bees and butterflies, on both sides of a new walk.",
+    "family_lawn_lite": "Sunny yellow flowers, soft grasses and an easy walk to the door.",
 }
 
 
@@ -190,14 +188,12 @@ def big_entry(key, prefill):
             "summary": BIG_SUMMARIES[key], "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(BIG_PLANTS[key], key)}
 
 
-def style_entry(key, after, prefill):
-    sqft = round((prefill["sqft_low"] + prefill["sqft_high"]) / 2 / 10) * 10
-    prefs = {"area": prefill.get("area", "front"), "sqft": sqft, "style": key, "change": "balanced",
-             "lawn": "replace_part" if prefill.get("has_lawn") else "no_lawn",
-             "features": ["path_walkway"] if prefill.get("entry_walk") in ("none", "narrow") else [],
-             "budget": "not_sure"}
-    cost = estimate.compute(prefs)
-    return {"label": STYLES[key]["label"], "after": after, "summary": SUMMARIES[key],
+def style_entry(key, prefill):
+    """The $5,000-$15,000 version, which the page starts with, and the smaller and the bigger one."""
+    cost = estimate.compute({"area": prefill.get("area", "front"), "style": key, **mid_choices(key)})
+    if cost["budget_status"] != "within":
+        raise SystemExit(f"the {key} design costs up to ${cost['high']:,}: not under $15k")
+    return {"label": STYLES[key]["label"], "after": f"examples/mid-{key}.jpg", "sqft": MID["sqft"], "summary": SUMMARIES[key],
             "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(PLANTS[key], key),
             "light": light_entry(key, prefill), "big": big_entry(key, prefill)}
 
@@ -218,7 +214,7 @@ def main():
             {"full_sun": "Full sun", "part_shade": "Part shade", "shade": "Mostly shade"}.get(fill.get("sun"), "Sun: not sure"),
         ] + ([f"Kept as they are: {keep}"] if keep else [])
           + (["A wider walk to the front door is suggested"] if fill.get("entry_walk") in ("none", "narrow") else []),
-        "styles": {key: style_entry(key, path, fill) for key, path in examples["after"].items() if key in STYLES},
+        "styles": {key: style_entry(key, fill) for key in examples["after"] if key in STYLES},
     }
     out = ROOT / "web" / "examples" / "demo.json"
     out.write_text(json.dumps(demo, indent=1, ensure_ascii=False) + "\n")
