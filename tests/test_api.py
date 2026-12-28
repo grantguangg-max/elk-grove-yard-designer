@@ -549,3 +549,30 @@ def test_failed_pass_email_does_not_undo_the_pass(stripe_ready, monkeypatch):
     monkeypatch.setattr(emails, "pass_active", broken)
     assert json.loads(confirm(cookies)["body"]) == {"status": "active"}
     assert me_of(cookies)["pass"]["active_until"]
+
+
+def _limits(monkeypatch, total, kept):
+    monkeypatch.setenv("DAILY_DESIGNS_TOTAL", str(total))
+    monkeypatch.setenv("DAILY_DESIGNS_KEPT_FOR_PASS", str(kept))
+
+
+def test_some_designs_are_kept_for_pass_buyers(sent, monkeypatch):
+    """ADR-0037: free visitors can't use up the day for someone who paid."""
+    _limits(monkeypatch, 3, 1)
+    free, other, buyer = sign_in(sent), sign_in(sent, "second@example.com"), sign_in(sent, "buyer@example.com")
+    passes.grant(user_pk=email_id("buyer@example.com"))
+    assert new_design(free)["statusCode"] == new_design(other)["statusCode"] == 200
+    response = new_design(free)
+    assert response["statusCode"] == 400 and "free designs" in json.loads(response["body"])["error"]
+    assert new_design(buyer)["statusCode"] == 200                        # the refused one gave its place back
+    response = new_design(buyer)                                         # the total holds for everyone
+    assert response["statusCode"] == 400 and "today's limit" in json.loads(response["body"])["error"]
+
+
+def test_a_pass_with_no_designs_left_uses_the_free_part(sent, monkeypatch):
+    _limits(monkeypatch, 2, 2)
+    monkeypatch.setenv("PASS_TOTAL_DESIGNS", "1")
+    buyer = sign_in(sent, "buyer@example.com")
+    passes.grant(user_pk=email_id("buyer@example.com"))
+    assert new_design(buyer)["statusCode"] == 200
+    assert new_design(buyer)["statusCode"] == 400

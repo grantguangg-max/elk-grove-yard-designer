@@ -46,6 +46,7 @@ config = {
     "geminiKeyParameter": required_context("geminiKeyParameter", "/yardviz/gemini-api-key"),
     "dailyDesignsPerUser": int(app.node.try_get_context("dailyDesignsPerUser") or 3),
     "dailyDesignsTotal": int(app.node.try_get_context("dailyDesignsTotal") or 20),
+    "dailyDesignsKeptForPass": int(app.node.try_get_context("dailyDesignsKeptForPass") or 0),
     "dailyDesignsPerGuest": int(app.node.try_get_context("dailyDesignsPerGuest") or 1),
     "dailyGuestDesignsTotal": int(app.node.try_get_context("dailyGuestDesignsTotal") or 10),
     "segmentModel": app.node.try_get_context("segmentModel") or "gemini-3.8-flash",

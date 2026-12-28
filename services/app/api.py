@@ -47,6 +47,7 @@ Data lives in one DynamoDB table (single-table design):
   PHOTO#<id>                   checked photo, 30-day TTL (the photo itself lives in S3)
   DESIGN#<id>                  design, 90-day TTL
   QUOTA#<day>#<user|ALL>       daily design counters, 2-day TTL
+  QUOTA#<day>#FREE#ALL         designs today by people without a Pass, 2-day TTL
   QUOTA#<day>#CHECK#<user|ALL> daily photo-check counters, 2-day TTL
   ORDER#<id>                   Project Pass purchase (see passes.py)
   SHARE#<id>                   share link, same expiry as its design (see sharing.py)
@@ -1343,8 +1344,9 @@ def _quota_used(user_pk):
 
 
 def _consume_quota(user, event=None):
-    """Count this design against the site-wide cap first, then the guests' pool and
-    the guest's network (guests only), then the user's own limit. Undo on failure."""
+    """Count this design against the site-wide cap first, then the part of it that isn't kept for
+    Pass buyers (everyone else, ADR-0037), the guests' pool and the guest's network (guests only),
+    then the user's own limit. Undo on failure."""
     user_pk = user["pk"]
     user_limit = _daily_limit(user)
     total_limit = int(os.environ.get("DAILY_DESIGNS_TOTAL", "20"))
@@ -1362,6 +1364,10 @@ def _consume_quota(user, event=None):
         log("global_cap_reached", day=day)
         raise BadRequest("We've hit today's limit for new designs. Please try again tomorrow.")
     taken.append(f"QUOTA#{day}#ALL")
+    kept = int(os.environ.get("DAILY_DESIGNS_KEPT_FOR_PASS", "0"))
+    if kept and not _on_pass(user):
+        take(f"QUOTA#{day}#FREE#ALL", max(0, total_limit - kept),
+             "We've hit today's limit for new free designs. Please try again tomorrow.")
     if _is_guest(user):
         take(f"QUOTA#{day}#{GUEST_PREFIX}ALL", _guest_pool(),
              "Today's free trial designs are all taken. Enter your email to design now, or come back tomorrow.")
@@ -1373,7 +1379,14 @@ def _consume_quota(user, event=None):
         passes.use_design(user)  # v24.3: one design off a Pass that has a total
 
 
+def _on_pass(user):
+    """True while the user's Project Pass is active and has designs left. After that their designs are free ones."""
+    return bool(not _is_guest(user) and passes.active_until(user) and passes.designs_left(user) != 0)
+
+
 def _increment(pk, limit):
+    if limit <= 0:
+        return False          # the first count of a day has nothing to compare with
     try:
         table().update_item(
             Key={"pk": pk},
