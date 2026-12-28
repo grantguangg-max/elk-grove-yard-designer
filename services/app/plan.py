@@ -239,7 +239,7 @@ def _names(design):
     a = design.get("analysis") or {}
     plants = [p for p in a.get("plants") or [] if p.get("name")]
     kept = existing_names(plants, a.get("zones"))
-    return [p["name"] for p in plants if p.get("chosen") or p["name"] not in kept]
+    return [p["name"] for p in plants if p.get("chosen") or (p["name"] not in kept and not p.get("optional"))]
 
 
 def make_list(design):
@@ -349,7 +349,7 @@ def rebate_status(design):
         checks = rebate({**design, "analysis": a}, shop)["checks"]
         failing = [c["label"] for c in checks if not c["ok"]]
     else:
-        buy = [p for p in a.get("plants") or [] if not p.get("existing")]
+        buy = [p for p in a.get("plants") or [] if not p.get("existing") and not p.get("optional")]
         thirsty = [p for p in buy if p.get("water") in ("moderate", "high", "not rated")
                    or (p.get("water_checked") is False and p.get("water") in ("very low", "low"))]
         failing = (["Only very low or low water plants"] if thirsty else []) + \
