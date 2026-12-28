@@ -62,8 +62,13 @@ SUMMARIES = {
 }
 
 
-# The "Under $5k" pictures (ADR-0040, scripts/make_light_examples.py): a smaller area, refreshed, without a new walk.
+# The "Under $5k" pictures (ADR-0040, scripts/make_budget_examples.py): a smaller area, refreshed, without a new walk.
 LIGHT = {"sqft": 230, "change": "refresh", "lawn": "no_lawn", "features": [], "budget": "under_5k"}
+# The $15,000-$30,000 pictures (ADR-0041): a full makeover with a walk, lighting and a seating patio. Modern costs more per
+# square foot, so there the patio would go past $30,000: it gets irrigation instead.
+BIG = {"sqft": 550, "change": "makeover", "lawn": "no_lawn", "budget": "15k_30k"}
+BIG_FEATURES = {key: ["path_walkway", "patio_seating", "lighting"] for key in STYLES} \
+    | {"modern_low_maintenance": ["path_walkway", "lighting", "drip_irrigation"]}
 
 
 LIGHT_PLANTS = {        # what the pictures show, from their own plans
