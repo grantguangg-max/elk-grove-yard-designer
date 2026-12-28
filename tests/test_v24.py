@@ -219,17 +219,20 @@ def test_demo_content_matches_the_site():
         assert all(plants.find(p["name"]) for p in style["plants"])
 
 
-def test_every_demo_budget_changes_something():
-    """The demo has one picture per style, so the budget sits by the cost and never before it (ADR-0038)."""
+def test_the_under_5k_budget_has_its_own_picture():
+    """Picking "Under $5k" shows a smaller design whose whole ballpark fits; the budget sits by the picture (ADR-0040)."""
     import json
     html, js = page("demo.html"), page("demo.js")
-    assert html.index('id="demo-show"') < html.index('id="demo-range"') < html.index('name="demo-budget"')
+    assert html.index('id="demo-compare"') < html.index('name="demo-budget"') < html.index('id="demo-range"')
     offered = re.findall(r'name="demo-budget" value="(\w+)"', html)
     assert offered == [k for k in options.BUDGETS if k != "not_sure"] and all(k in js for k in offered)
+    assert 'chosenBudget() === "under_5k" && s.light ? s.light : s' in js and "slider.setAfter(url)" in js
     for key, style in json.loads(page("examples/demo.json"))["styles"].items():
-        over = [b for b in offered if estimate.budget_fit(style["estimate"]["low"], 10 ** 6, b)["budget_status"] == "over"]
-        assert list(style["lighter"]) == over, key
-        assert all(v["low"] <= options.BUDGETS[b]["max"] and v["how"] for b, v in style["lighter"].items())
+        light = style["light"]
+        assert estimate.budget_fit(light["estimate"]["low"], light["estimate"]["high"], "under_5k")["budget_status"] == "within", key
+        assert light["after"] != style["after"] and (WEB / light["after"]).exists() and light["plants"]
+        # Every other budget has room for at least part of the full design.
+        assert all(style["estimate"]["low"] <= options.BUDGETS[b]["max"] for b in ("5k_15k", "15k_30k"))
 
 
 def test_the_budget_button_shows_only_when_there_is_a_lighter_version():

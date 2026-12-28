@@ -55,6 +55,15 @@
 
   function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "5k_15k"; }
 
+  // "Under $5k" has its own picture, plan and cost: a smaller first phase (ADR-0040). The other budgets show the full design.
+  function version(s) { return chosenBudget() === "under_5k" && s.light ? s.light : s; }
+
+  // The picture for the latest choice, also when an earlier one finishes loading after it.
+  function showAfter() {
+    var url = "/" + version(data.styles[current]).after;
+    slider.setAfter(url).then(function () { if (url !== "/" + version(data.styles[current]).after) { showAfter(); } }, function () {});
+  }
+
   function render(style, animate) {
     var s = data.styles[style];
     if (!s) { return; }
@@ -62,20 +71,20 @@
     $("#demo-style-name").textContent = s.label;
     $$("#demo-switch button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-style") === style)); });
     $$("input[name=demo-style]").forEach(function (r) { r.checked = r.value === style; });
-    if (animate) { countTo($("#demo-range"), s.estimate.low, s.estimate.high); }
-    else { $("#demo-range").textContent = money(s.estimate.low) + " – " + money(s.estimate.high); }
-    var line = budgetLine(s.estimate.low, s.estimate.high, chosenBudget());
+    var v = version(s), small = v === s.light;
+    if (animate) { countTo($("#demo-range"), v.estimate.low, v.estimate.high); }
+    else { $("#demo-range").textContent = money(v.estimate.low) + " – " + money(v.estimate.high); }
+    $("#demo-sqft").textContent = Number(v.sqft || data.sqft).toLocaleString("en-US");
+    $("#demo-version").textContent = small ? "A smaller first phase: only the strip by the curb and the front of the bed, about " + s.light.sqft +
+      " sq ft. Everything else stays." : "The full design, about " + Number(data.sqft).toLocaleString("en-US") +
+      " sq ft. Pick “Under $5k” to see a smaller first phase.";
+    var line = budgetLine(v.estimate.low, v.estimate.high, chosenBudget());
     $("#demo-budget-line").textContent = line.text;
     $("#demo-budget-line").className = "budget-line" + (line.cls ? " " + line.cls : "");
-    // Over budget: what "Redesign this to fit my budget" would do to this yard, from the site's own estimate.
-    var lighter = (s.lighter || {})[chosenBudget()];
-    $("#demo-lighter").hidden = !lighter;
-    $("#demo-lighter").textContent = lighter ? "A lighter version, " + lighter.how + ", would be about " + money(lighter.low) + " – " +
-      money(lighter.high) + ". On your own yard, one button makes it." : "";
-    $("#demo-summary").textContent = s.summary;
+    $("#demo-summary").textContent = v.summary;
     var list = $("#demo-plants");
     list.innerHTML = "";
-    s.plants.forEach(function (p) {
+    v.plants.forEach(function (p) {
       var li = document.createElement("li");
       var name = document.createElement("strong"); name.textContent = p.name;
       var water = document.createElement("span"); water.className = "demo-water"; water.textContent = p.water + " water";
@@ -85,7 +94,7 @@
     });
     // "Design my yard free" starts the real form with this style.
     $$("a[data-own]").forEach(function (a) { a.href = "/design.html?style=" + style; });
-    if (slider && shown) { slider.setAfter("/" + s.after); }
+    if (slider && shown) { showAfter(); }
   }
 
   function showPhoto() {
@@ -123,15 +132,18 @@
     if (data.focus) { root.style.setProperty("--focus", data.focus); }
     if (!slider) {
       slider = window.YVCompare.init(root);
-      slider.show("/" + data.before, "/" + s.after).then(function () {
+      slider.show("/" + data.before, "/" + version(s).after).then(function () {
         shown = true;
+        showAfter();
         slider.set(12, false);
         if (!reduceMotion) { setTimeout(function () { slider.set(62, true); }, 250); }
       });
     } else {
-      slider.setAfter("/" + s.after);
+      showAfter();
     }
-    if (!showResult.tracked) { showResult.tracked = true; track("demo_result_viewed"); }
+    if (!showResult.tracked) { showResult.tracked = true; track("demo_result_viewed");
+      Object.keys(data.styles).forEach(function (k) { if (data.styles[k].light) { new Image().src = "/" + data.styles[k].light.after; } });
+    }
     $("#demo-result").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   }
 
@@ -142,7 +154,7 @@
       b.addEventListener("click", function () { render(b.getAttribute("data-style"), true); });
     });
     $$("input[name=demo-budget]").forEach(function (r) {
-      r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(current, false); } });
+      r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(current, true); } });
     });
     $$("input[name=demo-style]").forEach(function (r) {
       r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(r.value, true); } });
@@ -156,7 +168,7 @@
     var m = /[?&]style=([a-z_]+)/.exec(window.location.search);
     if (m && d.styles[m[1]]) { current = m[1]; }
     $$("input[name=demo-style]").forEach(function (r) { r.checked = r.value === current; });
-    // Warm the cache for the designs while the photo check plays.
+    // Warm the cache for the full designs while the photo check plays; the small ones wait until a design is on the page.
     Object.keys(d.styles).forEach(function (k) { var i = new Image(); i.src = "/" + d.styles[k].after; });
     wire();
     showPhoto();

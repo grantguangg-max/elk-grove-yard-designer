@@ -18,13 +18,6 @@
     "low": 7000,
     "high": 15500
    },
-   "lighter": {
-    "under_5k": {
-     "how": "keeping more of the plants already there",
-     "low": 5000,
-     "high": 12000
-    }
-   },
    "plants": [
     {
      "name": "Cleveland sage",
@@ -51,7 +44,43 @@
      "water": "very low",
      "why": "Bright orange spring color that reseeds itself"
     }
-   ]
+   ],
+   "light": {
+    "after": "examples/light-california_native.jpg",
+    "sqft": 230,
+    "summary": "Sage, fuchsia and poppies in fresh mulch, in front of the shrubs that are already there.",
+    "estimate": {
+     "low": 3000,
+     "high": 5000
+    },
+    "plants": [
+     {
+      "name": "Cleveland sage",
+      "water": "low",
+      "why": "Fragrant purple flowers in spring, silver leaves all year"
+     },
+     {
+      "name": "Deer grass",
+      "water": "low",
+      "why": "Fine fountains of grass that move in the wind"
+     },
+     {
+      "name": "California fuchsia",
+      "water": "low",
+      "why": "Orange-red flowers for hummingbirds in late summer"
+     },
+     {
+      "name": "Pacific Mist manzanita",
+      "water": "moderate",
+      "why": "A low, gray-green carpet for the strip by the curb"
+     },
+     {
+      "name": "California poppy",
+      "water": "very low",
+      "why": "Bright orange spring color that reseeds itself"
+     }
+    ]
+   }
   },
   "modern_low_maintenance": {
    "label": "Modern low-maintenance",
@@ -60,13 +89,6 @@
    "estimate": {
     "low": 8000,
     "high": 20500
-   },
-   "lighter": {
-    "under_5k": {
-     "how": "keeping more of the plants already there and without the new walk",
-     "low": 5000,
-     "high": 11500
-    }
    },
    "plants": [
     {
@@ -89,7 +111,38 @@
      "water": "low",
      "why": "Tidy blue tufts for crisp, repeating rows"
     }
-   ]
+   ],
+   "light": {
+    "after": "examples/light-modern_low_maintenance.jpg",
+    "sqft": 230,
+    "summary": "A few repeated plants in dark mulch, with agaves as the one accent.",
+    "estimate": {
+     "low": 3000,
+     "high": 5000
+    },
+    "plants": [
+     {
+      "name": "Parry's agave",
+      "water": "very low",
+      "why": "Three blue-gray rosettes as the one accent"
+     },
+     {
+      "name": "Red yucca",
+      "water": "low",
+      "why": "Tall coral flower spikes over neat grassy clumps"
+     },
+     {
+      "name": "Coast rosemary",
+      "water": "low",
+      "why": "Soft, rounded shrubs along the front of the bed"
+     },
+     {
+      "name": "Blue grama",
+      "water": "low",
+      "why": "Fine tufts of grass for the strip by the curb"
+     }
+    ]
+   }
   },
   "pollinator_cottage": {
    "label": "Pollinator cottage",
@@ -98,13 +151,6 @@
    "estimate": {
     "low": 6000,
     "high": 14500
-   },
-   "lighter": {
-    "under_5k": {
-     "how": "without the new walk",
-     "low": 4500,
-     "high": 10500
-    }
    },
    "plants": [
     {
@@ -132,7 +178,33 @@
      "water": "low",
      "why": "Red-and-white flowers spring to frost"
     }
-   ]
+   ],
+   "light": {
+    "after": "examples/light-pollinator_cottage.jpg",
+    "sqft": 230,
+    "summary": "Two drifts of flowers for bees and butterflies, in front of the shrubs that are already there.",
+    "estimate": {
+     "low": 3000,
+     "high": 5000
+    },
+    "plants": [
+     {
+      "name": "Walker's Low catmint",
+      "water": "low",
+      "why": "Long-blooming lavender-blue mounds along the curb"
+     },
+     {
+      "name": "May Night salvia",
+      "water": "moderate",
+      "why": "Deep purple spikes that bees love"
+     },
+     {
+      "name": "Blanket flower",
+      "water": "low",
+      "why": "Red and gold flowers all summer"
+     }
+    ]
+   }
   },
   "family_lawn_lite": {
    "label": "Family lawn-lite",
@@ -141,13 +213,6 @@
    "estimate": {
     "low": 5500,
     "high": 13500
-   },
-   "lighter": {
-    "under_5k": {
-     "how": "without the new walk",
-     "low": 4000,
-     "high": 9500
-    }
    },
    "plants": [
     {
@@ -170,7 +235,33 @@
      "water": "moderate",
      "why": "Cheerful yellow flowers through summer"
     }
-   ]
+   ],
+   "light": {
+    "after": "examples/light-family_lawn_lite.jpg",
+    "sqft": 230,
+    "summary": "A flowering front bed, and a walkable groundcover filling in around the plants by the curb.",
+    "estimate": {
+     "low": 3000,
+     "high": 5000
+    },
+    "plants": [
+     {
+      "name": "Dymondia",
+      "water": "low",
+      "why": "A walkable groundcover that fills in the strip by the curb"
+     },
+     {
+      "name": "Coreopsis",
+      "water": "moderate",
+      "why": "Cheerful yellow flowers through summer"
+     },
+     {
+      "name": "Coast rosemary",
+      "water": "low",
+      "why": "A tough, soft border that kids can brush past"
+     }
+    ]
+   }
   }
  }
 }
