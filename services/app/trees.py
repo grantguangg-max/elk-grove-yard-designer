@@ -15,6 +15,7 @@ import plants as plant_list
 CROWN = 140
 DOOR_CLEAR = 60        # a trunk this far beside a door leaves the way in open
 NARROWEST = 40         # less room than this isn't worth naming
+EDGE = 50              # nor a spot at the very edge of the photo (v27.2): four plans had a redbud there, and no picture did
 TALL = 400             # a kept plant this high is a tree: only its trunk and lower part can be hidden
 
 _WANTS = re.compile(r"\b(?:add|plant|want|like|love|new|need|include)\b[^.!?]*\btrees?\b", re.IGNORECASE)
@@ -45,7 +46,7 @@ def room(yard):
         taken.append((min(p[0] for p in door) - DOOR_CLEAR, max(p[0] for p in door) + DOOR_CLEAR))
     free = []
     for ground in grounds:
-        parts = [(max(0, min(p[0] for p in ground)), min(1000, max(p[0] for p in ground)))]
+        parts = [(max(EDGE, min(p[0] for p in ground)), min(1000 - EDGE, max(p[0] for p in ground)))]
         for a, b in taken:
             parts = [piece for x, y in parts for piece in ((x, min(y, a)), (max(x, b), y)) if piece[1] > piece[0]]
         free += parts
@@ -62,6 +63,17 @@ def in_words(parts):
     """'between 0% and 12% of the way across the photo from its left edge'."""
     return " or ".join(f"between {round(x / 10)}% and {round(y / 10)}%" for x, y in parts) \
         + " of the way across the photo from its left edge"
+
+
+# "planted at 96-100% across photo from left edge": our own measure, copied into the plan people read (v27.2).
+_AT = (r"(?:\b(?:planted|placed|standing|positioned|where its trunk stands|with its trunk)\s+)?(?:\b(?:at|between|about|from)\s+)*"
+       r"\d+\s*%?\s*(?:-|–|to|and)\s*\d+\s*%[^,.;()]*?\bphoto\b(?:\s+from\s+(?:(?:its|the)\s+)?left(?:\s+edge)?)?")
+_PERCENT = re.compile(rf"\s*\({_AT}\)|,?\s*{_AT}", re.IGNORECASE)
+
+
+def without_percents(text):
+    """A text for people, without places given as a share of the photo's width."""
+    return re.sub(r"\s+([,.;)])", r"\1", _PERCENT.sub("", str(text or "")))
 
 
 def is_tree(name):

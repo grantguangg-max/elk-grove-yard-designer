@@ -737,14 +737,14 @@ def test_the_outlines_say_where_a_new_tree_has_room():
     import trees
     assert trees.room(STUCCO) == []
     bush = {**STUCCO, "plants": STUCCO["plants"][:1], "garage": [], "door": []}
-    assert trees.room(bush) == [(10, 323), (778, 854)]
-    assert "between 1% and 32% or between 78% and 85%" in worker.yard_block(bush)
+    assert trees.room(bush) == [(50, 323), (778, 854)]
+    assert "between 5% and 32% or between 78% and 85%" in worker.yard_block(bush)
     assert trees.room({**STUCCO, "plants": []}) is None and trees.room(None) is None        # nothing stays: the general rules
     text = worker.yard_block(STUCCO)
     assert "Plan no new tree and no tall shrub at all" in text and "The homeowner asked for a tree" in worker.yard_block(STUCCO, asked=True)
     # Of a big tree only the trunk and the lower part can be hidden.
     big = [[0, 0], [1000, 0], [1000, 300], [560, 400], [560, 700], [440, 700], [440, 400], [0, 300]]
-    assert trees.room({"areas": STUCCO["areas"], "plants": [{"label": "oak", "points": big}]}) == [(10, 300), (700, 854)]
+    assert trees.room({"areas": STUCCO["areas"], "plants": [{"label": "oak", "points": big}]}) == [(50, 300), (700, 854)]
 
 
 def test_a_tree_the_homeowner_asked_for_is_known():
@@ -776,7 +776,7 @@ def test_a_planner_that_insists_loses_the_tree_but_not_the_rest(monkeypatch):
     # Asked for by the homeowner, or with room for it: it stays.
     assert "redbud" in json.dumps(worker.plan_design(b"p", prefs(features=["shade_tree"]), {}, "", yard=STUCCO))
     room = worker.plan_design(b"p", prefs(), {}, "", yard={**STUCCO, "plants": STUCCO["plants"][:1], "garage": [], "door": []})
-    assert "redbud" in room["picture"] and "only between 1% and 32%" in worker.gemini_instruction(prefs(), room)
+    assert "redbud" in room["picture"] and "only between 5% and 32%" in worker.gemini_instruction(prefs(), room)
     assert "tree_rule" not in worker.plan_design(b"p", prefs(), {}, "")
 
 
