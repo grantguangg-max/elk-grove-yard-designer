@@ -5,7 +5,7 @@ One per style: a refresh of about 230 sq ft (the strip by the curb and the low s
 estimate prices at $5,000 at most. The tall shrubs, the trees and all paving stay. Like run_test_set.py it uses your AWS
 credentials and the Gemini key in SSM, and touches nothing on the website:
 
-    python3 scripts/make_light_examples.py                     # all four styles, 21 to 48 cents
+    python3 scripts/make_light_examples.py                     # all four styles, 22 to 45 cents
     python3 scripts/make_light_examples.py --style pollinator_cottage
 
 Pictures, every try and the plans go to output/light-examples/. Look at each one by eye, then copy the good ones to
@@ -19,10 +19,10 @@ from run_test_set import OTHER_COST, RENDER_COST, ROOT, STYLES, area, estimate, 
 from make_demo import LIGHT
 
 OUT = ROOT / "output" / "light-examples"
-MAX_DRAWINGS = 12          # over the whole run, whatever happens: what 48 cents pays for
+MAX_DRAWINGS = 11          # over the whole run, whatever happens
 REDO = "Low shrubs along the bed"
-NOTE = ("Small first phase: only the curb strip and the low shrubs at the front of the bed. Keep all other plants. Low plants and "
-        "mulch only: no tree, wall, path, stones or turf.")
+NOTE = ("Small first phase: replace all the groundcover in the curb strip and the low shrubs at the front of the bed. Keep the other "
+        "plants. Low plants and mulch only: no tree, wall, path, stones or turf.")
 assert len(NOTE) <= 200, "the site cuts longer notes"
 
 
@@ -51,14 +51,16 @@ def make(style, base, jpeg, check):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--style", choices=list(STYLES))
-    chosen = parser.parse_args().style
+    parser.add_argument("--drawings", type=int, default=MAX_DRAWINGS, help="stop after this many")
+    args = parser.parse_args()
+    chosen, limit = args.style, args.drawings
     OUT.mkdir(parents=True, exist_ok=True)
     base, jpeg = prepare(ROOT / "samples" / "sample-yard.jpg")
     check = json.loads((ROOT / "samples" / "sample-yard.json").read_text())
     drawn, ask, now = [], gemini.edit_image, ""
 
     def counted(*args, **kwargs):
-        if len(drawn) >= MAX_DRAWINGS:
+        if len(drawn) >= limit:
             raise SystemExit("stopped: the drawings this run may pay for are used up")
         drawn.append(now)
         raw, mime = ask(*args, **kwargs)
