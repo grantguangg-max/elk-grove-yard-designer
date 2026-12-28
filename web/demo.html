@@ -60,7 +60,7 @@
         <button type="button" class="primary demo-next" id="demo-to-choices" disabled>Next: pick a style</button>
       </section>
 
-      <!-- 2: the style (the budget is compared next to the cost, where it changes something) -->
+      <!-- 2: the style (the budget sits under the picture, which changes with it) -->
       <section class="card step demo-step" id="demo-choices" aria-labelledby="demo-choices-title" hidden>
         <h2 id="demo-choices-title"><span class="num">2</span> The style</h2>
         <fieldset>
@@ -101,7 +101,17 @@
             <button type="button" data-style="pollinator_cottage" aria-pressed="false">Pollinator cottage</button>
             <button type="button" data-style="family_lawn_lite" aria-pressed="false">Family lawn-lite</button>
           </div>
-          <p class="showcase-caption">Drag the line to compare, or switch styles: each one is a YardViz design of this same photo.</p>
+          <fieldset class="demo-budget">
+            <legend>Your budget</legend>
+            <div class="choice-row wrap-row" id="demo-budgets">
+              <label class="chip"><input type="radio" name="demo-budget" value="under_5k"> <span>Under $5k</span></label>
+              <label class="chip"><input type="radio" name="demo-budget" value="5k_15k" checked> <span>$5k–15k</span></label>
+              <label class="chip"><input type="radio" name="demo-budget" value="15k_30k"> <span>$15k–30k</span></label>
+              <label class="chip"><input type="radio" name="demo-budget" value="over_30k"> <span>$30k+</span></label>
+            </div>
+          </fieldset>
+          <p class="demo-version" id="demo-version" aria-live="polite"></p>
+          <p class="showcase-caption">Drag the line to compare, or switch the style and budget: each picture is a YardViz design of this same photo.</p>
         </div>
 
         <div class="demo-cols">
@@ -109,20 +119,9 @@
             <p class="plan-label">Ballpark cost · about <span id="demo-sqft">550</span> sq ft</p>
             <p class="range" id="demo-range"></p>
             <p class="demo-summary" id="demo-summary"></p>
-            <fieldset class="demo-budget">
-              <legend>Compare with your budget</legend>
-              <div class="choice-row wrap-row" id="demo-budgets">
-                <label class="chip"><input type="radio" name="demo-budget" value="under_5k"> <span>Under $5k</span></label>
-                <label class="chip"><input type="radio" name="demo-budget" value="5k_15k" checked> <span>$5k–15k</span></label>
-                <label class="chip"><input type="radio" name="demo-budget" value="15k_30k"> <span>$15k–30k</span></label>
-                <label class="chip"><input type="radio" name="demo-budget" value="over_30k"> <span>$30k+</span></label>
-              </div>
-            </fieldset>
             <div aria-live="polite">
               <p class="budget-line" id="demo-budget-line"></p>
-              <p class="demo-lighter" id="demo-lighter" hidden></p>
             </div>
-            <p class="hint">The sample has one picture per style, so only the cost check changes here. On your own yard, the plan is made with your budget in mind.</p>
             <p class="hint">A planning estimate, not a bid. Your own design gives a range for your yard.</p>
           </div>
           <div class="card demo-plants">

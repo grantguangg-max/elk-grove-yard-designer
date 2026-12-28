@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "services" / "app"))
 
 import estimate  # noqa: E402
 import plants  # noqa: E402
-from options import BUDGETS, STYLES  # noqa: E402
+from options import STYLES  # noqa: E402
 
 WATER = {"VL": "very low", "LO": "low", "M": "moderate", "H": "high"}
 
@@ -62,21 +62,61 @@ SUMMARIES = {
 }
 
 
-def lighter_versions(prefs):
-    """For each budget this design is over: the lighter version the site's own button would make, and its ballpark."""
-    out = {}
-    for budget in BUDGETS:
-        fitted = estimate.fit_budget({**prefs, "budget": budget})
-        if not fitted:
-            continue
-        new, _, fits = fitted
-        if not fits:
-            raise SystemExit(f"no lighter version of {prefs['style']} fits {budget}: the demo would promise one")
-        how = (["keeping more of the plants already there"] if new["change"] != prefs["change"] else []) \
-            + (["without the new walk"] if new["features"] != prefs["features"] else [])
-        cost = estimate.compute(new)
-        out[budget] = {"how": " and ".join(how), "low": cost["low"], "high": cost["high"]}
+# The "Under $5k" pictures (ADR-0040, scripts/make_light_examples.py): a smaller area, refreshed, without a new walk.
+LIGHT = {"sqft": 230, "change": "refresh", "lawn": "no_lawn", "features": [], "budget": "under_5k"}
+
+
+LIGHT_PLANTS = {        # what the pictures show, from their own plans
+    "california_native": [
+        ("Cleveland sage", "Fragrant purple flowers in spring, silver leaves all year"),
+        ("Deer grass", "Fine fountains of grass that move in the wind"),
+        ("California fuchsia", "Orange-red flowers for hummingbirds in late summer"),
+        ("Pacific Mist manzanita", "A low, gray-green carpet for the strip by the curb"),
+        ("California poppy", "Bright orange spring color that reseeds itself"),
+    ],
+    "modern_low_maintenance": [
+        ("Parry's agave", "Three blue-gray rosettes as the one accent"),
+        ("Red yucca", "Tall coral flower spikes over neat grassy clumps"),
+        ("Coast rosemary", "Soft, rounded shrubs along the front of the bed"),
+        ("Blue grama", "Fine tufts of grass for the strip by the curb"),
+    ],
+    "pollinator_cottage": [
+        ("Walker's Low catmint", "Long-blooming lavender-blue mounds along the curb"),
+        ("May Night salvia", "Deep purple spikes that bees love"),
+        ("Blanket flower", "Red and gold flowers all summer"),
+    ],
+    "family_lawn_lite": [
+        ("Dymondia", "A walkable groundcover that fills in the strip by the curb"),
+        ("Coreopsis", "Cheerful yellow flowers through summer"),
+        ("Coast rosemary", "A tough, soft border that kids can brush past"),
+    ],
+}
+
+LIGHT_SUMMARIES = {
+    "california_native": "Sage, fuchsia and poppies in fresh mulch, in front of the shrubs that are already there.",
+    "modern_low_maintenance": "A few repeated plants in dark mulch, with agaves as the one accent.",
+    "pollinator_cottage": "Two drifts of flowers for bees and butterflies, in front of the shrubs that are already there.",
+    "family_lawn_lite": "A flowering front bed, and a walkable groundcover filling in around the plants by the curb.",
+}
+
+
+def listed(names, key):
+    out = []
+    for name, why in names:
+        p = plants.find(name)
+        if not p:
+            raise SystemExit(f"{name} isn't in the plant list: pick another for {key}")
+        out.append({"name": p["name"], "water": WATER.get(p["water"], "not rated"), "why": why})
     return out
+
+
+def light_entry(key, prefill):
+    """The "Under $5k" version of this style: its own picture, area, ballpark and plants."""
+    cost = estimate.compute({"area": prefill.get("area", "front"), "style": key, **LIGHT})
+    if cost["budget_status"] != "within":
+        raise SystemExit(f"the small {key} design costs up to ${cost['high']:,}: not under $5k")
+    return {"after": f"examples/light-{key}.jpg", "sqft": LIGHT["sqft"], "summary": LIGHT_SUMMARIES[key],
+            "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(LIGHT_PLANTS[key], key)}
 
 
 def style_entry(key, after, prefill):
@@ -86,14 +126,9 @@ def style_entry(key, after, prefill):
              "features": ["path_walkway"] if prefill.get("entry_walk") in ("none", "narrow") else [],
              "budget": "not_sure"}
     cost = estimate.compute(prefs)
-    listed = []
-    for name, why in PLANTS[key]:
-        p = plants.find(name)
-        if not p:
-            raise SystemExit(f"{name} isn't in the plant list: pick another for {key}")
-        listed.append({"name": p["name"], "water": WATER.get(p["water"], "not rated"), "why": why})
     return {"label": STYLES[key]["label"], "after": after, "summary": SUMMARIES[key],
-            "estimate": {"low": cost["low"], "high": cost["high"]}, "lighter": lighter_versions(prefs), "plants": listed}
+            "estimate": {"low": cost["low"], "high": cost["high"]}, "plants": listed(PLANTS[key], key),
+            "light": light_entry(key, prefill)}
 
 
 def main():
