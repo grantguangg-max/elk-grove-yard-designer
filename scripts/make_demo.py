@@ -64,6 +64,15 @@ SUMMARIES = {
 
 # The "Under $5k" pictures (ADR-0040, scripts/make_budget_examples.py): a smaller area, refreshed, without a new walk.
 LIGHT = {"sqft": 230, "change": "refresh", "lawn": "no_lawn", "features": [], "budget": "under_5k"}
+# The $5,000-$15,000 pictures (ADR-0042): new low planting and a simple walk. The two shrubs by the porch stay, so it's less than
+# the whole yard. Modern costs more per square foot, so its planting is simpler.
+MID = {"sqft": 500, "change": "balanced", "lawn": "no_lawn", "features": ["path_walkway"], "budget": "5k_15k"}
+
+
+def mid_choices(style):
+    return {**MID, "change": "refresh"} if style == "modern_low_maintenance" else MID
+
+
 # The $15,000-$30,000 pictures (ADR-0041): a full makeover with a walk, lighting and a seating patio. Modern costs more per
 # square foot, so there the patio would go past $30,000: it gets irrigation instead.
 BIG = {"sqft": 550, "change": "makeover", "lawn": "no_lawn", "budget": "15k_30k"}

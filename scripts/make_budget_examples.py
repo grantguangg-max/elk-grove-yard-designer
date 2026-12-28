@@ -2,6 +2,7 @@
 """Make the sample yard's budget pictures with the real design engine (ADR-0040, ADR-0041).
 
 light: "Under $5k", a refresh of about 230 sq ft (the strip by the curb and the low shrubs along the bed).
+mid: "$5k-15k", new low planting and a simple walk on about 500 sq ft; both shrubs by the porch stay.
 big: "$15k-30k", a full makeover with a walk, lighting and a seating patio.
 
 The site's own estimate has to fit the budget, or nothing is drawn. The tall shrub, the street trees and all paving stay. Like
@@ -18,17 +19,19 @@ import json
 
 from run_test_set import OTHER_COST, RENDER_COST, ROOT, STYLES, area, estimate, gemini, prepare, validate_prefs, worker
 
-from make_demo import BIG, BIG_FEATURES, LIGHT
+from make_demo import BIG, BIG_FEATURES, LIGHT, mid_choices
 
 OUT = ROOT / "output" / "budget-examples"
 MAX_DRAWINGS = 11          # over the whole run, whatever happens
 LOW, DOOR = "Low shrubs along the bed", "Shrub by the front door"
-REDO = {"light": [LOW], "big": [LOW, DOOR]}
+REDO = {"light": [LOW], "mid": [LOW], "big": [LOW, DOOR]}
 PATIO_NOTE = ("New walk from the sidewalk to the porch. Right of it, a small paved patio in the front bed with two chairs, low plants "
               "around it. Low path lights. No tree, wall or arbor.")
 NOTES = {
     "light": ("Small first phase: replace all the groundcover in the curb strip and the low shrubs at the front of the bed. Keep the "
               "other plants. Low plants and mulch only: no tree, wall, path, stones or turf."),
+    "mid": ("New plain walk, sidewalk to porch. Replace all low shrubs and curb strip groundcover: low flowering plants, mulch. Keep "
+            "both porch shrubs, driveway clear. No tree, wall, arbor, boulders, pots, patio, lights."),
     "big": PATIO_NOTE,
     "modern": ("New walk of large pavers from the sidewalk to the porch, low path lights beside it, big agaves and boulders in "
                "gravel. No patio, tree, wall or arbor."),
@@ -38,10 +41,10 @@ assert all(len(n) <= 200 for n in NOTES.values()), "the site cuts longer notes"
 
 def prefs_for(version, style, fill):
     keep = [k for k in fill["keep_candidates"] if "shrub" not in k.lower()]       # the outlines name which shrubs stay
-    choices = LIGHT if version == "light" else {**BIG, "features": BIG_FEATURES[style]}
+    choices = {"light": LIGHT, "mid": mid_choices(style), "big": {**BIG, "features": BIG_FEATURES[style]}}[version]
     note = NOTES["modern" if version == "big" and "patio_seating" not in choices["features"] else version]
     prefs = validate_prefs({"area": "front", "style": style, "sun": fill["sun"], "keep": keep, "notes": note, **choices}, keep)
-    return {**prefs, "budget_fit": True} if version == "light" else prefs
+    return prefs if version == "big" else {**prefs, "budget_fit": True}
 
 
 def make(version, style, base, jpeg, check):
@@ -64,9 +67,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("version", choices=list(REDO))
     parser.add_argument("--style", choices=list(STYLES))
+    parser.add_argument("--tries", type=int, choices=(1, 2, 3), default=worker.MAX_RENDERS, help="drawings per style at most")
     parser.add_argument("--drawings", type=int, default=MAX_DRAWINGS, help="stop after this many")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    worker.MAX_RENDERS = args.tries
     base, jpeg = prepare(ROOT / "samples" / "sample-yard.jpg")
     check = json.loads((ROOT / "samples" / "sample-yard.json").read_text())
     drawn, ask, now = [], gemini.edit_image, ""
