@@ -190,6 +190,7 @@ class Backend(Construct):
                 "QUEUE_URL": queue.queue_url,
                 "NOTIFY_EMAIL": config["notifyEmail"],
                 "DAILY_DESIGNS_TOTAL": str(config["dailyDesignsTotal"]),
+                "DAILY_DESIGNS_KEPT_FOR_PASS": str(config["dailyDesignsKeptForPass"]),
                 "DAILY_DESIGNS_PER_GUEST": str(config["dailyDesignsPerGuest"]),
                 "DAILY_GUEST_DESIGNS_TOTAL": str(config["dailyGuestDesignsTotal"]),
                 "DESIGNS_SWITCH_PARAM": SWITCH_PARAM,
