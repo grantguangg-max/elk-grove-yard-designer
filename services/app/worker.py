@@ -65,7 +65,11 @@ def handler(event, context):
     failures = []
     for record in event.get("Records", []):
         funnel.request_internal = False
-        design_id = json.loads(record["body"])["id"]
+        message = json.loads(record["body"])
+        design_id = message["id"]
+        if message.get("ready_email"):  # ten minutes after a design finished (ADR-0039)
+            followups.send_ready(design_id)
+            continue
         attempt = int(record.get("attributes", {}).get("ApproximateReceiveCount", "1"))
         try:
             process(design_id)

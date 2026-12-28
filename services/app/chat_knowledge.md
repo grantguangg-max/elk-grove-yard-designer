@@ -23,7 +23,7 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 - "Try a sample yard" (yardviz.com/demo.html) is an interactive demo with no photo needed: a real Sacramento-area front yard, its photo check, a style and budget, then the design in all four styles with a ballpark and plants. The designs were made in advance, so it's instant, always available and doesn't use any designs. "Design my yard free" from the demo starts with the style picked there.
 - To keep a trial design, use "Save this design" on its page: enter your email and click the link that arrives. That saves it for 90 days, signs you in, and gives 2 more designs that day (3 a day after that). Sharing, quotes and the Project Pass need a saved account.
 - Sign-in is by email link, no password: choose "Sign in" on the design page and click the link that arrives. Links can take a minute; check spam. Sessions last 7 days.
-- Emails: a note when a design is ready. People who ticked "Send me occasional YardViz updates" also get two tips about their design (after 2 and 6 days). Every email has an unsubscribe link.
+- Emails: if someone signed in leaves before their design finishes, we may email a note that it is ready, at most one a day. People who ticked "Send me occasional YardViz updates" also get two tips about their design (after 2 and 6 days). Every email has an unsubscribe link.
 - Photos: the browser resizes the photo and removes location and camera data before upload. Good photos are taken in daylight, show the whole yard, and avoid people and house numbers.
 
 ## Pricing and limits

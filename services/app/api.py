@@ -992,6 +992,8 @@ def get_design(event):
         "match": _match_summary(design["prefs"].get("match")),
     }
     if design["status"] == "done":
+        if (event.get("queryStringParameters") or {}).get("seen") == "1":
+            followups.opened(design)    # the page is in front of them: no "your design is ready" email (ADR-0039)
         out.update({
             "analysis": plan.public_analysis(design),
             "rebate_status": plan.rebate_status(design),

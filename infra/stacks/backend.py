@@ -276,6 +276,9 @@ class Backend(Construct):
         emails_mode.grant_read(worker_fn)
         mailing_address.grant_read(worker_fn)
         self._allow_send_email(worker_fn, stack, sender_email)
+        # Ten minutes after a design, the worker checks whether to send its email (ADR-0039).
+        queue.grant_send_messages(worker_fn)
+        worker_fn.add_environment("QUEUE_URL", queue.queue_url)
         # Gemini API key: a SecureString you create once with the AWS CLI (CDK
         # can't create SecureStrings). Only this one parameter, decrypted only
         # through SSM with the AWS-managed key.

@@ -2084,9 +2084,24 @@
   }
 
   // ---------- design status and result ----------
+  // The design finished while this tab was in the background: say so once the visitor comes back to it.
+  function seenWhenShown(id) {
+    document.addEventListener("visibilitychange", function back() {
+      if (document.visibilityState !== "visible") { return; }
+      document.removeEventListener("visibilitychange", back);
+      fetch("/api/designs/" + id + "?seen=1", { credentials: "same-origin" }).catch(function () { /* the email may still come */ });
+    });
+  }
+
   function loadDesign(id, startedAt) {
-    api("/api/designs/" + id).then(function (d) {
-      if (d.status === "done") { state.progressStarted = null; return renderResult(d); }
+    // "seen" tells the server not to send the "your design is ready" email: only while the page is in view.
+    var inView = document.visibilityState === "visible";
+    api("/api/designs/" + id + (inView ? "?seen=1" : "")).then(function (d) {
+      if (d.status === "done") {
+        state.progressStarted = null;
+        if (!inView) { seenWhenShown(id); }
+        return renderResult(d);
+      }
       if (d.status === "rejected" || d.status === "failed") {
         $("#problem-text").textContent = d.message || "Something went wrong. Please try another photo.";
         state.problemId = id;
