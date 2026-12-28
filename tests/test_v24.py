@@ -229,6 +229,7 @@ def test_each_sample_budget_has_its_own_picture():
     assert 'b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null' in js and "slider.setAfter(url)" in js
     assert "A new walk to the front door isn't included at this budget." in js
     assert "This yard doesn't need $30,000 or more" in js
+    assert '"First phase: about " + areaText(v)' in js and "The tall shrubs and the ground behind them stay as they are." in js
     for key, style in json.loads(page("examples/demo.json"))["styles"].items():
         for version, budget in (("light", "under_5k"), ("big", "15k_30k")):
             v = style[version]

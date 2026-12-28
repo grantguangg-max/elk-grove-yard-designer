@@ -62,12 +62,18 @@
     return (b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null) || s;
   }
 
+  // "230 of 550" for a version that covers part of the yard, otherwise "550".
+  function areaText(v) {
+    var part = Number(v.sqft || data.sqft), all = Number(data.sqft);
+    return (part < all ? part.toLocaleString("en-US") + " of " : "") + all.toLocaleString("en-US");
+  }
+
   function versionLine(s, v) {
-    var about = "about " + Number(v.sqft || data.sqft).toLocaleString("en-US") + " sq ft.";
     if (v === s.light) {
-      return "A smaller first phase: only the strip by the curb and the front of the bed, " + about +
-        " A new walk to the front door isn't included at this budget.";
+      return "First phase: about " + areaText(v) + " sq ft. New plants go in the strip by the curb and the front of the bed. " +
+        "The tall shrubs and the ground behind them stay as they are. A new walk to the front door isn't included at this budget.";
     }
+    var about = "about " + areaText(v) + " sq ft.";
     var text = v === s.big ? v.what + ", " + about : "The full design, " + about;
     if (chosenBudget() === "over_30k") { return text + " This yard doesn't need $30,000 or more: that budget suits larger yards."; }
     return v === s.big ? text : text + " Pick another budget to see a smaller or bigger version.";
@@ -89,7 +95,7 @@
     var v = version(s);
     if (animate) { countTo($("#demo-range"), v.estimate.low, v.estimate.high); }
     else { $("#demo-range").textContent = money(v.estimate.low) + " – " + money(v.estimate.high); }
-    $("#demo-sqft").textContent = Number(v.sqft || data.sqft).toLocaleString("en-US");
+    $("#demo-sqft").textContent = areaText(v);
     $("#demo-version").textContent = versionLine(s, v);
     var line = budgetLine(v.estimate.low, v.estimate.high, chosenBudget());
     $("#demo-budget-line").textContent = line.text;
