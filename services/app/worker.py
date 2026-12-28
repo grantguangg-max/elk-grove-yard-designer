@@ -363,40 +363,6 @@ def tree_line(yard, asked=False):
             "all: not in the plants, the zones, the picture or the focal point. The focal point is a group of low plants, or stone.\n")
 
 
-def walks_behind_the_yard(yard):
-    """The walks that run across the photo with yard ground between them and the camera (v27.2), such as a short walk from the
-    porch to the driveway. Plants of normal height in that ground hide them, even when none stands on the paving."""
-    if not (yard or {}).get("walk_ends_early"):
-        return []                          # a walk that reaches the sidewalk at an angle is wider than it is high, too
-    found = []
-    for walk in (yard or {}).get("walks") or []:
-        xs, ys = [p[0] for p in walk], [p[1] for p in walk]
-        if not xs or max(xs) - min(xs) <= max(ys) - min(ys):
-            continue                                                    # it runs toward the camera
-        wide, below = max(xs) - min(xs), max(ys) + 30
-        spots = [(min(xs) + wide * share, below) for share in (0.25, 0.5, 0.75)]
-        if any(ground and sum(_inside(ground, x, y) for x, y in spots) >= 2 for ground in (yard or {}).get("areas") or []):
-            found.append(walk)
-    return found
-
-
-def walk_behind_the_yard(yard):
-    return bool(walks_behind_the_yard(yard))
-
-
-def _inside(polygon, x, y):
-    found = False
-    for (x1, y1), (x2, y2) in zip(polygon, [*polygon[1:], polygon[0]]):
-        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-            found = not found
-    return found
-
-
-WALK_IN_VIEW = ("A walk runs across this photo behind part of the yard. The 4 feet of ground in front of it have only mulch and flat plants "
-                "under 6 inches tall, and every taller plant and boulder stands farther forward, toward the street. From this camera the whole "
-                "walk is seen, at its full width, up to where it meets the driveway and the door.")
-
-
 def yard_block(yard, front=True, asked=False, side_walk=False):
     """The yard areas found in the photo (ADR-0018), so no zone lands on a strip that isn't there."""
     labels = [str(x)[:60] for x in (yard or {}).get("labels") or []][:8]
@@ -415,8 +381,6 @@ def yard_block(yard, front=True, asked=False, side_walk=False):
         # v26.5: the planner kept writing "front walk from the sidewalk to the porch", and the model drew one.
         stays += ("The walk to the front door is short: it ends at the driveway or in the lawn and does not reach the sidewalk. "
                   "Never describe it as reaching the sidewalk.\n")
-    if front and walk_behind_the_yard(yard):
-        stays += WALK_IN_VIEW + "\n"
     if (yard or {}).get("built"):
         stays += "These stay where they are, uncovered and at the same size: " + "; ".join(yard["built"]) + ". Name each in \"preserve\".\n"
     if not labels:
@@ -642,7 +606,6 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
     """The plan, cleaned up, and without a new tree where there is no room for one (v26.7). Also used by
     scripts/run_test_set.py."""
     parts, asked = trees.room(yard), trees.asked(prefs)
-    walk_rule = WALK_IN_VIEW if path_kind(prefs) == "front" and walk_behind_the_yard(yard) else ""
     plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard)
     if prefs.get("side_walk") and plan.get("is_yard") is not False and on_the_paving(plan, yard):
         # Asked once more here too: what is left after taking beds out is a thin plan.
@@ -666,8 +629,6 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
         plan["tree_rule"] = NO_NEW_TREE
     elif parts and kept_labels(yard):
         plan["tree_rule"] = (f"A new tree stands only {trees.in_words(parts)}, so it hides none of the plants that stay.")
-    if walk_rule:
-        plan["walk_rule"] = walk_rule
     return plan
 
 
@@ -1032,7 +993,6 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         "No new tree or shrub where a plant that stays is standing.",
         *([KEPT_IN_VIEW.format(names="; ".join(_phrase(x, 60) for x in plants["keep"][:8]))] if (plants or {}).get("keep") else []),
         *([plan["tree_rule"]] if plan.get("tree_rule") else []),
-        *([plan["walk_rule"]] if plan.get("walk_rule") else []),
         *([] if may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
         *(["Every part of the ground that changes is finished, right up to the edge of the picture: planted, mulched, "
            "graveled, paved or lawn. No bare dirt, clods, weeds or old dry lawn is left."] if all_new_ground(prefs) else []),
@@ -1426,9 +1386,6 @@ def friendly_note(r):
     return "The style didn't come through as strongly as we'd like."
 
 
-SEEN_WALK = "Where plants in front of a walk hide it, have only mulch and flat plants under 6 inches there, so all of the walk is seen."
-
-
 def retry_emphasis(r, prefs, edit=False):
     """A firmer instruction for the one retry, naming everything that went wrong (v24.4: all of it, not
     only the first problem, since one render often has several)."""
@@ -1459,7 +1416,7 @@ def retry_emphasis(r, prefs, edit=False):
     if not _ok(r, "paving_preserved") or not _ok(r, "outside_preserved"):
         fixes.append("It changed the paving or things outside the yard. Keep the driveway, the sidewalk at its full "
                      "width, the curb, the street and everything outside this lot exactly as they are, and keep "
-                     "plants off them. " + SEEN_WALK)
+                     "plants off them.")
     if r.get("added_objects"):
         fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
     if r.get("lawn_missing"):
@@ -1549,7 +1506,7 @@ def touch_up_instruction(r, prefs):
                      "gravel, decomposed granite or paving where people walk and sit. No bare dirt, clods or weeds.")
     if not _ok(r, "paving_preserved"):
         lines.append("- Plants or beds cover paving. Show the driveway, every walk, the sidewalk and the curb bare and at "
-                     "their full width, exactly as in the second image, and end the planting at their edges. " + SEEN_WALK)
+                     "their full width, exactly as in the second image, and end the planting at their edges.")
     if not _ok(r, "outside_preserved"):
         lines.append("- Something outside the yard changed. Show the neighboring houses and yards, the fences, the "
                      "existing trees and the sky as in the second image.")
@@ -1591,8 +1548,7 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     names = {str(x) for x in (plants or {}).get("keep") or []}
     kept = [p for p in yard.get("plants") or [] if p["label"] in names]
     facts = compose.fidelity(base, image, yard.get("areas"), fit, street=street, kept=kept, garage=yard.get("garage") or (),
-                             plants=yard.get("all_plants") or (), walks=paving_to_measure(prefs, yard),
-                             short_walks=walks_behind_the_yard(yard) if path_kind(prefs) == "front" else ())
+                             plants=yard.get("all_plants") or (), walks=paving_to_measure(prefs, yard))
     if not all_new_ground(prefs):
         facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
     facts["path"] = loose_path(prefs, plan)
@@ -1712,7 +1668,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "marked": mask is not None,
         "kept_plants": keep is not None,
         **({"moved": True} if best["facts"].get("moved") else {}),
-        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost", "walk_hidden") if best["facts"].get(k) is not None},
+        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
         **({"added": r["added_names"][:6]} if r and r.get("added_names") else {}),
         **({"altered": r["altered"]} if r and r.get("altered") else {}),

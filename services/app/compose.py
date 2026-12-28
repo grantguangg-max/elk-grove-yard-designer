@@ -208,24 +208,6 @@ def _walk_lost(changed, walk):
                  / _count(inside), 3)
 
 
-def _walk_hidden(changed, walk):
-    """Share of a short walk's length that plants in front hide (v27.2): the columns where more than half of its depth is something
-    else now. A few leaves over the near edge don't count. None when the walk is too small to tell."""
-    box = walk.getbbox()
-    if not box or _count(walk) < GONE_CELLS:
-        return None
-    a, b = walk.crop(box).load(), changed.crop(box).load()
-    wide, high = box[2] - box[0], box[3] - box[1]
-    hidden = total = 0
-    for x in range(wide):
-        column = [y for y in range(high) if a[x, y] > 127]
-        if len(column) < 2:
-            continue
-        total += 1
-        hidden += sum(b[x, y] > 127 for y in column) > 0.5 * len(column)
-    return round(hidden / total, 3) if total else None
-
-
 def _upper_half(points, size):
     """The upper half of the box around an outline (0-1000), as a mask."""
     left, top, right, bottom = area._bbox(points)
@@ -233,17 +215,16 @@ def _upper_half(points, size):
     return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
 
 
-def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), short_walks=()):
+def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=()):
     """Facts about a picture that is already lined up with the photo.
 
     yard_polygons: outlines (0-1000) of the ground that may change, or None (then only the
     upper half of the photo is compared). kept: [{"label", "points"}] the plants the homeowner
     keeps. garage: outlines of the garage doors; plants: outlines of every plant in the photo, which may hang in
-    front of one. walks: outlines of the walks of a side yard, which all stay.
-    short_walks: those of a front yard that run across the photo behind the yard. street: a front yard, where the paving is measured too. edges and covered are None when the
+    front of one. walks: outlines of the walks of a side yard, which all stay. street: a front yard, where the paving is measured too. edges and covered are None when the
     photo has too little to measure: then the reviewer's own answer stands."""
     facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "hidden": [], "half_hidden": [], "part_changed": [], "street": street,
-             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None, "walk_hidden": None}
+             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None}
     if facts["moved"]:
         return facts
     design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
@@ -274,8 +255,6 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
             facts["new_paving"] = _new_paving(b, paving.paving_mask(design)[0], paved, lot, changed)
     lost = [_walk_lost(changed, area.from_polygons([w], a.width, a.height)) for w in walks]
     facts["walk_lost"] = max((x for x in lost if x is not None), default=None)
-    seen = [_walk_hidden(changed, area.from_polygons([w], a.width, a.height)) for w in short_walks]
-    facts["walk_hidden"] = max((x for x in seen if x is not None), default=None)
     if yard_polygons:
         ground = lot.filter(ImageFilter.MinFilter(5))
         if kept:
