@@ -119,7 +119,7 @@ def process(design_id):
         image, quality = render_with_review(base_jpeg, prefs, plan, base=base, mask=marked, keep=kept, plants=plants,
                                             reference=match, yard=None if marked is not None else yard)
         if quality.get("tree_left_out"):
-            plan = trees.take_out(plan)          # v27.2: nobody is told to buy a tree that the picture doesn't have
+            plan = trees.optional(plan)          # v27.2: nobody is told to buy a tree that the picture doesn't have
         before_key = f"designs/{design_id}-before.jpg"
         design_key = f"designs/{design_id}.jpg"
         cache = "private, max-age=86400"
@@ -366,6 +366,8 @@ def tree_line(yard, asked=False):
 def walk_behind_the_yard(yard):
     """True when a walk runs across the photo with yard ground between it and the camera (v27.2), such as a short walk from
     the porch to the driveway. Plants of normal height in that ground hide it, even when none stands on it."""
+    if not (yard or {}).get("walk_ends_early"):
+        return False                       # a walk that reaches the sidewalk at an angle is wider than it is high, too
     for walk in (yard or {}).get("walks") or []:
         xs, ys = [p[0] for p in walk], [p[1] for p in walk]
         if not xs or max(xs) - min(xs) <= max(ys) - min(ys):
@@ -827,7 +829,7 @@ def public_plan(plan, prefs, path_seen=""):
             water, checked = WATER_WORDS[mine["water"]], True
         plants.append({"name": name, "why": str(p.get("why", ""))[:200], "water": water,
                        **({"water_source": "WUCOLS"} if checked else {}), "water_checked": checked,
-                       **({"chosen": True} if mine else {})})
+                       **({"optional": True} if p.get("optional") else {}), **({"chosen": True} if mine else {})})
     for c in chosen:  # the planner must include them; add any it left out
         if c["name"] not in {p["name"] for p in plants}:
             water, checked = checked_water(c["name"])

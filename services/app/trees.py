@@ -141,3 +141,14 @@ def take_out(plan):
         if plan.get(key):
             out[key] = tidy(plan[key])
     return out
+
+
+def optional(plan):
+    """A plan whose new tree the finished picture doesn't show (v27.2): the tree says so and isn't on the shopping list.
+    Its sentences stay as they are, because taking it out of them also lost the boulders and the first planting step."""
+    has = _finder(plan)
+    out = {**plan, "plants": [{**p, "optional": True, "why": "Optional. The picture doesn't show this tree, so it isn't on the shopping list."}
+                              if isinstance(p, dict) and is_tree(p.get("name") or "") else p for p in plan.get("plants") or []]}
+    out["zones"] = [{**z, "design": "The picture shows this area without the tree. " + str(z["design"])}
+                    if isinstance(z, dict) and has(z.get("design")) else z for z in plan.get("zones") or []]
+    return out

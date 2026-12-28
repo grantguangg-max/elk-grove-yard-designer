@@ -3,6 +3,7 @@ import pytest
 
 import align
 import gemini
+import plan as plan_text
 import trees
 import worker
 from test_paving import jpeg
@@ -18,13 +19,16 @@ def prefs():
 LAWN = [[20, 640], [620, 640], [900, 880], [0, 880]]
 SHORT_WALK = [[380, 590], [640, 590], [640, 625], [380, 625]]          # from the porch to the driveway, behind the lawn
 LONG_WALK = [[450, 600], [520, 600], [560, 900], [430, 900]]           # from the porch down to the sidewalk
-RANCH = {"areas": [LAWN], "walks": [SHORT_WALK], "labels": ["main front lawn area"], "plants": []}
+RANCH = {"areas": [LAWN], "walks": [SHORT_WALK], "labels": ["main front lawn area"], "plants": [], "walk_ends_early": True}
 
 
 def test_a_short_walk_behind_the_lawn_is_found():
     assert worker.walk_behind_the_yard(RANCH)
     assert not worker.walk_behind_the_yard({**RANCH, "walks": [LONG_WALK]})
     assert not worker.walk_behind_the_yard({**RANCH, "areas": [[[0, 700], [200, 700], [200, 900], [0, 900]]]})
+    # A walk at an angle to the sidewalk, with the curb strip below it (a test house where the rule was wrong).
+    angled = {"areas": [[[0, 722], [634, 722], [634, 787], [0, 787]]], "walks": [[[187, 698], [300, 604], [353, 604], [260, 698]]]}
+    assert not worker.walk_behind_the_yard({**angled, "walk_ends_early": False})
     assert not worker.walk_behind_the_yard({}) and not worker.walk_behind_the_yard(None)
 
 
@@ -78,8 +82,10 @@ def test_a_tree_the_picture_lacks_leaves_the_plan(monkeypatch, seen, notes, left
     _image, quality = worker.render_with_review(align.to_jpeg(base), p, plan, base=base)
     assert bool(quality.get("tree_left_out")) is left_out
     if left_out:
-        shown = worker.public_plan(trees.take_out(plan), p)
-        assert [x["name"] for x in shown["plants"]] == ["Deer grass"] and "redbud" not in str(shown)
+        shown = worker.public_plan(trees.optional(plan), p)
+        assert [bool(x.get("optional")) for x in shown["plants"]] == [True, False] and "doesn't show this tree" in shown["plants"][0]["why"]
+        assert shown["zones"][0]["design"] == "The picture shows this area without the tree. One western redbud (15 gal). 9 Deer grass in mulch."
+        assert plan_text._names({"analysis": shown}) == ["Deer grass"]
 
 
 def test_stepping_stones_that_no_area_mentions_leave_the_materials():
