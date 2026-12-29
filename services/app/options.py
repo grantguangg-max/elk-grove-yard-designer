@@ -235,7 +235,8 @@ BACK_REACH = ("Give people a reason to walk out into the yard instead of stoppin
               "it shows no house, the far end is at the back of the picture.")
 BACK_SEAT_FAR = ("Seating was asked for. A patio or deck by the back door that is big enough for a table is the everyday dining spot and "
                  "stays as it is; the new seating is then a second, smaller spot farther out, about 10 by 10 ft, beside the focal "
-                 "point and along a fence, reached over the open middle or by the path if one was asked for. With no such patio, or only a small landing, the new patio goes right outside the back "
+                 "point and along a fence, reached over the open middle or by the path if one was asked for. At least 6 ft "
+                 "of lawn or open ground lies between it and the patio, so the two never touch: say so in the zone and in the picture. With no such patio, or only a small landing, the new patio goes right outside the back "
                  "door. Draw one new seating area, never two.")
 BACK_SEAT_NEAR = ("Seating was asked for. This yard is small, so it gets one good place to sit, not two: use the patio that is there, or "
                   "put the new one right outside the back door.")

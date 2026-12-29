@@ -124,3 +124,20 @@ def test_an_unmeasured_drawing_does_not_beat_a_clean_one():
 def test_plants_are_not_added_objects():
     assert options.truly_added(["ornamental grasses and shrubs throughout beds", "flowering perennials"], back()) == []
     assert options.truly_added(["wooden bench throughout beds"], back())
+
+
+def test_a_patchy_lawn_is_not_kept_exactly_as_it_is():
+    for line in ("Healthy lawn with some bare patches, mowed short", "Healthy green lawn covering most of the yard with some scattered bare patches"):
+        assert worker.OLD_GROUND.search(line)
+    for line in ("Concrete patio in front of the doors", "Ornamental grass clump by the fence, dry", "Wood fence behind the lawn"):
+        assert not worker.OLD_GROUND.search(line)
+
+
+def test_low_plants_around_a_small_shrub_that_stays():
+    yard = {"plants": [{"label": "small shrub by the left fence"}]}
+    assert "at least 4 feet past it" in worker.yard_block(yard, front=False)
+    assert "at least 4 feet past it" not in worker.yard_block(yard, front=True)
+
+
+def test_far_seating_does_not_touch_the_patio():
+    assert "the two never touch" in options.BACK_SEAT_FAR and "the two never touch" not in options.BACK_SEAT_NEAR

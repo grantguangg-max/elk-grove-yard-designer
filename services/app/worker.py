@@ -378,6 +378,9 @@ def yard_block(yard, front=True, asked=False, side_walk=False):
              "Never plan to trim, prune or reshape them.\n"
              # v26.6: a new redbud planned right in front of a kept bush was drawn instead of the bush, twice.
              "Only low plants, under 2 feet tall, go in front of a kept shrub or beside it, so it stays in full view. "
+             # v28: 3 ft sage planned along the fence in a back yard hid the small shrub that stays there.
+             + ("" if front else "Where a kept shrub is itself small, plants in front of it or beside it stay under 12 inches, and the "
+                "taller plants start at least 4 feet past it. Say so in the zone. ")
              + (tree_line(yard, asked) or "A new tree or tall shrub stands in another part of the yard, at least 10 feet to the "
                 "side of every kept plant. When there is no such place, plan no new tree: the focal point is then boulders or a "
                 "group of low plants.\n")) if kept else ""
@@ -927,7 +930,9 @@ def _phrase(text, limit=220):
 
 # "Bare soil yard area" and "patchy lawn" were on the list of what stays, next to the order to replace them (v26.3).
 OLD_GROUND = re.compile(r"^\W*(?:the )?(?:(?:bare|patchy|dry|dead|weedy|brown|compacted|existing)(?:\s+\w+){0,2}\s+"
-                        r"(?:soil|dirt|lawn|grass|ground|yard)|(?:front |back )?lawn)\b", re.IGNORECASE)
+                        r"(?:soil|dirt|lawn|grass|ground|yard)|(?:front |back )?lawn)\b"
+                        # v28: "healthy lawn with some bare patches" was kept exactly, brown spots and all
+                        r"|^\W*(?:\w+\s+){0,3}lawn\b.*\b(?:bare|patch(?:y|es)|brown|dry|dead)\b", re.IGNORECASE)
 
 
 def kept_things(prefs, plan, plants):

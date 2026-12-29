@@ -47,6 +47,11 @@ the side passage is open (86, was 73). Three things came out of it and are chang
 - The reviewer called "ornamental grasses and shrubs throughout beds" added objects. Plants never are.
 - A drawing that had to be lined up isn't measured, and that counted as perfect in a tie. It now ranks as one right at the limits.
 
+**Third test** (the patio yard, 3 drawings, about 12 cents): the view was read right and the seating moved off the house wall, but it still
+touched the patio, and tall sage hid a small shrub that stays, so it did not pass (97 points, a must-pass rule broken). Changed after it and
+not tried on a drawing: at least 6 ft of open ground between the patio and a second seating spot; only plants under 12 inches around a small
+kept shrub in back and side yards; a lawn "with some bare patches" is no longer on the list of what stays exactly the same.
+
 Known and not changed: the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
 "full width"; brown spots in a lawn get fainter but nothing measures them; the patio isn't measured when seating was asked for; an open gravel
 middle can look empty.
