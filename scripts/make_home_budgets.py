@@ -20,13 +20,43 @@ BUSH = "large bush near the garage corner"       # half dead in the photo: only 
 WALL = ("The one new tree stands where the old bush was, close against the plain wall between the front door and the garage. Its "
         "crown stays on that wall: no branch reaches in front of the garage door or the front door, and none stands by the driveway.")
 # Not on the site's form, so its estimate doesn't know them. Ballparks from published prices, December 2026 (see the ADR).
-EXTRAS = {"stone seat walls, about 45 ft long and 1.5 ft high": (3400, 10200), "stone urn fountain": (1500, 5000)}
+EXTRAS = {"stone seat walls, about 45 ft long and 1.5 ft high": (3400, 10200), "stone fountain": (1500, 5000)}
 
-BUILT = ("Part of this design, each one clearly visible and not hidden behind plants: two low, curved walls of stacked natural stone "
-         "with a smooth stone cap, about 18 inches high, one along each side of the new flagstone walk, both fully inside the beds "
-         "and well clear of the driveway; a large stone urn fountain with running water as the focal point beside the walk; a "
-         "flagstone patio with two chairs at the left; warm lights glowing along the walls and the walk. The low flowers in front "
-         "of the walls stay under 12 inches. The redbud is covered in pink flowers.")
+# What the $30k+ version is built of, per style: (note for the plan, walls, fountain, walk, seating, end).
+LUXE = {
+    "pollinator_cottage": (
+        "Curved flagstone walk to porch. Low curved stone seat walls. Stone patio, two chairs, left. Focal point: stone urn "
+        "fountain. Slim redbud by the door. Layered blooms, warm lights.",
+        "low, curved walls of stacked natural stone with a smooth stone cap", "large stone urn fountain with running water",
+        "flagstone walk", "flagstone patio", "The redbud is covered in pink flowers."),
+    "california_native": (
+        "Curved flagstone walk to porch. Low curved fieldstone seat walls. Stone patio, two chairs, left. Focal point: bubbling "
+        "rock fountain. Slim redbud by the door. Native blooms, warm lights.",
+        "low, curved walls of stacked golden fieldstone with a flat stone cap",
+        "large natural rock fountain with water bubbling out of its top into a bed of river pebbles",
+        "flagstone walk", "flagstone patio", "The redbud is covered in pink flowers. Orange poppies and blue sage bloom in drifts."),
+    "modern_low_maintenance": (
+        "Straight walk of large pavers to porch. Low straight stone seat walls. Paver patio, two chairs, left. Focal point: dark "
+        "stone fountain. Slim olive tree by the door. Agaves, warm lights.",
+        "low, straight walls of pale smooth-cut stone with sharp edges and a flat cap", "tall, square, dark stone fountain with "
+        "water running down its sides", "walk of large pavers", "patio of the same large pavers",
+        "Big silver-blue agaves and grasses stand in crisp rows in dark gravel."),
+    "family_lawn_lite": (
+        "Curved flagstone walk to porch. Low curved stone seat walls. Stone patio, two chairs, left. Focal point: stone fountain. "
+        "Slim redbud by the door. Flower borders, small neat lawn at right.",
+        "low, curved walls of stacked natural stone with a smooth stone cap", "round, two-tier stone fountain with running water",
+        "flagstone walk", "flagstone patio", "The redbud is covered in pink flowers. The small lawn at the right is thick, green and "
+        "neatly edged."),
+}
+
+
+def built(style):
+    _note, walls, fountain, walk, patio, end = LUXE[style]
+    return (f"Part of this design, each one clearly visible and not hidden behind plants: two {walls}, about 18 inches high, one along "
+            f"each side of the new {walk}, both fully inside the beds and well clear of the driveway; a {fountain} as the focal point "
+            f"beside the walk; a {patio} with two chairs at the left; warm lights glowing along the walls and the walk. The low plants "
+            f"in front of the walls stay under 12 inches. {end}")
+
 
 STYLE = {       # the words that differ per style: low plants, the bigger version's plants
     "california_native": ("poppies, sage and native grasses", "Drifts of poppies, sage and native grasses"),
@@ -58,8 +88,7 @@ def version(name, style):
                 "Path lights. No boulders.", {})
     return ({"change": "makeover", "lawn": lawn, "budget": "over_30k",
              "features": ["patio_seating", "path_walkway", "lighting", "shade_tree", "drip_irrigation"]}, (BUSH,),
-            "Curved flagstone walk to porch. Low curved stone seat walls. Stone patio, two chairs, left. Focal point: stone urn "
-            "fountain. Slim redbud by the door. Layered blooms, warm lights.", EXTRAS)
+            LUXE[style][0], EXTRAS)
 
 
 VERSIONS = ("light", "mid", "big", "luxe")
@@ -113,8 +142,8 @@ def main():
     if redo:
         plan["tree_rule"] = WALL
     if extras:       # the site's rule against walls and other new things would take out what this version asks for
-        plan["tree_rule"] = WALL + " " + BUILT
-        worker.nothing_else = lambda _prefs: "Add no fences, tables, boulders, signs, people, cars or text."
+        plan["tree_rule"] = WALL + " " + built(args.style)
+        worker.nothing_else = lambda _prefs: "Add no fences, tables, loose boulders, signs, people, cars or text."
     image, quality = worker.render_with_review(jpeg, prefs, plan, base=base, plants=plants, yard=yard)
     (OUT / f"{name}-from-try{first + 1}.jpg").write_bytes(image)
     (OUT / f"{name}-from-try{first + 1}.json").write_text(json.dumps(
