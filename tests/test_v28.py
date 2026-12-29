@@ -175,6 +175,7 @@ def test_outlines_that_run_into_the_next_lot_do_not_count(monkeypatch):
     import area
     monkeypatch.setattr(area, "ground_sqft", lambda *a: 1240)
     assert area.sqft_range([], 1, 1) == (930, 1550) and area.sqft_range([], 1, 1, check=(420, 570)) == (420, 570)
+    assert area.sqft_range([{"kind": "next_ground"}], 1, 1, check=(420, 570)) == (930, 1550)      # v28.3: cut at the lot line
     assert area.sqft_range([], 1, 1, check=(900, 1100)) == (930, 1550) == area.sqft_range([], 1, 1, check=(None, None))
 
 

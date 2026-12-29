@@ -2209,7 +2209,9 @@
     var p = d.prefs, lab = p.labels, a = d.analysis || {}, e = d.estimate || {}, q = d.quality || {};
     $("#result-title").textContent = lab.area + ": " + lab.style;
     var meta = ["About " + Number(p.sqft).toLocaleString() + " sq ft", "Budget: " + lab.budget];
-    if (lab.features.length) { meta.push(lab.features.join(", ")); }
+    var out = e.features_out || [];  // asked for, but not in the picture or the cost (ADR-0047)
+    var shown = lab.features.filter(function (_name, i) { return out.indexOf((p.features || [])[i]) < 0; });
+    if (shown.length) { meta.push(shown.join(", ")); }
     $("#result-meta").textContent = meta.join(" · ");
 
     // Both images are the same size (the worker lines them up), so the
