@@ -1996,9 +1996,9 @@
       $("#trial-done .hint").hidden = !had;
       $("#trial-save").textContent = had ? "Save my design and continue free" : "Continue with my email";
     }
-    $("#submit-note").textContent = left <= 0 && !me.guest ? "You've used today's designs. New ones start after midnight Pacific." : hasPass() ? "About a minute · " + count
-      : me.guest ? "Free · about a minute · no email needed"
-      : "Free · about a minute · " + count;
+    $("#submit-note").textContent = left <= 0 && !me.guest ? "You've used today's designs. New ones start after midnight Pacific." : hasPass() ? "A minute or two · " + count
+      : me.guest ? "Free · a minute or two · no email needed"
+      : "Free · a minute or two · " + count;
   }
 
   // ---------- choices kept while a guest signs in (v29.1) ----------

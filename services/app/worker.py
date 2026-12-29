@@ -557,7 +557,8 @@ def walk_line(prefs, yard):
     return (f"The walk to the front door is already there{f' ({names})' if names else ''}. {where}It stays bare and in full view from end to end. All new "
             f"beds, walls, boulders and other new things go {side}, on today's lawn and beds, and at least 3 feet from it. Only plants under 1 foot "
             "tall come closer. When there is too little room, the lawn gets smaller, never the walk."
-            + (" The ground between that walk and the house stays as it is today: nothing new goes there." if across else ""))
+            + (" The walk is seen from the street at a low angle, so everything between it and the street stays under 18 inches tall, or it would hide the "
+               "walk. The ground between that walk and the house stays as it is today: nothing new goes there." if across else ""))
 
 
 # "Between the front walk and the stone veneer": where the walk runs along the house, that is the walk (v29.7). "Along the house" alone isn't
@@ -581,15 +582,31 @@ def plans_on_the_walk(plan):
     return any(_on_the_walk(s) for t in [*said, plan.get("picture"), plan.get("focal_point")] for s in re.split(r"(?<=[.;])\s+", str(t or "")))
 
 
+def _low_names(plan):
+    """The plan's own plants that our list has at 2 feet or less."""
+    out = []
+    for p in plan.get("plants") or []:
+        listed = plant_list.find(p.get("name"), cutoff=0.9) if isinstance(p, dict) and p.get("name") else None
+        if listed and listed["height"] <= 2:
+            out.append(str(p["name"])[:60])
+    return out[:4]
+
+
 def off_the_walk(plan):
-    """The plan without the areas and sentences that put something there. As it was when no area would be left."""
+    """The plan without the areas and sentences that put something there. The main bed is then on the street side of the walk."""
     def rest(text):
-        return " ".join(s for s in re.split(r"(?<=[.;])\s+", str(text or "")) if not _on_the_walk(s))
-    zones = [{**z, "design": rest(z.get("design"))} for z in plan.get("zones") or [] if isinstance(z, dict) and not _on_the_walk(z.get("where"))]
+        return " ".join(s for s in re.split(r"(?<=[.;])\s+", str(text or "")) if not _on_the_walk(s)).strip()
+    before = [z for z in plan.get("zones") or [] if isinstance(z, dict)]
+    zones = [{**z, "design": rest(z.get("design"))} for z in before if not _on_the_walk(z.get("where"))]
     zones = [z for z in zones if z["design"]]
-    if not zones:
-        return plan
-    return {**plan, "zones": zones, **{k: rest(plan[k]) for k in ("picture", "focal_point") if isinstance(plan.get(k), str)}}
+    low = _low_names(plan)
+    bed = "Groups of " + (", ".join(low) if low else "low native plants under 18 inches tall") + ", in mulch, at least 3 feet from the walk."
+    if len(zones) < len(before):
+        zones.insert(0, {"where": "Bed on the street side of the front walk, in today's lawn", "design": bed})
+    out = {**plan, "zones": zones, **{k: rest(plan[k]) for k in ("picture", "focal_point") if isinstance(plan.get(k), str)}}
+    if isinstance(plan.get("picture"), str) and out["picture"] != plan["picture"].strip():
+        out["picture"] = ("On the street side of the front walk, in today's lawn: " + bed[0].lower() + bed[1:] + " " + out["picture"]).strip()
+    return out
 
 
 def as_list(value):
@@ -783,25 +800,23 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
         except Exception as err:  # noqa: BLE001 - the first plan still works without those beds
             log("plan_on_paving_retry_failed", error=type(err).__name__)
     plan = clean_plan(plan, prefs, yard)
-    if area.walk_across(front_walks(prefs, yard)) and plan.get("is_yard") is not False and plans_on_the_walk(plan):
-        log("plan_on_the_walk")
+    if plan.get("is_yard") is False:
+        return plan
+    no_tree, house_walk = parts == [] and not asked, bool(area.walk_across(front_walks(prefs, yard)))
+    again = (WALK_AGAIN if house_walk and plans_on_the_walk(plan) else "") + (NO_TREE_AGAIN if no_tree and trees.planned(plan) else "")
+    if again:
+        # Asked once more, with everything that was wrong: a plan written without a tree is better than one with sentences taken out.
+        log("plan_again", walk=WALK_AGAIN in again, tree=NO_TREE_AGAIN in again)
         try:
-            plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=WALK_AGAIN), prefs, yard)
-        except Exception as err:  # noqa: BLE001 - the first plan still works without those areas
-            log("plan_on_the_walk_retry_failed", error=type(err).__name__)
-        if plans_on_the_walk(plan):
+            plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=again), prefs, yard)
+        except Exception as err:  # noqa: BLE001 - the first plan is still good without them
+            log("plan_again_failed", error=type(err).__name__)
+        # The new plan is checked for both, whatever was wrong with the first.
+        if house_walk and plans_on_the_walk(plan):
             plan = off_the_walk(plan)
-    if parts == [] and not asked and plan.get("is_yard") is not False:
-        if trees.planned(plan):
-            # Asked once more: a plan written without a tree is better than one with sentences taken out.
-            log("plan_tree_without_room")
-            try:
-                plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=NO_TREE_AGAIN),
-                                  prefs, yard)
-            except Exception as err:  # noqa: BLE001 - the first plan is still good without its tree
-                log("plan_tree_retry_failed", error=type(err).__name__)
-            if trees.planned(plan):
-                plan = trees.take_out(plan)
+        if no_tree and trees.planned(plan):
+            plan = trees.take_out(plan)
+    if no_tree:
         plan["tree_rule"] = NO_NEW_TREE
     elif parts and kept_labels(yard):
         plan["tree_rule"] = (f"A new tree stands only {trees.in_words(parts)}, so it hides none of the plants that stay.")

@@ -43,10 +43,24 @@ def test_the_plan_is_asked_for_again_and_then_cleaned(monkeypatch):
     monkeypatch.setattr(worker, "clean_plan", lambda plan, prefs, yard: plan)
     prefs = {"area": "front", "features": [], "keep": [], "notes": "", "plants": []}
     plan = worker.plan_design(b"", prefs, {}, "", yard=yard())
-    assert asked[:2] == ["", worker.WALK_AGAIN] and [z["where"] for z in plan["zones"]] == ["Front lawn"] and plan["picture"] == "Sage fills the lawn."
+    assert asked == ["", worker.WALK_AGAIN] and [z["where"] for z in plan["zones"]][1:] == ["Front lawn"] and plan["picture"].endswith("Sage fills the lawn.")
+    assert "street side" in plan["zones"][0]["where"] and not worker.plans_on_the_walk(plan)
     asked.clear()
     worker.plan_design(b"", prefs, {}, "", yard=yard(TO_STREET))
     assert asked == [""]
+
+
+def test_one_retry_names_both_and_its_plan_is_checked_too(monkeypatch):
+    bad = {"is_yard": True, "zones": [{"where": "Bed between the front walk and the house", "design": "Western redbud with sage."}, {"where": "Lawn", "design": "Stays."}],
+           "picture": "A western redbud stands between the house and the front walk.", "plants": [{"name": "Western redbud"}, {"name": "John Dourley manzanita"}]}
+    bush = {"label": "bush", "points": [[150, 700], [250, 700], [250, 780], [150, 780]]}
+    asked, answers = [], [{**bad, "zones": [{"where": "Lawn", "design": "A western redbud."}], "picture": "A western redbud."}, bad]
+    monkeypatch.setattr(worker, "make_plan", lambda *a, again="", **k: asked.append(again) or dict(answers[len(asked) - 1]))
+    monkeypatch.setattr(worker, "clean_plan", lambda plan, prefs, yard: plan)
+    prefs = {"area": "front", "features": [], "keep": [], "notes": "", "plants": []}
+    plan = worker.plan_design(b"", prefs, {}, "", yard=yard(plants=[bush]))
+    assert asked == ["", worker.NO_TREE_AGAIN] and not worker.plans_on_the_walk(plan) and not trees.planned(plan)
+    assert plan["tree_rule"] == worker.NO_NEW_TREE and "street side" in plan["zones"][0]["where"]
 
 
 def test_the_question_says_so():
