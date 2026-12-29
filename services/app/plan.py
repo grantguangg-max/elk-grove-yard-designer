@@ -13,6 +13,7 @@ import os
 
 import ai
 import estimate
+import plant_facts
 from common import client, log, now, table
 
 CONTAINERS = {"4-inch", "1 gallon", "5 gallon", "15 gallon", "24-inch box", "flat", "seed"}
@@ -215,6 +216,12 @@ def public_analysis(design):
                    for p in a.get("plants") or []]
     if a.get("phasing"):
         a["phasing"] = strip_amounts(a["phasing"])
+    # v29.1: what our plant list knows wins over what the planner wrote, in designs made before too.
+    a["plants"], _ = plant_facts.corrected(a["plants"])
+    a["zones"] = [{**z, "design": plant_facts.without_wrong_colours(z.get("design"), a["plants"])} if isinstance(z, dict) else z
+                  for z in a.get("zones") or []]
+    if a.get("design_summary"):
+        a["design_summary"] = plant_facts.without_wrong_colours(a["design_summary"], a["plants"])
     return a
 
 
@@ -286,21 +293,22 @@ def rebate(design, shop):
     rows, coverage, count, thirsty, unchecked = [], 0.0, 0, [], []
     for p in shop.get("plants") or []:
         qty = int(_num(p.get("quantity")))
-        each = math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2
+        each = round(math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2, 1)     # v29.1: shown like this, so the table adds up
+        total = int(round(qty * each))
         w = listed.get(p.get("name"), {}).get("water", "")
         # Designs since v21.1 say whether the water use was checked (WUCOLS); a rating only the
         # AI gave isn't counted. Older designs don't say, and keep counting as before.
         maybe = listed.get(p.get("name"), {}).get("water_checked") is False and w in ("very low", "low", "")
         eligible = w not in ("moderate", "high", "not rated") and not maybe  # "" = an older design without a rating
         if eligible:
-            coverage += qty * each
+            coverage += total
             count += qty
         elif maybe:
             unchecked.append(p.get("name"))
         else:
             thirsty.append(p.get("name"))
         rows.append({"name": p.get("name"), "botanical_name": p.get("botanical_name", ""), "water": w,
-                     "each_sqft": int(round(each)), "quantity": qty, "total_sqft": int(round(qty * each)),
+                     "each_sqft": each, "quantity": qty, "total_sqft": total,
                      "eligible": eligible, **({"unchecked": True} if maybe else {})})
     pct = int(round(100 * coverage / grass)) if grass else None
     checks = []

@@ -509,7 +509,7 @@ def _recent_designs(user):
         found = client("dynamodb").batch_get_item(RequestItems={
             os.environ["TABLE_NAME"]: {
                 "Keys": [{"pk": {"S": k["pk"]}} for k in keys],
-                "ProjectionExpression": "pk, #s, created_at, style_label, area_label",
+                "ProjectionExpression": "pk, #s, created_at, style_label, area_label, design_key, estimate",
                 "ExpressionAttributeNames": {"#s": "status"},
             }
         })["Responses"].get(os.environ["TABLE_NAME"], [])
@@ -517,8 +517,13 @@ def _recent_designs(user):
         for i in ids:
             f = by_id.get(i)
             if f:
+                cost = f.get("estimate", {}).get("M", {})
+                done = f.get("status", {}).get("S") == "done"
                 designs.append({
                     "id": i,
+                    # v29.1: two designs of one day in one style read the same.
+                    "thumb": _presign_get(f["design_key"]["S"]) if done and f.get("design_key", {}).get("S") else None,
+                    "cost": [int(float(cost[k]["N"])) for k in ("low", "high")] if done and all("N" in cost.get(k, {}) for k in ("low", "high")) else None,
                     "status": f.get("status", {}).get("S"),
                     "created_at": int(f.get("created_at", {}).get("N", "0")),
                     "style": f.get("style_label", {}).get("S"),
@@ -850,6 +855,16 @@ def get_photo(event):
                                "view_guess": _view_guess(user, photo.get("look"))})
 
 
+def _really_kept(photo, form, keep):
+    """The keep list without a tree or shrub that the homeowner also chose to replace (v29.1)."""
+    import area
+    replaced = {str(i) for i in (form.get("replace") or []) if isinstance(i, str)}
+    if not keep or not replaced:
+        return keep
+    saved = photo.get("area") if photo.get("area") is not None else (photo.get("check") or {}).get("area_suggestion")
+    return area.kept_names(keep, area.split(saved)[1], replaced)
+
+
 def create_design(event):
     user = _require_actor(event)
     form = _body(event, limit=MAX_DESIGN_BODY)
@@ -880,6 +895,7 @@ def create_design(event):
     elif not user.get("design_ids"):
         funnel.count("first_design", user["pk"])
     marked = _design_area(photo, form)
+    prefs["keep"] = _really_kept(photo, form, prefs["keep"])
     extra = _home_fields(user, prefs, form)
     design_id = _queue_design(user, photo, prefs, mask=marked, extra=extra)
     # Remember choices (except photo-specific ones) to pre-fill the next design.

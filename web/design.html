@@ -145,6 +145,7 @@
             <svg class="plants-svg" id="plants-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
           </div>
           <ul class="plant-list" id="plant-list"></ul>
+          <p class="notice plant-note" id="keep-changed" role="status" aria-live="polite" hidden></p>
           <p class="notice plant-note" id="plant-note" hidden>Replacing a plant in front of the house means the design shows the wall or window behind it.</p>
           <p class="hint" id="plants-status" role="status" aria-live="polite"></p>
           <button type="button" class="primary area-next" id="plants-next">Continue</button>
@@ -326,6 +327,7 @@
               <fieldset id="keep-set" hidden>
                 <legend>Keep these as they are? <span class="optional">(we spotted them in your photo)</span></legend>
                 <div class="choice-row wrap-row" id="keep-options"></div>
+                <p class="hint" id="keep-note" role="status" aria-live="polite" hidden></p>
               </fieldset>
                 <fieldset id="route-set">
                   <legend>What should change?</legend>
@@ -446,6 +448,11 @@
               </div>
             </details>
             <div class="quick-submit">
+              <div class="notice trial-done" id="trial-done" hidden>
+                <p><strong id="trial-done-head">Your free design is ready.</strong> <span id="trial-done-text"></span></p>
+                <button type="button" class="primary big" id="trial-save">Save my design and continue free</button>
+                <p class="hint">Your choices on this page come back after you sign in on this device.</p>
+              </div>
               <button type="submit" class="primary big">Create my design</button>
               <p class="hint" id="submit-note">Free · about a minute</p>
               <p class="form-status" role="status" aria-live="polite"></p>
@@ -634,6 +641,7 @@
               <div class="ns-cta">
                 <button type="button" class="primary" id="pro-btn">Join the landscaper waitlist</button>
               </div>
+              <p class="ns-fine" id="pro-first" hidden>You'll save this design with your email first.</p>
               <p class="ok-text" id="pro-done" hidden>You're on the waitlist. Check your email for a confirmation.</p>
               <p class="form-status" id="pro-status" role="status" aria-live="polite"></p>
             </div>
@@ -786,6 +794,7 @@
   <script src="/app.js" defer></script>
   <script src="/compare.js" defer></script>
   <script src="/plants.js" defer></script>
+  <script src="/keep.js" defer></script>
   <script src="/design.js" defer></script>
   <!-- Cloudflare Web Analytics: cookieless visit counts (privacy policy, "Visit statistics") -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d9de8f88e9864820b44b82a3a07962fb"}'></script>

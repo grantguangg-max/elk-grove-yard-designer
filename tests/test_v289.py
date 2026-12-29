@@ -47,8 +47,8 @@ def test_the_sample_plan_adds_up():
     assert "Each line is rounded" in page("plan.js")
 
 
-def test_the_sample_yard_never_counts_up_from_zero():
-    assert "reduceMotion || !from" in page("demo.js") and "low * e / 100" not in page("demo.js")
+def test_the_sample_yard_shows_only_real_prices():
+    assert "countTo" not in page("demo.js") and "requestAnimationFrame" not in page("demo.js")      # v29.1: not even for half a second
 
 
 def test_both_quote_forms_and_the_policy_say_what_is_shared():

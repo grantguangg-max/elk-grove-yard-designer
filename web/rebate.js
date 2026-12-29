@@ -80,6 +80,12 @@
     var sqft = Math.max(0, Math.floor(Number(input.value) || 0));
     var byArea = Math.min(sqft * RATE, CAP);
     var eligible = dollars(materials) + Math.min(dollars(labor), LABOR_CAP);
+    var bad = [input, materials, labor].some(function (el) { return el && (Number(el.value) < 0 || (el.validity && el.validity.badInput)); });
+    if (bad) {
+      amount.textContent = "—";
+      note.textContent = "Please enter numbers of zero or more.";
+      return;
+    }
     amount.textContent = "up to " + money(Math.min(byArea, eligible));
     note.textContent = eligible < byArea ? "Limited to the costs the City counts: " + money(eligible) + "."
       : sqft * RATE > CAP ? "Capped at $5,000 for a single-family home."

@@ -307,7 +307,12 @@ footer p { margin: 0 0 10px; }
 /* History */
 #history { margin-top: 36px; }
 .history-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-width: 680px; }
-.history-list li { display: flex; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+.history-list a { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.history-list img { flex: none; width: 96px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--line); }
+.history-list small { display: block; color: var(--muted); font-weight: 400; }
+.trial-done { display: grid; gap: 10px; margin-bottom: 8px; }
+.trial-done p { margin: 0; }
+.history-list li { align-items: center; display: flex; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
 .status { font-size: 0.85rem; color: var(--muted); }
 .status-done { color: var(--green); font-weight: 700; }
 .status-rejected, .status-failed { color: var(--clay); }

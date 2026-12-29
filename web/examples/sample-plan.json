@@ -249,16 +249,16 @@
     "name": "Bee's Bliss sage",
     "botanical_name": "Salvia 'Bee's Bliss'",
     "water": "low",
-    "each_sqft": 20,
+    "each_sqft": 19.6,
     "quantity": 9,
-    "total_sqft": 177,
+    "total_sqft": 176,
     "eligible": true
    },
    {
     "name": "Cleveland sage",
     "botanical_name": "Salvia clevelandii",
     "water": "low",
-    "each_sqft": 20,
+    "each_sqft": 19.6,
     "quantity": 7,
     "total_sqft": 137,
     "eligible": true
@@ -267,16 +267,16 @@
     "name": "Deer grass",
     "botanical_name": "Muhlenbergia rigens",
     "water": "low",
-    "each_sqft": 13,
+    "each_sqft": 12.6,
     "quantity": 6,
-    "total_sqft": 75,
+    "total_sqft": 76,
     "eligible": true
    },
    {
     "name": "Western redbud",
     "botanical_name": "Cercis occidentalis",
     "water": "low",
-    "each_sqft": 113,
+    "each_sqft": 113.1,
     "quantity": 1,
     "total_sqft": 113,
     "eligible": true
@@ -285,16 +285,16 @@
     "name": "California fuchsia",
     "botanical_name": "Epilobium canum",
     "water": "low",
-    "each_sqft": 7,
+    "each_sqft": 7.1,
     "quantity": 5,
-    "total_sqft": 35,
+    "total_sqft": 36,
     "eligible": true
    },
    {
     "name": "California poppy",
     "botanical_name": "Eschscholzia californica",
     "water": "very low",
-    "each_sqft": 1,
+    "each_sqft": 0.8,
     "quantity": 1,
     "total_sqft": 1,
     "eligible": true

@@ -35,6 +35,7 @@ import funnel
 import gemini
 import homes
 import plan as plan_extras
+import plant_facts
 import plants as plant_list
 import trees
 from common import client, log, now, table
@@ -302,6 +303,9 @@ DESIGN_RULES = (
 def design_rules(style, new_trees=True):
     focal = STYLES[style]["focal"]
     rules = DESIGN_RULES.format(palette=STYLES[style]["palette"], focal=focal if new_trees else trees.without_trees(focal))
+    facts = plant_facts.for_palette(STYLES[style]["palette"])
+    if facts:
+        rules += "\n- " + facts              # v29.1: a white daisy was planned, and maybe drawn, in yellow
     if STYLES[style].get("avoid"):
         rules += f"\n- For this style, avoid {STYLES[style]['avoid']}."
     return rules
@@ -601,10 +605,22 @@ def without_invented_paths(plan):
     return out
 
 
+def with_true_colours(plan):
+    """The plan without flower colors our list contradicts, before it is drawn (v29.1)."""
+    plants = plan.get("plants") or []
+    out = {**plan, "zones": [{**z, "design": plant_facts.without_wrong_colours(z.get("design"), plants)} if isinstance(z, dict) else z
+                             for z in plan.get("zones") or []]}
+    for key in ("picture", "design_summary", "visual_details", "focal_point"):
+        if isinstance(plan.get(key), str):
+            out[key] = plant_facts.without_wrong_colours(plan[key], plants)
+    return out
+
+
 def clean_plan(plan, prefs, yard=None):
     """v25: take out objects the homeowner didn't ask for (arbors, birdbaths, benches, lights). The
     picture may not add them and the review fails a design that has them, so a plan that asked for
     one used to cost a second render and still fail."""
+    plan = with_true_colours(plan)
     dropped = 0
     for key in ("preserve", "screening_plants", "materials"):
         plan[key] = as_list(plan.get(key))
@@ -1019,6 +1035,11 @@ def unseen_tree(prefs, text):
     return not on_this_lot([text]) or not tree_seen(text, prefs["found_trees"])
 
 
+def tree_replaced(plants):
+    """True when the homeowner chose to replace a tree (v29.1): "every tree stays" then says the opposite of "remove these plants"."""
+    return any(TREE_NAME.search(str(x)) for x in (plants or {}).get("replace") or [])
+
+
 def kept_things(prefs, plan, plants):
     """What stays, named the way this photo shows it."""
     named = [_phrase(p) for p in as_list(plan.get("preserve")) if _phrase(p) and not OLD_GROUND.search(str(p))
@@ -1039,7 +1060,11 @@ def kept_things(prefs, plan, plants):
         out.append("these plants that hide part of the house, at full height, so nothing behind them is invented: "
                    + ", ".join(screening))
     out += [f"the {_phrase(k, 60).lower()}" for k in prefs.get("keep") or []]
-    return list(dict.fromkeys(out)) + ([TREES_AS_THEY_ARE] if "found_trees" in prefs else []) + [ALSO_KEEP]
+    trees_stay = [TREES_AS_THEY_ARE] if "found_trees" in prefs else []
+    if tree_replaced(plants):
+        out = [x for x in out if x != "every existing tree and its shade"]
+        trees_stay = ["every tree that is in the photo and is not on the list of plants to remove, exactly where it is"]
+    return list(dict.fromkeys(out)) + trees_stay + [ALSO_KEEP]
 
 
 KEPT_IN_VIEW = ("The finished picture still shows each of these in full, the same plant in the same place: {names}. Only low plants "
@@ -1178,7 +1203,7 @@ PAVING_AND_ENTRY = {"front": (
 def review(photo, image, prefs, plan=None, plants=None):
     keep = ", ".join(list(prefs["keep"]) + list((plants or {}).get("keep") or [])) or "nothing specific"
     if "found_trees" in prefs:
-        keep += ", and every tree that is in the original"
+        keep += ", and every tree that is in the original" + (" except those that were to be removed" if tree_replaced(plants) else "")
     removed = "; ".join((plants or {}).get("replace") or [])
     screening = "; ".join(as_list((plan or {}).get("screening_plants"))[:4]) or "none listed"
     stays = "; ".join(str(x)[:60] for x in ((plants or {}).get("keep") or [])[:8])
