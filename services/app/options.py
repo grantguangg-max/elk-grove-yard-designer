@@ -24,7 +24,7 @@ STYLES = {
         "label": "Modern low-maintenance",
         "prompt": "modern low-maintenance landscape with clean lines, large concrete pavers, gravel, "
                   "ornamental grasses, succulents and agave, black steel edging, minimalist planting",
-        "palette": "red yucca, 'Blonde Ambition' blue grama grass, silver-blue agave, Lomandra, clipped "
+        "palette": "red yucca, 'Blonde Ambition' blue grama grass, silver-blue agave, Lomandra 'Katrinus Deluxe', clipped "
                    "Westringia, 'Little Ollie' dwarf olive",
         "focal": "a block of silver-blue agaves in dark gravel; or oversized pavers floating in "
                  "black river pebbles; or a multi-trunk strawberry tree (Arbutus unedo)",
@@ -34,19 +34,19 @@ STYLES = {
     },
     "pollinator_cottage": {
         "label": "Pollinator cottage",
-        "prompt": "pollinator cottage garden with lavender, salvia, yarrow, coneflower and other "
+        "prompt": "pollinator cottage garden with lavender, salvia, yarrow, blanket flower and other "
                   "flowering perennials, a curving flagstone path and abundant blooms",
-        "palette": "lavender 'Provence', Salvia 'May Night', Mexican bush sage, Russian sage, white gaura, "
-                   "coneflower, gaillardia, catmint 'Walker's Low', yarrow 'Moonshine', Salvia 'Hot Lips'",
+        "palette": "Grosso lavender, penstemon 'Margarita BOP', Mexican bush sage, Russian sage, white gaura, "
+                   "Santa Barbara daisy, gaillardia, catmint 'Walker's Low', yarrow 'Moonshine', Salvia 'Hot Lips'",
         "focal": "a small multi-trunk western redbud underplanted with a sweep of lavender; "
-                 "or a deep, layered drift of roses, lavender and salvia framing the way to the door",
+                 "or a deep, layered drift of lavender, yarrow and salvia framing the way to the door",
     },
     "family_lawn_lite": {
         "label": "Family lawn-lite",
         "prompt": "family-friendly yard with a small neat lawn area, durable groundcover, "
                   "water-wise borders, a shade tree and an open play space",
-        "palette": "tall fescue lawn, dwarf pittosporum, Westringia, Lomandra, coreopsis, Abelia "
-                   "'Kaleidoscope', Dymondia (walkable groundcover); nothing thorny or toxic",
+        "palette": "tall fescue lawn, 'Little John' bottlebrush, Westringia, Lomandra 'Katrinus Deluxe', lanceleaf "
+                   "coreopsis, 'Sunshine Daydream' abelia, Dymondia (walkable groundcover); nothing thorny or toxic",
         "focal": "a multi-trunk 'Natchez' crape myrtle shading part of the lawn; or a generous curved "
                  "bed of flowering shrubs wrapping one side of the lawn",
     },
