@@ -421,7 +421,7 @@
     fire_pit: /fire ?(pit|place|table)/i,
     vegetable_beds: /(raised|vegetable|veggie|garden) (wooden |wood )?(bed|box)|planter box/i,
     synthetic_turf: /(artificial|synthetic|fake) (turf|grass|lawn)/i,
-    shade_tree: /\b(large|mature|big|tall|shade)\b.*\btree/i,
+    shade_tree: /^(?!.*\b(beyond|behind|over the fence|neighbou?r|next door)\b).*\b(large|mature|big|tall|shade)\b.*\btree/i,
     lighting: /\b(path|landscape|outdoor|garden|string) light/i
   };
 

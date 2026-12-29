@@ -33,6 +33,11 @@ def test_the_facts_choose_the_ideas():
     assert ideas({"trees": "small", "ground": "beds"}, entry_walk="none", walk_from_sidewalk=True) == []
     assert ideas({"side_walk": "none", "trees": "none", "seating": "none"}, area_guess="side") == ["path_walkway"]
     assert ideas({"side_walk": "yes", "trees": "none", "seating": "none"}, area_guess="side") == []
+    dirt = {"trees": "small", "ground": "bare dirt"}                   # said of mulch with young plants (a live front yard)
+    whys = lambda **k: [i["why"] for i in photo_check.decide({**GOOD_CHECK, "yard_facts": dirt, **k})["prefill"]["feature_ideas"]]  # noqa: E731
+    assert whys(summary="A front yard featuring mulch beds.", keep_candidates=["Young landscape plantings"]) == ["Young plants need steady water"]
+    assert whys(summary="A bare front yard.", keep_candidates=[]) == ["Easiest to lay before you plant"]
+    assert whys(summary="A front yard with mulch beds.", keep_candidates=[]) == []
     assert "fire_pit" not in ideas(bare, area_guess="front", **BIG) and "patio_seating" not in ideas(bare, area_guess="front", **BIG)
 
 

@@ -11,6 +11,7 @@ look() fingerprints the photo so a second photo of the same spot can be told
 apart from a new view of the yard (ADR-0021).
 """
 import io
+import re
 
 from ai import ask_json
 from common import client, log
@@ -141,21 +142,29 @@ def measured_size(answer):
 def feature_ideas(answer, area, high):
     """[{"feature", "why"}] from the facts in the photo check's answer. high: the yard's size, the upper end."""
     facts = answer.get("yard_facts") if isinstance(answer.get("yard_facts"), dict) else {}
+    # "bare dirt" was also said of fresh mulch with young plants: then the other words of the same answer name them.
+    said = " ".join([str(answer.get("summary") or ""), *(str(k) for k in answer.get("keep_candidates") or [])])
+    young = re.search(r"\b(?:young|new|newly)\b[^.,;]{0,20}\b(?:plant\w*|shrubs?|landscap\w*)\b", said, re.IGNORECASE)
+    beds = re.search(r"\b(?:mulch\w*|beds?|plantings?|shrubs?)\b", said, re.IGNORECASE)
     front, back, side = area == "front", area == "back", area == "side"
     sunny, dirt = answer.get("sun_guess") == "full_sun", facts.get("ground") == "bare dirt"
     rules = [
         ("path_walkway", front and answer.get("entry_walk") == "none" and answer.get("walk_from_sidewalk") is not True,
          "No walk to your front door yet"),
         ("path_walkway", side and facts.get("side_walk") == "none", "No paved way through yet"),
-        ("patio_seating", back and high >= 150 and facts.get("seating") == "none", "Nowhere to sit yet"),
-        ("patio_seating", back and high >= 150 and facts.get("seating") == "slab", "Your patio has no seating yet"),
+        ("patio_seating", back and high >= 150 and facts.get("seating") in ("none", "slab"), "Nowhere to sit yet"),
         ("shade_tree", (front or back) and high >= 300 and sunny and facts.get("trees") == "none", "Full sun and no tree yet"),
         ("lighting", front and facts.get("steps") is True, "Steps on the way to your door"),
-        ("drip_irrigation", dirt, "Easiest to lay before you plant"),
+        ("drip_irrigation", dirt and not beds, "Easiest to lay before you plant"),
+        ("drip_irrigation", bool(young), "Young plants need steady water"),
         ("vegetable_beds", back and high >= 500 and sunny, "Enough sun for vegetables"),
         ("fire_pit", back and high >= 800, "Room for one away from the house"),
     ]
-    return [{"feature": f, "why": why} for f, fits, why in rules if fits]
+    fits = {}
+    for feature, yes, why in rules:
+        if yes:
+            fits.setdefault(feature, why)
+    return [{"feature": f, "why": why} for f, why in fits.items()]
 
 
 def decide(answer):

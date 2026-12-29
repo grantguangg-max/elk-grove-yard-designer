@@ -13,4 +13,7 @@ ADR-0046 leaves out what doesn't belong in a yard. The founder asked for more: a
   that is only so under $5,000: patio, turf, lighting and fire pit. The quarter is our own number. It can still be picked.
 - Artificial turf is never suggested: it doesn't qualify for the lawn rebate.
 
+Tried again with facts on 6 photos: every one got an idea, and 10 of 11 reasons were true. The false one called mulch beds with young plants bare
+dirt, so the rule now also reads the summary and the things to keep. Trees behind the fence no longer count as already there.
+
 The size limits (150, 300, 500 and 800 sq ft) are our own numbers.
