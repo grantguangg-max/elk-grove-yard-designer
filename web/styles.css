@@ -259,6 +259,10 @@ footer p { margin: 0 0 10px; }
 .card .chip:hover { border-color: var(--green); }
 .card .chip:has(input:checked) { border-color: var(--green); background: var(--green-soft); font-weight: 700; }
 .chip input { accent-color: var(--green); }
+.features-head { margin: 10px 0 6px; font-size: 0.88rem; font-weight: 700; color: var(--muted); }
+.idea-row { display: grid; gap: 8px; }
+.card .idea-row .chip { justify-self: start; border-radius: 16px; flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+.idea-why { font-size: 0.86rem; font-weight: 500; color: var(--muted); }
 .inline-field { max-width: 260px; }
 .style-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .card .style-card { display: grid; gap: 6px; border: 1.5px solid var(--line); border-radius: 18px; padding: 16px; cursor: pointer; background: #fff; font-weight: 600; transition: border-color 0.15s ease, box-shadow 0.15s ease; }

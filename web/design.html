@@ -370,7 +370,12 @@
                 </fieldset>
                 <fieldset>
                   <legend>Features you'd like</legend>
-                  <div class="choice-row wrap-row">
+                  <div id="ideas" hidden>
+                    <p class="features-head">Suggested for your yard</p>
+                    <div class="choice-row idea-row" id="features-ideas"></div>
+                    <p class="features-head">More features</p>
+                  </div>
+                  <div class="choice-row wrap-row" id="features-rest">
                     <label class="chip"><input type="checkbox" name="features" value="patio_seating"> <span>Patio or seating</span></label>
                     <label class="chip"><input type="checkbox" name="features" value="path_walkway"> <span>Path or walkway</span></label>
                     <label class="chip"><input type="checkbox" name="features" value="shade_tree"> <span>Shade tree</span></label>
@@ -379,6 +384,10 @@
                     <label class="chip"><input type="checkbox" name="features" value="fire_pit"> <span>Fire pit</span></label>
                     <label class="chip"><input type="checkbox" name="features" value="synthetic_turf"> <span>Artificial turf</span></label>
                     <label class="chip"><input type="checkbox" name="features" value="drip_irrigation"> <span>Drip irrigation</span></label>
+                  </div>
+                  <div id="features-over-set" hidden>
+                    <p class="features-head">May not fit your budget</p>
+                    <div class="choice-row wrap-row" id="features-over"></div>
                   </div>
                   <p class="hint path-hint" id="path-hint" hidden></p>
                   <p class="hint" id="features-left" hidden><span id="features-left-text"></span> <button type="button" class="link" id="features-show">Show them anyway</button></p>

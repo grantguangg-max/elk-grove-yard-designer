@@ -11,6 +11,7 @@ look() fingerprints the photo so a second photo of the same spot can be told
 apart from a new view of the yard (ADR-0021).
 """
 import io
+import re
 
 from ai import ask_json
 from common import client, log
@@ -97,11 +98,12 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "license_plate_visible": true if a vehicle license plate is readable.
 "summary": one friendly sentence describing what the photo shows.
 "tip": one short tip to take a better photo, or "" if it's already good.
-"reason_if_not": if is_yard is false, one friendly sentence saying what the photo shows instead; else ""."""
+"reason_if_not": if is_yard is false, one friendly sentence saying what the photo shows instead; else "".
+"yard_facts": an object with exactly these keys, only from what you can see. "trees": "large" if a tree big enough to shade part of the yard stands in it, "small" if there are only young or small trees, else "none". "seating": "yes" if chairs, a bench or a table stand in the yard or on a patio in it, "slab" if there is a paved patio or slab without any, else "none". "steps": true if there are steps on the way to the front door. "ground": what covers most of the yard: "lawn", "bare dirt" (soil without grass or plants), "beds" (mulch, gravel or planting) or "paving". "side_walk": for a side yard, "yes" if paving or stepping stones run along it, else "none"."""
 
 
 def ask_model(photo):
-    return ask_json([photo], SYSTEM, QUESTION, max_tokens=900, temperature=0.2)
+    return ask_json([photo], SYSTEM, QUESTION, max_tokens=1000, temperature=0.2, label="photo_check")
 
 
 # v25: a front yard estimated from the street kept coming out far too deep (3,100 sq ft for a tract
@@ -132,6 +134,37 @@ def measured_size(answer):
         # v27: 18 sq ft beside a walk was thrown out, and the form then priced its usual 600.
         return SMALLEST_SQFT, SMALLEST_SQFT + 10
     return int(num("sqft_low")), int(num("sqft_high"))
+
+
+# v28.4 (ADR-0048). Asked for ideas with reasons, the model gave nearly every yard a tree and drip lines, in long general sentences.
+# Now it only says what it sees, and these rules choose. Best first; the page shows the first three it can offer.
+# No artificial turf: it doesn't qualify for the lawn rebate, so the site never brings it up by itself.
+def feature_ideas(answer, area, high):
+    """[{"feature", "why"}] from the facts in the photo check's answer. high: the yard's size, the upper end."""
+    facts = answer.get("yard_facts") if isinstance(answer.get("yard_facts"), dict) else {}
+    # "bare dirt" was also said of fresh mulch with young plants: then the other words of the same answer name them.
+    said = " ".join([str(answer.get("summary") or ""), *(str(k) for k in answer.get("keep_candidates") or [])])
+    young = re.search(r"\b(?:young|new|newly)\b[^.,;]{0,20}\b(?:plant\w*|shrubs?|landscap\w*)\b", said, re.IGNORECASE)
+    beds = re.search(r"\b(?:mulch\w*|beds?|plantings?|shrubs?)\b", said, re.IGNORECASE)
+    front, back, side = area == "front", area == "back", area == "side"
+    sunny, dirt = answer.get("sun_guess") == "full_sun", facts.get("ground") == "bare dirt"
+    rules = [
+        ("path_walkway", front and answer.get("entry_walk") == "none" and answer.get("walk_from_sidewalk") is not True,
+         "No walk to your front door yet"),
+        ("path_walkway", side and facts.get("side_walk") == "none", "No paved way through yet"),
+        ("patio_seating", back and high >= 150 and facts.get("seating") in ("none", "slab"), "Nowhere to sit yet"),
+        ("shade_tree", (front or back) and high >= 300 and sunny and facts.get("trees") == "none", "Full sun and no tree yet"),
+        ("lighting", front and facts.get("steps") is True, "Steps on the way to your door"),
+        ("drip_irrigation", dirt and not beds, "Easiest to lay before you plant"),
+        ("drip_irrigation", bool(young), "Young plants need steady water"),
+        ("vegetable_beds", back and high >= 500 and sunny, "Enough sun for vegetables"),
+        ("fire_pit", back and high >= 800, "Room for one away from the house"),
+    ]
+    fits = {}
+    for feature, yes, why in rules:
+        if yes:
+            fits.setdefault(feature, why)
+    return [{"feature": f, "why": why} for f, why in fits.items()]
 
 
 def decide(answer):
@@ -196,6 +229,7 @@ def decide(answer):
             "sqft_basis": str(answer.get("sqft_basis") or "")[:100],
             "has_lawn": bool(answer.get("has_lawn")),
             "keep_candidates": keep,
+            "feature_ideas": feature_ideas(answer, answer.get("area_guess"), high),
             # ADR-0019 addendum: suggest a path to the front door when there's none.
             # v28: "narrow" for a whole walk with steps got a second walk suggested, and the drawing replaced the first one.
             "entry_walk": ("good" if answer.get("walk_from_sidewalk") is True else answer["entry_walk"])
