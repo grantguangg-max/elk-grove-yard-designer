@@ -276,9 +276,9 @@
       if (!partners.length) {
         match.checked = true;
         $("#match-label").hidden = true;
-        box.appendChild(el("p", "We'll introduce you to up to three licensed (CSLB C-27) landscapers who serve your area.", "hint"));
-        return;
+        return;  // the page already says we're still signing them up (v28.5)
       }
+      $("#hp-quote-intro").textContent = "Free and no obligation: one request to up to three licensed landscapers, with the photo and picked design for each area (up to six views).";
       var title = el("p");
       title.appendChild(el("strong", "Pick up to three landscapers"));
       box.appendChild(title);

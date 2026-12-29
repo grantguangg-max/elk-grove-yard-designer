@@ -189,14 +189,16 @@ def home_quote_request(to, partner_name, request, views, total, attachments, rep
     )
 
 
-def quote_confirmation(to, name, partner_names, matched_by_yardviz):
+def quote_confirmation(to, name, partner_names, matched_by_yardviz, joined=True):
     who = (
         f"We sent your request to: {partner_names}."
         if partner_names else ""
     )
     if matched_by_yardviz:
         who = (who + " " if who else "") + (
-            "We'll introduce you to up to three licensed local landscapers within two business days."
+            "We'll introduce you to up to three licensed local landscapers within two business days." if joined else
+            "We're still signing up licensed local landscapers, so an introduction may take a while. "
+            "We'll email you once one who serves your area joins."
         )
     text = (
         f"Hi {name},\n\nThanks for your quote request. {who}\n\n"

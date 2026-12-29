@@ -15,7 +15,7 @@ STYLES = {
         "prompt": "California native garden with drought-tolerant native plants such as manzanita, "
                   "Cleveland sage, deer grass, California fuchsia and California poppy, decomposed granite "
                   "paths, natural boulders and bark mulch",
-        "palette": "low spreading 'Pacific Mist' manzanita, Cleveland sage, deer grass, California fuchsia, "
+        "palette": "low spreading 'John Dourley' manzanita, Cleveland sage, deer grass, California fuchsia, "
                    "blue-eyed grass, California poppies",
         "focal": "a multi-trunk western redbud set among large weathered granite boulders; or a dry creek bed "
                  "of smooth river rock edged with boulders and crossed by a flat stone slab",

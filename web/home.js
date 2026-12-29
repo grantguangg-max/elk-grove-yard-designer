@@ -10,7 +10,7 @@
   var buttons = Array.prototype.slice.call(document.querySelectorAll(".style-switch button"));
   // Water, upkeep, and what the style is best at, shown on the slider.
   var facts = {
-    california_native: ["Very low water", "Low upkeep", "Spring blooms"],
+    california_native: ["Low water", "Low upkeep", "Spring blooms"],
     modern_low_maintenance: ["Low water", "Very low upkeep", "Looks good all year"],
     pollinator_cottage: ["Low water", "Some seasonal pruning", "Blooms spring to fall"],
     family_lawn_lite: ["Moderate water", "Moderate upkeep", "Room to play"]

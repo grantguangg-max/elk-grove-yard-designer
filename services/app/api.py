@@ -1232,7 +1232,8 @@ def _send_quote(chosen, request, user, send):
             failed += 1
             log("quote_email_error", code=_code(err))
     try:
-        emails.quote_confirmation(user["email"], request["name"], request["partner_names"], request["match_me"])
+        emails.quote_confirmation(user["email"], request["name"], request["partner_names"], request["match_me"],
+                                  joined=bool(_load_partners()))
     except ClientError as err:
         log("quote_confirm_error", code=_code(err))
     return failed
