@@ -120,3 +120,35 @@ def test_the_drawing_gets_a_map_of_the_walk():
     assert worker.WALK_MAP_RULE in with_map and "Edit the first photo" in with_map and worker.WALK_MAP_RULE not in without and prefs["walk_line"] in without
     assert prefs["walk_line"] not in worker.gemini_instruction(prefs, {}, marked=True)
     assert "The THIRD image" in worker.gemini_instruction(prefs, {}, walk_map=True, reference="Back yard")
+
+
+@pytest.mark.parametrize("text,left", [
+    ("Stone fountain as focal point, 3 manzanita, 5 sage, and 4 deergrass; fill with bark mulch.", "3 manzanita, 5 sage, 4 deergrass; fill with bark mulch."),
+    ("Set the fountain first; then plant the natives and mulch.", "Then plant the natives and mulch."),
+    ("Sage around the fountain, which bubbles softly. Mulch.", "Mulch.")])
+def test_only_the_part_with_the_feature_goes(text, left):
+    out = options.without_features({"zones": [{"where": "right", "design": text}], "phasing": text, "design_summary": ""}, ["fountain"])
+    assert out["phasing"] == left and out["zones"][0]["design"] == "The picture shows this area without the fountain. " + left
+
+
+@pytest.mark.parametrize("objects,found", [
+    ([{"what": "stone column or pillar", "water": False, "long_and_low": False}], ["fountain"]),
+    ([{"what": "stacked wall", "long_and_low": True}, {"what": "boulder"}], ["seat_walls"]),
+    ([{"what": "boulder", "water": True}], ["fountain"]), ([{"what": "large boulder"}, "x"], []), ([], []), (None, [])])
+def test_a_closer_look_comes_before_missing(monkeypatch, objects, found):
+    asked = []
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, *a, **k: asked.append(images) or {"objects": objects})
+    out = io.BytesIO()
+    yard_with_walk().save(out, "JPEG")
+    yard = {"areas": [[[300, 600], [700, 600], [700, 900], [300, 900]]]}
+    assert worker.seen_closer(out.getvalue(), out.getvalue(), yard, ["seat_walls", "fountain"]) == found
+    assert Image.open(io.BytesIO(asked[0][0])).size[0] == 1024
+    assert worker.seen_closer(b"", b"", yard, ["fire_pit"]) == [] and len(asked) == 1
+
+
+def test_only_what_is_still_missing_stays_missing(monkeypatch):
+    monkeypatch.setattr(worker, "review", lambda *a, **k: dict(GOOD))
+    monkeypatch.setattr(worker, "look", lambda *a, **k: NOT_SEEN)
+    monkeypatch.setattr(worker, "seen_closer", lambda p, i, y, missing: ["fountain"])
+    prefs = {"area": "front", "features": ["seat_walls", "fountain"], "keep": [], "labels": {}}
+    assert worker.judge(b"", b"", prefs, {}, {}, None, {})["features_missing"] == ["seat_walls"]

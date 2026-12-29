@@ -18,7 +18,12 @@ The first design on the version with walls and fountains (December 29, 2026) had
   question, and a wall or fountain is missing only when all three answers miss it. If that happens, the answers go to the log.
 - A feature that really is left out also leaves the summary, the areas and the phases. They used to say both.
 
-**Tried on four photos (outlines only):** the first wording found the walk in the photo above but only the part by the door, so the question now asks to
-follow the whole way in pieces. The new wording followed most of the walk
-on that photo and both legs on the example home. The photo's own pixels of the walk are not pasted back into a design: that needs a
-better outline than these.
+- **A closer look before "missing".** The direct question missed the fountain too. When a wall or fountain would be called missing, one more question looks at
+  the yard close up, before and after. On 12 saved pictures it was right 11 times for walls and 11 for the fountain (the fountain's words were chosen after
+  seeing the answers). It can only take "missing" back. A stone column or stump without water counts as a fountain: accepted.
+
+**Tried on one real yard, two full designs (December 29, 2026). The walk is NOT kept open there yet.** The outline and the measurement work: right on all seven
+pictures, six buried and one open. But in all five drawings with a new design the image model still put plants, the fountain and walls on the walk, the last three with
+the words and the red map. That yard is about 160 sq ft with half the lawn kept, two 12-foot walls and a fountain: maybe that does not fit. So a visitor now
+gets a plain note, not an open walk. Next: smaller or fewer features in a small yard, or keep the drawing off the walk in code. The closer look and the text
+clean-up are not tried in a full design.

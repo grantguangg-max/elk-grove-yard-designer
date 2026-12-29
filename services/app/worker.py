@@ -1450,9 +1450,55 @@ def still_there(photo, image, plant):
     return not isinstance(seen, dict) or str(seen.get("verdict", "")).lower().strip() not in ("cut back", "replaced")
 
 
+# v29.5: the long questions missed a stone column with water in all three drawings of one design. Close up, and asked only what is new, the
+# model names the object, though it can't see the water: right for a wall on 11 of 12 pictures, for a fountain on 11 of 12 with these words.
+UPRIGHT = re.compile(r"\b(?:fountains?|columns?|pillars?|monoliths?|upright|stumps?|logs?|bird ?baths?|basins?|bowls?|pedestals?|water features?)\b", re.IGNORECASE)
+CLOSER = (
+    "Image 1 is a yard before the work, image 2 is the same view after it. List each stone or concrete object in image 2 that is not in image 1 and "
+    "stands up from the ground: walls, stone columns, upright stones, bowls, basins, boulders. Never list paving, driveway, walk, sidewalk, curb, "
+    "edging, flat pebbles, plants or parts of the house. At most 8, the tallest first, an empty list if there is none. \"water\" is true only if "
+    "you can see water on it: a wet shiny streak, a stream, or water in a bowl or basin. \"long_and_low\" is true only for a built wall that is "
+    'much longer than high. Return JSON {"objects":[{"what":"","where":"","water":true/false,"long_and_low":true/false}]}'
+)
+
+
+def yard_crop(data, yard, side=1024, margin=100):
+    """The part of a picture with the yard, larger. The margin is for what stands above the ground."""
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    corners = [p for shape in (yard or {}).get("areas") or [] for p in shape]
+    if corners:
+        xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+        box = max(0, min(xs) - margin), max(0, min(ys) - margin), min(1000, max(xs) + margin), min(1000, max(ys) + margin)
+        im = im.crop(tuple(round(v / 1000 * s) for v, s in zip(box, (im.width, im.height, im.width, im.height))))
+    scale = side / max(im.size)
+    return align.to_jpeg(im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS), 90)
+
+
+def seen_closer(photo, image, yard, features):
+    """Which of these walls and fountains a closer look finds. Only asked before one is called missing, and it never fails a picture."""
+    wanted = [f for f in features if f in ("seat_walls", "fountain")]
+    if not wanted:
+        return []
+    try:
+        answer = ai.ask_json([yard_crop(photo, yard), yard_crop(image, yard)], "You look at photos of gardens and answer only with one JSON object.",
+                             CLOSER, max_tokens=600, temperature=0.0, label="closer", model_id=os.environ.get("REVIEW_MODEL_ID") or None)
+    except (ValueError, KeyError, OSError, ClientError) as err:
+        log("closer_look_failed", error=type(err).__name__)
+        return []
+    things = [o for o in (answer.get("objects") if isinstance(answer, dict) else None) or [] if isinstance(o, dict)]
+    low = [o for o in things if o.get("long_and_low") is True]
+    upright = [o for o in things if o.get("water") is True or (o not in low and UPRIGHT.search(str(o.get("what"))))]
+    found = [f for f in wanted if (low if f == "seat_walls" else upright)]
+    log("closer_look", found=found, objects="; ".join(str(o.get("what")) for o in things)[:200])
+    return found
+
+
 def judge(photo, image, prefs, plan, plants, yard, facts):
     """Everything that is asked and measured about one drawing (also used by scripts/score_saved.py)."""
     r = with_look(review(photo, image, prefs, plan, plants), look(photo, image, prefs, plants), prefs)
+    if r and r.get("features_missing"):
+        found = seen_closer(photo, image, yard, r["features_missing"])
+        r["features_missing"] = [f for f in r["features_missing"] if f not in found]
     if r:
         suspects = altered_plants(r, facts)
         cleared = {p["label"] for p in (yard or {}).get("plants") or []
