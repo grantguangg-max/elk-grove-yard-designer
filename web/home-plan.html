@@ -13,7 +13,7 @@
     <div class="wrap pl-toolbar-in">
       <a href="/design.html" id="hp-back">← Back to my designs</a>
       <div class="pl-actions" id="pl-actions" hidden>
-        <a class="sh-btn" href="#hp-quote" id="hp-quote-jump">Get quotes for the whole home</a>
+        <a class="sh-btn" href="#hp-quote" id="hp-quote-jump">Join the landscaper waitlist</a>
         <button type="button" class="primary" id="pl-print">Print or save as PDF</button>
       </div>
     </div>
@@ -82,9 +82,9 @@
 
     <!-- One quote request for every area (not printed) -->
     <section class="card hp-quote" id="hp-quote" hidden>
-      <h2>Get quotes for the whole home</h2>
+      <h2 id="hp-quote-title">Want a landscaper for the whole home? Join the waitlist</h2>
       <p class="hint" id="hp-quote-intro">Free and no obligation: one request with the photo and picked design for each area (up to six views). We're still signing up licensed (CSLB C-27) landscapers. Send your request now, and we'll introduce you when one who serves your area joins (up to three).</p>
-      <div id="hp-quote-done" hidden><p class="ok-text" id="hp-quote-done-text">Your quote request was sent. Check your email for a confirmation.</p></div>
+      <div id="hp-quote-done" hidden><p class="ok-text" id="hp-quote-done-text">You're on the waitlist. Check your email for a confirmation.</p></div>
       <form id="quote-form" novalidate>
         <div class="row">
           <label><span>Your name</span><input name="name" type="text" maxlength="80" required autocomplete="name"></label>
@@ -106,13 +106,15 @@
           <textarea name="notes" rows="3" maxlength="1000" placeholder="For example: we'd like to do the front yard this spring and the back next year."></textarea>
         </label>
         <div id="partner-list"></div>
+        <p class="hint quote-shares">Each landscaper gets: your name, email, phone (if you give it), ZIP code, timeline and notes, plus the yard photo and picked design for each area (up to six views) with its style, size, budget and plants.</p>
         <label class="consent" id="match-label"><input type="checkbox" name="matchMe"> <span>Match me with up to three licensed (CSLB C-27) landscapers in my area.</span></label>
         <label class="consent"><input type="checkbox" name="consent" required> <span>Share my photos, these designs and my contact details with the landscapers I picked or YardViz matches me with, so they can contact me about a quote. YardViz is a referral service, not a contractor.</span></label>
-        <button type="submit" class="primary">Request quotes for the whole home</button>
+        <button type="submit" class="primary" id="hp-quote-submit">Join the waitlist</button>
         <p class="form-status" role="status" aria-live="polite"></p>
       </form>
     </section>
   </main>
+  <script src="/signout.js" defer></script>
   <script src="/home-plan.js" defer></script>
 </body>
 </html>

@@ -49,7 +49,7 @@ def test_the_examples_say_what_the_plant_list_says():
 def test_nobody_is_promised_a_landscaper_before_one_has_joined():
     """When the first landscaper is in partners.json this fails: the home page and the help chat need the usual words back."""
     assert json.loads((ROOT / "services/app/partners.json").read_text()) == []
-    assert "still signing them up" in page("index.html")
+    assert "still signing up licensed local landscapers" in page("index.html") and page("index.html").count("<td>Waitlist</td>") == 2
     assert "No landscapers have joined yet" in (ROOT / "services/app/chat_knowledge.md").read_text()
     for name in ("design.html", "home-plan.html"):
         assert "still signing up licensed (CSLB C-27) landscapers" in page(name)

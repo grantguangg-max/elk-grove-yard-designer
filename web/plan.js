@@ -86,7 +86,9 @@
     $("#pl-budget").textContent = budgetText;
     $("#pl-budget").hidden = !budgetText;
     (p.estimate_parts || []).forEach(function (part) { $("#pl-parts").appendChild(row([part.label, money(part.low) + " – " + money(part.high)])); });
-    $("#pl-cost-note").textContent = e.note || "";
+    var sum = function (key) { return (p.estimate_parts || []).reduce(function (n, part) { return n + part[key]; }, 0); };
+    var rounded = (p.estimate_parts || []).length > 1 && (sum("low") !== e.low || sum("high") !== e.high);
+    $("#pl-cost-note").textContent = (rounded ? "Each line is rounded, so together they can differ a little from the total. " : "") + (e.note || "");
     $("#pl-care").textContent = a.care || "";
     if (a.phasing) { $("#pl-phasing").hidden = false; $("#pl-phasing").textContent = "Doing it in phases: " + a.phasing; }
 
