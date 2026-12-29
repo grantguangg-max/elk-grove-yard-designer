@@ -416,7 +416,7 @@
   }
 
   // "Features you'd like" follows the yard (ADR-0046): what doesn't belong in this kind of yard isn't offered.
-  var NOT_IN = { front: ["fire_pit"], side: ["fire_pit", "patio_seating", "shade_tree"] };
+  var NOT_IN = { front: ["fire_pit"], strip: ["fire_pit", "patio_seating", "vegetable_beds"], side: ["fire_pit", "patio_seating", "shade_tree"] };
   var ALREADY = {
     fire_pit: /fire ?(pit|place|table)/i,
     vegetable_beds: /(raised|vegetable|veggie|garden) (wooden |wood )?(bed|box)|planter box/i,
@@ -2883,12 +2883,10 @@
       if (!partners.length) {
         match.checked = true;
         $("#match-label").hidden = true;
-        var p = document.createElement("p");
-        p.className = "hint";
-        p.textContent = "We'll introduce you to up to three licensed (CSLB C-27) landscapers who serve your area.";
-        box.appendChild(p);
-        return;
+        return;  // the page already says we're still signing them up (v28.5)
       }
+      $("#quote-intro").textContent = "Free and no obligation: send this design to up to three licensed landscapers who serve your area.";
+      $("#pro-who").textContent = "Up to three licensed local landscapers";
       var title = document.createElement("p");
       title.innerHTML = "<strong>Pick up to three landscapers</strong>";
       box.appendChild(title);

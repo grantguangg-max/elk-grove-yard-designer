@@ -39,11 +39,11 @@
   }
  },
  "analysis": {
-  "design_summary": "The front lawn becomes a layered California native garden: a low manzanita border along the driveway, drifts of Cleveland sage and deer grass in the main bed, a western redbud for spring color near the porch, and a flagstone path from the driveway to the front walk. Shredded bark mulch ties the beds together.",
+  "design_summary": "The front lawn becomes a layered California native garden: a low border of creeping sage along the driveway, drifts of Cleveland sage and deer grass in the main bed, a western redbud for spring color near the porch, and a flagstone path from the driveway to the front walk. Shredded bark mulch ties the beds together.",
   "zones": [
    {
     "where": "strip along the driveway",
-    "design": "a low border of 'Emerald Carpet' manzanita, with California poppies seeded between them for spring color"
+    "design": "a low border of 'Bee's Bliss' creeping sage, with California poppies seeded between them for spring color"
    },
    {
     "where": "main bed in front of the windows",
@@ -63,17 +63,17 @@
    "Shredded bark mulch, 3 inches deep",
    "Drip irrigation with a smart controller"
   ],
-  "care": "Water new plants deeply once a week for the first summer, then every two to three weeks. Cut back sage and fuchsia lightly in late fall; leave the manzanita and redbud unpruned except for dead wood.",
-  "phasing": "Phase 1, about $6,500–$13,500: remove the lawn, add drip irrigation, and plant the main bed in front of the windows and the redbud corner by the porch, with mulch throughout. Phase 2, about $3,700–$9,200, when the budget allows: the flagstone stepping path and the manzanita border along the driveway; those areas stay mulched until then.",
+  "care": "Water new plants deeply once a week for the first summer, then every two to three weeks. Cut back the sages and fuchsia lightly in late fall; leave the redbud unpruned except for dead wood.",
+  "phasing": "Phase 1, about $6,500–$13,500: remove the lawn, add drip irrigation, and plant the main bed in front of the windows and the redbud corner by the porch, with mulch throughout. Phase 2, about $3,700–$9,200, when the budget allows: the flagstone stepping path and the creeping sage border along the driveway; those areas stay mulched until then.",
   "plants": [
    {
-    "name": "Manzanita 'Emerald Carpet'",
+    "name": "Bee's Bliss sage",
     "water": "low",
-    "why": "Evergreen groundcover that stays low along the driveway"
+    "why": "Low gray-green groundcover with lavender spring flowers"
    },
    {
     "name": "Cleveland sage",
-    "water": "very low",
+    "water": "low",
     "why": "Fragrant purple flowers that bees love"
    },
    {
@@ -83,12 +83,12 @@
    },
    {
     "name": "Western redbud",
-    "water": "very low",
+    "water": "low",
     "why": "Magenta spring flowers on a small native tree"
    },
    {
     "name": "California fuchsia",
-    "water": "very low",
+    "water": "low",
     "why": "Red-orange late-summer flowers for hummingbirds"
    },
    {
@@ -140,8 +140,8 @@
   "version": 2,
   "plants": [
    {
-    "name": "Manzanita 'Emerald Carpet'",
-    "botanical_name": "Arctostaphylos 'Emerald Carpet'",
+    "name": "Bee's Bliss sage",
+    "botanical_name": "Salvia 'Bee's Bliss'",
     "quantity": 9,
     "container": "1 gallon",
     "mature_width_ft": 5,
@@ -246,8 +246,8 @@
   ],
   "worksheet": [
    {
-    "name": "Manzanita 'Emerald Carpet'",
-    "botanical_name": "Arctostaphylos 'Emerald Carpet'",
+    "name": "Bee's Bliss sage",
+    "botanical_name": "Salvia 'Bee's Bliss'",
     "water": "low",
     "each_sqft": 20,
     "quantity": 9,
@@ -257,7 +257,7 @@
    {
     "name": "Cleveland sage",
     "botanical_name": "Salvia clevelandii",
-    "water": "very low",
+    "water": "low",
     "each_sqft": 20,
     "quantity": 7,
     "total_sqft": 137,
@@ -275,7 +275,7 @@
    {
     "name": "Western redbud",
     "botanical_name": "Cercis occidentalis",
-    "water": "very low",
+    "water": "low",
     "each_sqft": 113,
     "quantity": 1,
     "total_sqft": 113,
@@ -284,7 +284,7 @@
    {
     "name": "California fuchsia",
     "botanical_name": "Epilobium canum",
-    "water": "very low",
+    "water": "low",
     "each_sqft": 7,
     "quantity": 5,
     "total_sqft": 35,

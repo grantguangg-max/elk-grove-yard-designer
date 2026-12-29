@@ -180,7 +180,7 @@ def test_mobile_homepage_copy():
     html = page("index.html")
     assert "Upload one photo. Get a personalized yard design, local plants and an estimated cost in about a minute." in html
     assert "hero-fine-wide" in html and "hero-fine-narrow" in html and "nav-more" in html
-    assert "pick them yourself, or let YardViz match you" in html
+    assert "Ask to be introduced to licensed local landscapers" in html
     css = page("styles.css")
     assert ".hero-fine-narrow" in css and ".nav-more" in css
 

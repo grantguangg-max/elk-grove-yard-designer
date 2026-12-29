@@ -21,7 +21,7 @@ def sent(aws, monkeypatch):
     monkeypatch.setattr(emails, "quote_request",
                         lambda to, name, req, design, before, after, reply_to: box["quotes"].append((to, req, design)))
     monkeypatch.setattr(emails, "quote_confirmation",
-                        lambda to, name, partners, match: box["confirmations"].append(to))
+                        lambda to, name, partners, match, joined=True: box["confirmations"].append(to))
     box["passes"] = []
     monkeypatch.setattr(emails, "pass_active",
                         lambda to, until, per_day, total=60: box["passes"].append((to, until, per_day)))

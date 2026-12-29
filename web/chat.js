@@ -35,10 +35,17 @@
 
   // Plain text with safe links: only http(s) URLs and yardviz.com paths become <a>.
   function rich(node, text) {
-    var re = /(https?:\/\/[^\s)]+|yardviz\.com\/[^\s),]*|grant@yardviz\.com)/g, last = 0, m;
+    var re = /(https?:\/\/[^\s)*]+|yardviz\.com\/[^\s),*]*|grant@yardviz\.com)|\*\*([^*\n]+)\*\*/g, last = 0, m;
     text = String(text);
     while ((m = re.exec(text))) {
       node.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (m[2]) {  // the answer's **bold**, which showed as asterisks (v28.5)
+        var strong = document.createElement("strong");
+        rich(strong, m[2]);
+        node.appendChild(strong);
+        last = re.lastIndex;
+        continue;
+      }
       var raw = m[0].replace(/[.,;:]+$/, "");
       var href = raw.indexOf("@") > 0 ? "mailto:" + raw : (raw.indexOf("http") === 0 ? raw : "https://" + raw);
       var a = el("a", { href: href, rel: "noopener" }, raw);
@@ -75,7 +82,7 @@
 
   function bubble(role, text) {
     var b = el("div", { className: "yvc-msg yvc-" + role });
-    rich(b, text);
+    rich(b, role === "assistant" ? String(text).replace(/^[ \t]*[*-][ \t]+/gm, "• ").replace(/^#+[ \t]+/gm, "") : text);
     log.appendChild(b);
     log.scrollTop = log.scrollHeight;
     return b;

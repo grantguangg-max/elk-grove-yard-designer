@@ -111,7 +111,7 @@ WHY = {
     "Deer grass": "Fine fountains of grass that move in the wind",
     "California fuchsia": "Orange-red flowers for hummingbirds in late summer",
     "Blue-eyed grass": "Small blue flowers in spring at the front of the bed",
-    "Pacific Mist manzanita": "A low, gray-green carpet",
+    "John Dourley manzanita": "Low, blue-green mounds all year",
     "Western redbud": "A small tree with pink flowers in early spring",
     "Blue Glow agave": "Sculptural blue rosettes, the accent of this style",
     "Blue grama": "Fine tufts of grass in neat groups",
@@ -137,9 +137,9 @@ FAMILY = ["Coreopsis", "Glossy abelia", "Coast rosemary", "Breeze dwarf mat rush
 PLANTS = {          # what the pictures show, from their own plans; each name is in the checked plant list, so its water use is known
     "light": {"california_native": NATIVE, "modern_low_maintenance": MODERN, "pollinator_cottage": [*FLOWERS, "Blanket flower"],
               "family_lawn_lite": [*FAMILY, "Dymondia"]},
-    "mid": {"california_native": [*NATIVE, "Pacific Mist manzanita"], "modern_low_maintenance": [*MODERN, "Breeze dwarf mat rush"],
+    "mid": {"california_native": [*NATIVE, "John Dourley manzanita"], "modern_low_maintenance": [*MODERN, "Breeze dwarf mat rush"],
             "pollinator_cottage": [*FLOWERS, "Blanket flower"], "family_lawn_lite": ["Crape myrtle", *FAMILY]},
-    "big": {"california_native": ["Western redbud", *NATIVE, "Pacific Mist manzanita"],
+    "big": {"california_native": ["Western redbud", *NATIVE, "John Dourley manzanita"],
             "modern_low_maintenance": [*MODERN, "Breeze dwarf mat rush"],
             "pollinator_cottage": ["Western redbud", *FLOWERS, "Blanket flower"], "family_lawn_lite": ["Western redbud", *FAMILY, "Dymondia"]},
 }
