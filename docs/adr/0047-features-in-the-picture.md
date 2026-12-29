@@ -16,4 +16,6 @@ Also changed: the size. Since ADR-0043 the photo check's size wins when the outl
 next door. Outlines that were cut at the lot line (ADR-0045) now keep their measured size: the same live yard measured 790 sq ft, the founder
 typed 800, and the page offered 270 to 360. One yard only.
 
-Not tried on a real picture yet. A picture that would have passed can now take a second or third drawing.
+Tried on 17 saved pictures, twice each, with the same answers both times. It was right about the live design (both missing). It took a fountain
+and a curved seat wall for a fire pit in two $30k+ samples, so the question now says what a fire pit is. An empty old concrete slab doesn't count as
+somewhere to sit, which is what is wanted when seating was asked for. No saved picture has a real fire pit, and only one yard has raised beds. A picture that would have passed can now take a second or third drawing.

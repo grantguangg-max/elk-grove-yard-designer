@@ -1214,7 +1214,8 @@ def look(photo, image, prefs, plants=None):
         # v28.3: always the same list, so that it doesn't tell what was asked for.
         ('"things": a JSON object with exactly these keys, for what is in the yard in image 2: "' + '", "'.join(
             w for words in SEEN_FEATURES.values() for w in words) + '". The value says where it is, in 2 to 6 words, or is "" if you see '
-           "none. Most yards have few of them. What stands on the porch of the house doesn't count.\n" if asked_to_see(prefs) else "") +
+           "none. Most yards have few of them. What stands on the porch of the house doesn't count. "
+           "A fire pit is a ring, bowl or box made to hold a fire: a fountain, a water bowl, a planter or a curved seat wall is not one.\n" if asked_to_see(prefs) else "") +
         '"new_tree": true if image 2 has a tree that is not in image 1, also a young or multi-trunk one.\n'
         '"lawn": true if image 2 has mowed lawn of at least a few square feet in the yard, also when it lies in the shade of a tree.\n'
         + ('"built": a JSON object with each of these things of image 1 as a key, in exactly these words: ' + "; ".join(built)
