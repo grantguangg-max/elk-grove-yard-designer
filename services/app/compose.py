@@ -85,9 +85,9 @@ NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
 STRIP_LONG, STRIP_THICK, STRIP_FULL = 0.08, 0.017, 0.9
 # A correction of a finished drawing may take a few plants away, not the garden: the share of what the first drawing changed in the yard that
 # looks like the photo again after the correction. 38 saved corrections: 0.59, 0.71 and 0.94 for three emptied ones, up to 0.12 for 33 good
-# ones. A fourth was emptied down to mulch on a yard of bare dirt (0.06), so the green that is gone counts too: 0.53 to 0.63 there and in
-# two of the others, up to 0.18 in the good ones.
-EMPTIED, GREEN_LOST, EMPTIED_CELLS = 0.50, 0.35, 400
+# ones. A fourth was emptied down to mulch on a yard of bare dirt (0.06), so the green that is gone counts too: 0.53 there, 0.71
+# and 0.63 in two of the others, up to 0.25 in the good ones. A small garden has few green cells (about 300).
+EMPTIED, GREEN_LOST, EMPTIED_CELLS, GREEN_CELLS = 0.50, 0.35, 400, 200
 GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
@@ -370,7 +370,7 @@ def emptied(base, before_jpeg, after_jpeg, yard_polygons, next_door=()):
     green = ImageChops.darker(new, _green(before))
     greens = _count(green)
     return (round(_count(ImageChops.subtract(new, _changed(a, after))) / cells, 3) if cells >= EMPTIED_CELLS else None,
-            round(_count(ImageChops.subtract(green, _green(after))) / greens, 3) if greens >= EMPTIED_CELLS else None)
+            round(_count(ImageChops.subtract(green, _green(after))) / greens, 3) if greens >= GREEN_CELLS else None)
 
 
 def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=(), front_walks=()):

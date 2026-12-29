@@ -22,7 +22,7 @@ on as a mistake to fix. So:
 - Taking plants off the neighbor's ground says that everything on the homeowner's side stays.
 - `compose.emptied` measures how much of the first drawing's garden turned back into the photo. Over half fails, and so does losing
   more than 35% of its green (mulch where bare dirt was doesn't look like the photo). Such a picture is never shown instead of the one it was made
-  from. On 38 saved corrections the first number caught three of four emptied ones and none of 33 good ones; the second closes the gap. Four bad
+  from. On 38 saved corrections the first number caught three of four emptied ones and none of 33 good ones; the second caught the fourth, and none of the good ones either. Four bad
   cases is little: silver and purple plants count poorly as green.
 
 The site said a design takes "about a minute". The last 20 took 72 seconds at the median and up to 114, so it now says "a minute or two".
