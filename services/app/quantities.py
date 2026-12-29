@@ -51,6 +51,24 @@ def listed(plant):
     return next((p for p in plant_list.catalog() if keys & {plant_list._key(p["name"]), plant_list._key(p["botanical"])}), None)
 
 
+PREVIEW_TYPES = {"shrub", "perennial", "grass", "groundcover"}
+PREVIEW_WIDTH = (1.5, 5)          # a plant sold in a 1 gallon pot, and not dozens of tiny ones
+
+
+def preview(plants, prefs, features_out=()):
+    """One plant's row of the shopping list, before there is a list: free to show, and no model is asked (ADR-0059). The plants to buy
+    share the beds equally here. The list keeps this row as it is when it is made, so a Pass holder finds the same number."""
+    beds = bed_sqft(prefs or {}, features_out)
+    known = [(p, listed(p)) for p in plants]
+    sharing = [p for p, ours in known if not (ours and ours["type"] in BY_HAND | ACCENT) and not is_tree(p.get("name"))]
+    for p, ours in known:
+        if beds and p in sharing and not p.get("chosen") and ours and ours["type"] in PREVIEW_TYPES and PREVIEW_WIDTH[0] <= ours["width"] <= PREVIEW_WIDTH[1]:
+            each = math.pi * (ours["width"] / 2) ** 2
+            return {"name": p["name"], "quantity": min(MOST, max(1, int(round(FILL * beds / len(sharing) / each)))), "container": "1 gallon",
+                    "spacing_ft": ours["width"], "bed_sqft": beds}
+    return None
+
+
 def sized(shop, prefs, features_out=()):
     """The saved list with the quantities that fill this yard's beds. Worked out each time it is shown, so it always follows the
     design's own size, and lists saved before this get it too without asking the model again."""
@@ -73,6 +91,12 @@ def sized(shop, prefs, features_out=()):
             if ours and ours["type"] in ACCENT:
                 accents.append(row)
     target = FILL * beds
+    shown = shop.get("preview") or {}
+    for r in [r for r in fill if r.get("name") == shown.get("name")] if len(fill) > 1 else []:
+        r.update(quantity=int(shown["quantity"]), container=shown["container"])        # what the free page said (ADR-0059)
+        target = max(0, target - _cover([r]))
+        fill.remove(r)
+        accents = [a for a in accents if a is not r]
     scale = target / _cover(fill) if fill else 1
     if len(accents) < len(fill):                # else there is nothing to put between them
         for r in accents:
