@@ -1,5 +1,5 @@
 // Printable plan for Project Pass holders (ADR-0016). Plain JavaScript.
-// Reads /api/designs/<id>/plan and lays it out on two printed pages.
+// Reads /api/designs/<id>/plan and lays it out for printing.
 (function () {
   "use strict";
   // From the City's terms, checked December 26, 2026 (ADR-0033).
@@ -104,6 +104,8 @@
     (shop.materials || []).forEach(function (mt) { $("#pl-mats").appendChild(row([mt.item, num(mt.quantity) + " " + (mt.unit || "")])); });
     $("#pl-mats-table").hidden = !(shop.materials || []).length;
     (shop.tips || []).forEach(function (t) { $("#pl-tips").appendChild(el("li", t)); });
+
+    window.YardVizHowTo.render($("#pl-howto"), p);
 
     var box = $("#pl-rebate");
     // v24.1: after the City's Feb 28, 2027 deadline, say so before any figure.
