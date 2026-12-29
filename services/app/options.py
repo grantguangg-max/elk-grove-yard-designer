@@ -195,7 +195,8 @@ def walkway_line(prefs):
                 "concrete pavers), with clean edging. Keep it clear of plants, boulders and turf.")
     return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
             "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
-            "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. It splits the "
+            "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Its upper end is centered on the "
+            "front door and no wider than the porch opening, never off to one side. It splits the "
             "planting into beds on each side and stays clear of plants, boulders and turf.")
 
 

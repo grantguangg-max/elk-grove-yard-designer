@@ -185,3 +185,7 @@ def test_nothing_new_by_the_trunk_of_an_oak():
 def test_the_brief_leaves_a_ring_around_an_oak():
     assert "That empty ring" in worker.gemini_instruction(back(), {}, plants={"keep": ["Large oak tree"]})
     assert "That empty ring" not in worker.gemini_instruction(back(), {}, plants={"keep": ["small shrub"]})
+
+
+def test_a_new_walk_lines_up_with_the_front_door():
+    assert "centered on the front door" in options.walkway_line({"area": "front", "features": ["path_walkway"]})
