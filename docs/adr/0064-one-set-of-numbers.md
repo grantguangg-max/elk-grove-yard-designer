@@ -9,6 +9,7 @@ fountain that takes about 0.1, six Lomandra in the plan's words and twelve on th
 - **Loose materials** (gravel, river rock, decomposed granite, mulch) are worked out from an area and a depth, with 10% spare for everything but mulch, which
   already rounds up. The area comes from the item's own words (a 6-foot circle, 80 sq ft), else from the feature it is for, else the beds. The list shows the area and depth.
   What can't be worked out (edging, stone for a wall) says "a first guess: measure before you buy".
+  With two mulches, only one covers the beds; the other gets the ground it names, or an amount per 100 sq ft (a street strip was given mulch for the whole yard).
 - **Plant counts** are only on the shopping list. A plant called by part of its name ("six Lomandra", "8 clipped Westringia") and pot sizes are taken out of the plan's words
   too. A tip about extra plants is written from the list's own number.
 - **Width.** A plant is recognized by a nickname that only it has, so "Lomandra 'Katrinus Deluxe'" gets our 3.5 ft. 'Little Ollie' olive (6 by 6 ft: Monrovia; UC Master Gardeners

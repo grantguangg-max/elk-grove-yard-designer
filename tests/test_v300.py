@@ -76,3 +76,13 @@ def test_the_page_says_where_the_cost_comes_from():
     js = (WEB / "plan.js").read_text()
     assert "still comes from the photo, not from your measurements" in js and "mt.note" in js
     assert "noValidate" in (WEB / "plantmap.js").read_text()
+
+
+def test_two_mulches_never_both_cover_all_the_beds():
+    """A cottage yard listed bark for the beds and granite for the parkway strip, and got 6.5 cubic yards of each."""
+    rows = [{"item": "Decomposed granite mulch, 3 inches deep for parkway strip", "quantity": 2, "unit": "cubic yards"}, {"item": "Bark mulch, 3 inches deep", "quantity": 5, "unit": "cubic yards"}]
+    strip, bark = quantities.materials(rows, {"features": []}, [], 673)
+    assert bark["quantity"] == 6.5 and strip["quantity"] == 1.0
+    assert strip["note"] == "for about 100 sq ft, 3 in deep: measure your own and order to match"
+    alone = quantities.materials(rows[:1], {"features": []}, [], 673)[0]
+    assert alone["quantity"] == 6.5

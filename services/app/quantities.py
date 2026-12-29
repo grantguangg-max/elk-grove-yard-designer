@@ -139,6 +139,7 @@ def _cover(rows):
 
 # Loose materials by the cubic yard. The model asked for 1.5 cubic yards of gravel for a fountain that takes 0.1 (ADR-0064).
 GRAVEL = re.compile(r"\b(?:gravel|pebbles?|river ?rock|cobbles?|crushed (?:rock|stone)|decomposed granite|dg|sand|road ?base|aggregate)\b", re.IGNORECASE)
+STRIP = re.compile(r"\b(?:parkway|curb|street|sidewalk|hell ?strip|strip)\b", re.IGNORECASE)
 SPARE = 1.10                     # 10% more than the sum: some is lost, and the ground is never flat
 FOR = (("fountain", r"fountain|water feature|basin"), ("fire_pit", r"fire ?pit"), ("patio_seating", r"patio|seating|terrace"),
        ("path_walkway", r"path|walk|walkway|stepping"), ("vegetable_beds", r"raised bed|vegetable"))
@@ -172,11 +173,20 @@ def materials(rows, prefs, features_out, beds):
     loose = [str(m.get("item")) for m in rows if GRAVEL.search(str(m.get("item"))) and not MULCH.search(str(m.get("item")))]
     # Mulch, or a second gravel, and nobody can say which of them covers the beds.
     covered = any(MULCH.search(str(m.get("item"))) for m in rows) or sum(_ground(i, features, beds, True) is None for i in loose) > 1
+    mulches, main = [str(m.get("item")) for m in rows if MULCH.search(str(m.get("item"))) and "yard" in str(m.get("unit")).lower()], None
+    if len(mulches) > 1:         # two mulches never both cover all the beds: the first without a place of its own does
+        main = next((i for i in mulches if not STRIP.search(i) and _ground(i, features, beds, True) is None), mulches[0])
     for m in rows:
         item, unit = str(m.get("item")), str(m.get("unit")).lower()
         deep = DEPTH.search(item)
         if MULCH.search(item) and "yard" in unit:
             inches = min(6.0, max(1.0, float(deep[1]))) if deep else 3.0
+            if main and item != main:
+                ground = None if STRIP.search(item) else _ground(item, features, beds, True)
+                sqft = max(1, int(round(ground[0]))) if ground else 100
+                out.append({**m, "quantity": cubic_yards(sqft, inches), "note": f"for about {sqft:,} sq ft{' of ' + ground[1] if ground and ground[1] else ''}, {inches:g} in deep"
+                            + ("" if ground else ": measure your own and order to match")})
+                continue
             out.append({**m, "quantity": math.ceil(beds * inches / 324 * 2) / 2, "note": f"for about {beds:,} sq ft, {inches:g} in deep"})
             continue
         ground = _ground(item, features, beds, covered) if GRAVEL.search(item) and ("yard" in unit or "ton" in unit) else None
