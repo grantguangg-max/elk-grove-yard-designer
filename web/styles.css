@@ -1262,3 +1262,92 @@ body.pros .nav .pill { background: var(--green); }
 }
 @media (min-width: 721px) and (max-width: 1040px) { .nav .nav-more { display: none; } .nav { gap: 20px; } }
 .quote-shares { margin: 4px 0 0; }
+
+/* v29.6: the shopping list and guide as cards and drawings (ADR-0061) */
+.pg-plants, .pg-mats, .pg-steps, .pg-facts, .pg-buy { list-style: none; margin: 0; padding: 0; }
+.pg-progress { margin: 0 0 14px; color: var(--muted); font-size: 0.92rem; }
+#pl-doc input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: var(--green); flex: none; cursor: pointer; }
+.pg-plants { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 14px; }
+.pg-plants > li { position: relative; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; padding-bottom: 12px; font-size: 0.86rem; line-height: 1.45; }
+.pg-plants > li > input { position: absolute; top: 10px; right: 10px; }
+.pg-plants > li:has(input:checked), .pg-mats li:has(input:checked) { background: var(--soft); }
+.pg-plants > li:has(input:checked) .pg-pic svg { opacity: 0.45; }
+.pg-pic { position: relative; background: var(--soft); padding: 12px 12px 0; }
+.pg-pic svg { display: block; height: 118px; margin: 0 auto; }
+.pg-qty { position: absolute; left: 12px; top: 8px; font-size: 1.5rem; font-weight: 800; color: var(--green-dark); letter-spacing: -0.02em; }
+.pg-plants h4 { margin: 12px 14px 4px; font-size: 1rem; line-height: 1.25; }
+.pg-plants h4 .pl-bot { font-weight: 400; margin-top: 2px; }
+.pg-plants p { margin: 0 14px 8px; color: var(--text); }
+.pg-facts { margin: 0 14px; }
+.pg-facts li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); }
+.pg-facts span { color: var(--muted); }
+.pg-facts strong { text-align: right; font-weight: 700; }
+.pg-mats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; margin-bottom: 14px; font-size: 0.9rem; }
+.pg-mats li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); line-height: 1.35; }
+.pg-mats svg { width: 38px; flex: none; }
+.pg-mats span { flex: 1; }
+.pg-mats strong { text-align: right; }
+.pg-tip { margin: 8px 0; padding: 9px 14px; background: var(--sun-soft); color: var(--sun-ink); border-radius: 10px; font-size: 0.88rem; line-height: 1.45; }
+.pg-tip strong { margin-right: 4px; }
+.pg-tip ul { margin: 2px 0 0; padding-left: 18px; }
+.pg-icon { width: 44px; height: 44px; flex: none; }
+.pg-phase { margin: 0 0 22px; }
+#pl-doc .pg-phase h3, #pl-howto > h3 { font-size: 1.12rem; margin: 22px 0 8px; }
+.pg-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.pg-steps > li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.pg-steps > li > div { min-width: 0; flex: 1; }
+.pg-steps h4, .pg-edges h4 { margin: 0 0 2px; font-size: 0.98rem; line-height: 1.35; }
+.pg-steps p, .pg-edges p { margin: 0; font-size: 0.89rem; line-height: 1.5; color: var(--text); }
+.pg-steps > li:has(> input:checked) h4 { text-decoration: line-through; color: var(--muted); }
+.pg-more summary { cursor: pointer; color: var(--green); font-weight: 700; font-size: 0.88rem; padding: 6px 0; }
+.pg-more p { margin: 6px 0; }
+.pg-more svg { display: block; width: 100%; max-width: 300px; border-radius: 10px; margin: 4px 0 8px; }
+.pg-cover { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: center; }
+.pg-cover ul { margin: 0; padding-left: 16px; font-size: 0.82rem; line-height: 1.5; }
+.pg-picker { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-chips button { font: inherit; font-size: 0.88rem; font-weight: 700; padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--field); background: #fff; color: var(--ink); cursor: pointer; }
+.pg-chips button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.pg-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center; margin: 16px 0; }
+.pg-panel svg { display: block; width: 100%; border-radius: 10px; background: var(--soft); }
+.pg-panel p { margin: 0 0 6px; font-size: 0.92rem; }
+.pg-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pg-name > strong { font-size: 1.1rem; }
+.pg-name .pl-inplan { margin: 0; }
+.pg-effort { color: var(--muted); font-size: 0.84rem; }
+#pl-doc .pg-know { color: var(--muted); }
+.pg-sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 0.9rem; font-weight: 700; }
+.pg-sizes label > span { display: block; margin-bottom: 6px; }
+.pg-sizes input { width: 100%; accent-color: var(--green); }
+.pg-sizes select { font: inherit; font-weight: 400; width: 100%; padding: 7px 10px; border: 1px solid var(--field); border-radius: 10px; background: #fff; }
+.pg-need { margin: 14px 0 6px; font-size: 0.9rem; font-weight: 700; }
+.pg-buy { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.pg-buy li { display: grid; font-size: 0.86rem; color: var(--muted); }
+.pg-buy strong { font-size: 1.2rem; color: var(--green-dark); }
+.pg-edges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.pg-edges svg { display: block; width: 100%; border-radius: 10px; background: var(--soft); margin-bottom: 8px; }
+.pg-edges p { font-size: 0.84rem; }
+.pg-pro { margin: 14px 0 0; padding: 10px 14px; background: var(--clay-soft); border-radius: 10px; font-size: 0.89rem; }
+@media (max-width: 700px) {
+  .pg-steps, .pg-mats, .pg-panel, .pg-sizes { grid-template-columns: 1fr; }
+  .pg-plants { grid-template-columns: 1fr; }
+  .pg-edges { grid-template-columns: 1fr 1fr; }
+}
+@media print {
+  .pg-plants > li, .pg-mats li, .pg-steps > li, .pg-picker, .pg-edges > div, .pg-tip, .pg-pro { break-inside: avoid; }
+  .pg-phase h3, #pl-howto > h3 { break-after: avoid; }
+  .pg-chips, .pg-sizes select, .pg-sizes input, .pg-more summary { display: none; }
+  details::details-content { content-visibility: visible; block-size: auto; }
+  .pg-plants { gap: 8px; }
+  .pg-plants > li { font-size: 0.72rem; padding-bottom: 6px; line-height: 1.35; }
+  .pg-pic svg { height: 74px; }
+  .pg-plants h4 { margin: 6px 10px 2px; font-size: 0.85rem; }
+  .pg-plants p { margin: 0 10px 4px; }
+  .pg-facts { margin: 0 10px; }
+  .pg-facts li { padding: 2px 0; }
+  .pg-mats li { padding: 4px 0; }
+  .pg-steps > li { padding: 7px 0; }
+  .pg-phase { margin-bottom: 8px; }
+  .pg-more svg { max-width: 200px; }
+  .pg-icon { width: 32px; height: 32px; }
+}

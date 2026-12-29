@@ -146,7 +146,14 @@
     "container": "1 gallon",
     "mature_width_ft": 6.0,
     "where": "driveway strip",
-    "spacing_ft": 6.0
+    "spacing_ft": 6.0,
+    "look": {
+     "kind": "groundcover",
+     "leaf": "gray",
+     "flower": "purple",
+     "spike": false,
+     "months": "April to June"
+    }
    },
    {
     "name": "Cleveland sage",
@@ -155,7 +162,14 @@
     "container": "5 gallon",
     "mature_width_ft": 5.0,
     "where": "main bed, front",
-    "spacing_ft": 5.0
+    "spacing_ft": 5.0,
+    "look": {
+     "kind": "shrub",
+     "leaf": "gray",
+     "flower": "purple",
+     "spike": true,
+     "months": "May to June"
+    }
    },
    {
     "name": "Deer grass",
@@ -164,7 +178,14 @@
     "container": "1 gallon",
     "mature_width_ft": 4.0,
     "where": "main bed, back",
-    "spacing_ft": 4.0
+    "spacing_ft": 4.0,
+    "look": {
+     "kind": "grass",
+     "leaf": "gray",
+     "flower": "tan",
+     "spike": true,
+     "months": "August to October"
+    }
    },
    {
     "name": "Western redbud",
@@ -172,7 +193,14 @@
     "quantity": 1,
     "container": "15 gallon",
     "mature_width_ft": 12.0,
-    "where": "corner by the porch"
+    "where": "corner by the porch",
+    "look": {
+     "kind": "tree",
+     "leaf": "blue",
+     "flower": "pink",
+     "spike": false,
+     "months": "March to April"
+    }
    },
    {
     "name": "California fuchsia",
@@ -181,7 +209,14 @@
     "container": "1 gallon",
     "mature_width_ft": 3.0,
     "where": "under the redbud",
-    "spacing_ft": 3.0
+    "spacing_ft": 3.0,
+    "look": {
+     "kind": "perennial",
+     "leaf": "gray",
+     "flower": "red",
+     "spike": true,
+     "months": "August to October"
+    }
    },
    {
     "name": "California poppy",
@@ -189,7 +224,14 @@
     "quantity": 1,
     "container": "seed",
     "mature_width_ft": 1.0,
-    "where": "driveway strip, scattered"
+    "where": "driveway strip, scattered",
+    "look": {
+     "kind": "annual",
+     "leaf": "blue",
+     "flower": "orange",
+     "spike": false,
+     "months": "March to June"
+    }
    }
   ],
   "materials": [
