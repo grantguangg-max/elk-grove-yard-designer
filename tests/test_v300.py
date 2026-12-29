@@ -74,7 +74,7 @@ def test_features_take_their_ground_off_measured_beds():
 
 def test_the_page_says_where_the_cost_comes_from():
     js = (WEB / "plan.js").read_text()
-    assert "still comes from the photo, not from your measurements" in js and "mt.note" in js
+    assert "The ballpark cost follows them too." in js and "mt.note" in js
     assert "noValidate" in (WEB / "plantmap.js").read_text()
 
 

@@ -17,7 +17,7 @@ fountain that takes about 0.1, six Lomandra in the plan's words and twelve on th
   the least. The list then asks for fewer plants.
 - **Water.** WUCOLS rates the olive with all its cultivars, low in Region 2, so the olive counts for the rebate. Older designs get the rating when they are shown.
 - **Measured beds.** A fountain, wall, patio or fire pit takes its ground off the measured beds too. The page says that the ballpark cost still comes from the photo, and
-  whether the measured beds are larger or smaller. The price itself doesn't change with the tape measure: that would be a different estimate, for Grant to decide.
+  whether the measured beds are larger or smaller. The price itself doesn't change with the tape measure: that would be a different estimate, for Grant to decide. (Decided the same day: ADR-0066.)
 - The measurement form gives one message for a wrong width (10 to 200 ft). On a phone the plan's top bar scrolls away.
 
 ## Limits

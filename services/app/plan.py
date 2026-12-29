@@ -462,7 +462,11 @@ def is_front(prefs):
 
 def full_plan(design, beds=None):
     shop = shopping(design, beds)
-    prefs = design.get("prefs") or {}
+    prefs, cost = design.get("prefs") or {}, design.get("estimate") or {}
+    priced = bool(prefs.get("sqft")) and prefs.get("style") in estimate.STYLE_RATES
+    sized = prefs
+    if beds and priced and cost and shop.get("bed_sqft"):       # the price, the lawn and the rebate figures follow the tape too (ADR-0066)
+        sized, cost = estimate.measured_prefs(prefs, shop["bed_sqft"]), estimate.measured(prefs, shop["bed_sqft"], cost)
     before = design.get("before_key") or design.get("clean_key")
     stamp = design["pk"][7:15]
     return {
@@ -471,14 +475,14 @@ def full_plan(design, beds=None):
         "expires_at": design.get("expires_at"),
         "prefs": prefs,
         "analysis": public_analysis(design),
-        "estimate": design.get("estimate") or {},
-        "estimate_parts": estimate.parts(prefs, design.get("estimate")) if prefs.get("sqft") and prefs.get("style") in estimate.STYLE_RATES else [],
+        "estimate": cost,
+        "estimate_parts": estimate.parts(sized, cost or None) if priced else [],
         "image_size": design.get("image_size"),
         "before_url": _presign(before),
         "after_url": _presign(design["design_key"]),
         "download_before": _presign(before, f"yardviz-{stamp}-before.jpg"),
         "download_after": _presign(design["design_key"], f"yardviz-{stamp}-design.jpg"),
         "shopping": {**shop, "plants": [{**p, "look": plant_facts.drawing(p.get("name"))} for p in shop.get("plants") or []]},
-        "rebate": rebate(design, shop),
+        "rebate": rebate({**design, "prefs": sized}, shop),
         "seen": map_spots.saved(design),
     }

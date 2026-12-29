@@ -122,7 +122,7 @@ def test_the_plan_page_can_ask_for_the_measured_beds(sent, model):
     ask = lambda query: json.loads(call(api, "GET /api/designs/{id}/plan", cookies=cookies, path={"id": design_id}, query=query)["body"])
     usual, measured = ask(None), ask({"beds": "3000"})
     assert measured["shopping"]["bed_sqft"] == 3000 != usual["shopping"]["bed_sqft"]
-    assert measured["estimate"] == usual["estimate"] and measured["rebate"]["grass_sqft"] == usual["rebate"]["grass_sqft"]
+    assert measured["estimate"]["low"] > usual["estimate"]["low"] and measured["rebate"]["grass_sqft"] > usual["rebate"]["grass_sqft"]      # ADR-0066
     for p, w in zip(measured["shopping"]["plants"], measured["rebate"]["worksheet"]):
         assert p["quantity"] == w["quantity"]
     assert ask({"beds": "lots"})["shopping"] == usual["shopping"]                    # and nothing about it was saved

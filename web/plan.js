@@ -61,7 +61,7 @@
     var lab = (p.prefs && p.prefs.labels) || {}, a = p.analysis || {}, e = p.estimate || {}, shop = p.shopping || {}, reb = p.rebate || {};
     document.title = (lab.area || "Yard") + " plan: " + (lab.style || "") + " — YardViz";
     $("#pl-title").textContent = (lab.area || "Yard") + ": " + (lab.style || "");
-    $("#pl-meta").textContent = ["About " + Number(p.prefs.sqft).toLocaleString() + " sq ft", "Budget: " + (lab.budget || "—"),
+    $("#pl-meta").textContent = ["About " + Number(p.prefs.sqft).toLocaleString() + " sq ft" + (e.measured ? " in the photo, " + Number(shop.bed_sqft).toLocaleString("en-US") + " sq ft of beds measured" : ""), "Budget: " + (lab.budget || "—"),
       "Made " + new Date(p.created_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })].join(" · ");
     $("#pl-before").src = p.before_url;
     $("#pl-after").src = p.after_url;
@@ -89,7 +89,9 @@
     (p.estimate_parts || []).forEach(function (part) { $("#pl-parts").appendChild(row([part.label, money(part.low) + " – " + money(part.high)])); });
     var sum = function (key) { return (p.estimate_parts || []).reduce(function (n, part) { return n + part[key]; }, 0); };
     var rounded = (p.estimate_parts || []).length > 1 && (sum("low") !== e.low || sum("high") !== e.high);
-    $("#pl-cost-note").textContent = (rounded ? "Each line is rounded, so together they can differ a little from the total. " : "") + (e.note || "");
+    // The page's words about a first phase are the plan's own, written for the photo's price.
+    if (e.measured && !a.phasing) { $("#pl-budget").textContent = budgetText.replace(", so the plan below starts with a first phase", ""); }
+    $("#pl-cost-note").textContent = (e.measured && e.photo_low ? "This follows the beds you measured. From the photo alone it was " + money(e.photo_low) + " – " + money(e.photo_high) + ", and your design page still shows that. " : "") + (rounded ? "Each line is rounded, so together they can differ a little from the total. " : "") + (e.note || "");
     $("#pl-care").textContent = a.care || "";
     if (a.phasing) { $("#pl-phasing").hidden = false; $("#pl-phasing").textContent = "Doing it in phases: " + a.phasing; }
 
@@ -119,7 +121,7 @@
       $("#pl-plants").appendChild(li);
     });
     $("#pl-beds").textContent = shop.bed_sqft ? (!sample && beds ? "Quantities follow your own measurements: about " : "Quantities are worked out for about ") + Number(shop.bed_sqft).toLocaleString("en-US") +
-      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost still comes from the photo, not from your measurements" + (shop.photo_bed_sqft ? (Math.max(beds / shop.photo_bed_sqft, shop.photo_bed_sqft / beds) > 2.5 ? ". The photo's guess was far off. With " : ", which put the beds at about " + Number(shop.photo_bed_sqft).toLocaleString("en-US") + " sq ft. With ") + (beds > shop.photo_bed_sqft ? "more ground to plant, expect it to cost more" : "less ground to plant, it may cost less") : "") + "." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." : "";
+      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost follows them too." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." : "";
     $("#pl-beds").hidden = !shop.bed_sqft;
     (shop.materials || []).forEach(function (mt) {
       var li = el("li"); li.appendChild(art.material(mt.item));
