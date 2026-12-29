@@ -68,15 +68,19 @@
       <!-- Page 2 -->
       <section class="pl-page pl-break">
         <h2 class="pl-h2-big">DIY shopping list</h2>
-        <table class="pl-table">
-          <thead><tr><th>Plant</th><th>Qty</th><th>Pot size</th><th>Grows to</th><th>Water</th><th>Where</th></tr></thead>
-          <tbody id="pl-plants"></tbody>
-        </table>
-        <table class="pl-table pl-mats" id="pl-mats-table">
-          <thead><tr><th>Material</th><th>Amount</th></tr></thead>
-          <tbody id="pl-mats"></tbody>
-        </table>
-        <ul class="pl-tips" id="pl-tips"></ul>
+        <p class="pg-progress" id="pl-count"></p>
+        <ul class="pg-plants" id="pl-plants"></ul>
+        <p class="pl-fine" id="pl-beds" hidden></p>
+        <div id="pl-mats-box">
+          <h3>Materials</h3>
+          <ul class="pg-mats" id="pl-mats"></ul>
+        </div>
+        <div id="pl-tips"></div>
+      </section>
+
+      <section class="pl-page pl-break">
+        <h2 class="pl-h2-big">Build it yourself</h2>
+        <div id="pl-howto"></div>
       </section>
 
       <section class="pl-page pl-break">
@@ -90,6 +94,8 @@
     </article>
   </main>
   <script src="/signout.js" defer></script>
+  <script src="/plantart.js" defer></script>
+  <script src="/howto.js" defer></script>
   <script src="/plan.js" defer></script>
 </body>
 </html>

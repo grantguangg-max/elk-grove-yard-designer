@@ -1,5 +1,5 @@
 // Printable plan for Project Pass holders (ADR-0016). Plain JavaScript.
-// Reads /api/designs/<id>/plan and lays it out on two printed pages.
+// Reads /api/designs/<id>/plan and lays it out for printing.
 (function () {
   "use strict";
   // From the City's terms, checked December 26, 2026 (ADR-0033).
@@ -92,18 +92,48 @@
     $("#pl-care").textContent = a.care || "";
     if (a.phasing) { $("#pl-phasing").hidden = false; $("#pl-phasing").textContent = "Doing it in phases: " + a.phasing; }
 
-    var water = {};
-    (a.plants || []).forEach(function (pl) { water[pl.name] = pl.water; });
-    (shop.plants || []).forEach(function (pl) {
-      var nm = document.createElement("span");
-      nm.appendChild(document.createTextNode(pl.name));
-      if (pl.botanical_name) { nm.appendChild(el("span", pl.botanical_name, "pl-bot")); }
-      $("#pl-plants").appendChild(row([nm, num(pl.quantity), pl.container, num(pl.mature_width_ft) + " ft wide", water[pl.name] || "", pl.where || ""]));
+    var known = {}, tick = window.YardVizHowTo.ticks(p.id || "sample"), art = window.YardVizArt, buys = shop.plants || [], bought = [];
+    (a.plants || []).forEach(function (pl) { known[pl.name] = pl; });
+    function shopped() {
+      var n = bought.filter(function (b) { return b.checked; }).length, total = buys.reduce(function (t, pl) { return t + (pl.container === "seed" ? 0 : Number(pl.quantity) || 0); }, 0);
+      $("#pl-count").textContent = n ? n + " of " + bought.length + " things bought." : total + " plants" + (shop.bed_sqft ? " for about " + Number(shop.bed_sqft).toLocaleString("en-US") + " sq ft of beds" : "") + ". Tick things off as you buy them.";
+    }
+    function pick(name) { var b = tick("buy-" + name, "Bought: " + name, shopped); bought.push(b); return b; }
+    buys.forEach(function (pl) {
+      var li = el("li"), pic = el("div", null, "pg-pic"), of = known[pl.name] || {}, look = pl.look || {}, facts = el("ul", null, "pg-facts");
+      pic.appendChild(art.plant(look));
+      pic.appendChild(el("span", pl.container === "seed" ? "Seed" : "× " + num(pl.quantity), "pg-qty"));
+      li.appendChild(pic);
+      var head = el("h4"); head.appendChild(document.createTextNode(pl.name)); if (pl.botanical_name) { head.appendChild(el("span", pl.botanical_name, "pl-bot")); }
+      li.appendChild(head);
+      if (of.why) { li.appendChild(el("p", of.why)); }
+      [["Buy", pl.container === "seed" ? (Number(pl.quantity) === 1 ? "1 packet" : num(pl.quantity) + " packets") : pl.container],
+       pl.spacing_ft ? ["Space", num(pl.spacing_ft) + " ft apart"] : ["Grows", num(pl.mature_width_ft) + " ft wide"],
+       ["Water", of.water], ["Flowers", look.months], ["Goes in", pl.where]].forEach(function (f) {
+        if (!f[1]) { return; }
+        var x = el("li"); x.appendChild(el("span", f[0])); x.appendChild(el("strong", f[1])); facts.appendChild(x);
+      });
+      li.appendChild(facts);
+      li.appendChild(pick(pl.name));
+      $("#pl-plants").appendChild(li);
     });
-    if (!(shop.plants || []).length) { $("#pl-plants").appendChild(row(["No plants listed for this design.", "", "", "", "", ""])); }
-    (shop.materials || []).forEach(function (mt) { $("#pl-mats").appendChild(row([mt.item, num(mt.quantity) + " " + (mt.unit || "")])); });
-    $("#pl-mats-table").hidden = !(shop.materials || []).length;
-    (shop.tips || []).forEach(function (t) { $("#pl-tips").appendChild(el("li", t)); });
+    $("#pl-beds").textContent = shop.bed_sqft ? "Quantities are worked out for about " + Number(shop.bed_sqft).toLocaleString("en-US") +
+      " sq ft of beds, so full-grown plants fill most of them. The ballpark cost comes from the size of the yard too, and leaves room for this many plants. Measure your beds before you buy: a bed half that size needs half the plants. Spacing is from the center of one plant to the center of the next." : "";
+    $("#pl-beds").hidden = !shop.bed_sqft;
+    (shop.materials || []).forEach(function (mt) {
+      var li = el("li"); li.appendChild(art.material(mt.item));
+      li.appendChild(el("span", mt.item)); li.appendChild(el("strong", num(mt.quantity) + " " + (mt.unit || ""))); li.appendChild(pick(mt.item));
+      $("#pl-mats").appendChild(li);
+    });
+    $("#pl-mats-box").hidden = !(shop.materials || []).length;
+    if (buys.length) { shopped(); } else { $("#pl-count").textContent = "No plants listed for this design."; }
+    if ((shop.tips || []).length) {
+      var tips = el("ul");
+      shop.tips.forEach(function (t) { tips.appendChild(el("li", t)); });
+      $("#pl-tips").className = "pg-tip"; $("#pl-tips").appendChild(el("strong", "Pro tips")); $("#pl-tips").appendChild(tips);
+    }
+
+    window.YardVizHowTo.render($("#pl-howto"), p, tick);
 
     var box = $("#pl-rebate");
     // v24.1: after the City's Feb 28, 2027 deadline, say so before any figure.
@@ -189,5 +219,9 @@
     });
   }
 
+  // On paper there is nothing to tap, so every detail is open.
+  var opened = [];
+  window.addEventListener("beforeprint", function () { opened = Array.prototype.slice.call(document.querySelectorAll("details:not([open])")); opened.forEach(function (d) { d.open = true; }); });
+  window.addEventListener("afterprint", function () { opened.forEach(function (d) { d.open = false; }); });
   $("#pl-print").addEventListener("click", function () { window.print(); });
 })();

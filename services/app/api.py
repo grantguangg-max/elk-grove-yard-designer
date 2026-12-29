@@ -1035,6 +1035,7 @@ def get_design(event):
             followups.opened(design)    # the page is in front of them: no "your design is ready" email (ADR-0039)
         out.update({
             "analysis": plan.public_analysis(design),
+            "plant_preview": plan.preview(design),
             "rebate_status": plan.rebate_status(design),
             "estimate": _with_budget_fit(design),
             "quality": design.get("quality"),
