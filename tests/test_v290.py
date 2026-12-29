@@ -1,0 +1,50 @@
+"""v29 (ADR-0055): stone seat walls and a fountain can be asked for."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+import estimate
+import options
+import worker
+from test_v25 import GOOD
+
+ROOT = Path(__file__).resolve().parents[1]
+BOTH = ["seat_walls", "fountain"]
+
+
+def wants(features, **more):
+    return {"area": "front", "features": features, "keep": [], "labels": {"style": "Modern", "area": "Front yard"}, **more}
+
+
+@pytest.mark.parametrize("text,features,taken", [
+    ("A stone fountain by the walk.", [], True), ("A stone fountain by the walk.", ["fountain"], False), ("A stone fountain by the walk.", ["seat_walls"], True),
+    ("A low seat wall.", [], True), ("A low seat wall.", ["seat_walls"], False), ("A low seat wall.", ["patio_seating"], False),
+    ("A birdbath.", BOTH, True), ("A wooden bench.", BOTH, True)])
+def test_only_what_was_asked_for_stays_in_the_plan(text, features, taken):
+    assert options.mentions_unasked(text, wants(features)) is taken
+
+
+def test_the_brief_does_not_forbid_what_was_asked_for():
+    assert "walls" in options.nothing_else(wants([])) and "walls" not in options.nothing_else(wants(["seat_walls"]))
+    assert options.truly_added(["low stone wall along the walk", "stone fountain", "birdbath"], wants(BOTH)) == ["birdbath"]
+    assert options.truly_added(["low stone wall along the walk", "stone fountain"], wants([])) == ["low stone wall along the walk", "stone fountain"]
+
+
+def test_a_picture_without_them_is_drawn_again_and_not_priced():
+    seen = {"things": {"low stone wall": "along the walk", "fountain": ""}}
+    r = worker.with_look(GOOD, seen, wants(BOTH))
+    assert r["features_missing"] == ["fountain"] and not worker.passed(r)
+    prefs = {"area": "front", "sqft": 470, "style": "modern_low_maintenance", "budget": "over_30k", "change": "makeover", "lawn": "replace_all", "features": BOTH}
+    full, less = estimate.compute(prefs), estimate.without(prefs, ["fountain"])
+    assert (full["low"] - less["low"], full["high"] - less["high"]) == estimate.FEATURE_ADDERS["fountain"]
+
+
+def test_the_form_the_prices_and_the_sample_yard_agree():
+    form, js = (ROOT / "web/design.html").read_text(), (ROOT / "web/design.js").read_text()
+    prices = dict(re.findall(r"(\w+): (\d+)", js[js.index("var FEATURE_FROM"):js.index("var BUDGET_TOP")]))
+    assert {f: str(low) for f, (low, _high) in estimate.FEATURE_ADDERS.items()} == prices
+    for f in options.FEATURES:
+        assert f'name="features" value="{f}"' in form
+    assert "won't include stone walls" not in json.dumps(json.loads((ROOT / "web/examples/demo.json").read_text()))

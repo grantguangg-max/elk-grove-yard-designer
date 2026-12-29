@@ -27,8 +27,8 @@ CHECK = [                         # what the photo check found, in short
     "Kept as they are: the shade tree, the shrubs by the porch",
     "A walk from the sidewalk to the front door is suggested",
 ]
-# Not on the site's form, so its estimate doesn't know them. Ballparks from published prices, December 2026 (ADR-0044).
-WALLS_AND_FOUNTAIN = (3400 + 1500, 10200 + 5000)
+# Added by hand to the pictures' estimate. Ballparks from published prices, December 2026 (ADR-0044).
+WALLS_AND_FOUNTAIN = tuple(sum(x) for x in zip(estimate.FEATURE_ADDERS["seat_walls"], estimate.FEATURE_ADDERS["fountain"]))
 VERSIONS = {"under_5k": "light", "5k_15k": "mid", "15k_30k": "big", "over_30k": "luxe"}
 
 WALK, SEATS, LIGHTS, TREE, DRIP = "path_walkway", "patio_seating", "lighting", "shade_tree", "drip_irrigation"
@@ -48,8 +48,8 @@ def choices(version, style):
 
 
 GREEN = "The picture shows the lawn green again. Reviving it isn't in this price."
-# The live planner allows no seat wall or fountain (worker.py); these pictures were made with a changed brief.
-NOT_YET = "Your own design won't include stone walls or a fountain yet."
+# These pictures were made with a changed brief, before the form had both (ADR-0055).
+NOT_YET = "You can ask for stone walls and a fountain in your own design too."
 SMALL = "First phase: one new flower bed, and the rest of the lawn stays."
 WHAT = {
     "light": dict.fromkeys(STYLES, f"{SMALL} {GREEN}"),

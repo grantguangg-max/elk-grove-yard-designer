@@ -1774,7 +1774,8 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     if not all_new_ground(prefs):
         facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
     facts["path"] = loose_path(prefs, plan)
-    if may_add_paving(prefs, plan) and not facts["path"]:
+    # v29: the smooth cap of a stone wall and a fountain's basin measure like new concrete.
+    if (may_add_paving(prefs, plan) or {"seat_walls", "fountain"} & set(prefs.get("features") or [])) and not facts["path"]:
         facts["new_paving"] = facts["strip"] = None
     has_lawn = any(re.search(r"\b(?:lawn|grass|turf)\b", x, re.IGNORECASE) for x in yard.get("labels") or [])
     facts["lawn_stays"] = bool(lawn_line(prefs) and has_lawn and prefs.get("area") not in SIDE_AREAS)
