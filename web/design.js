@@ -2479,9 +2479,10 @@
     var hasPassNow = !!(state.me && state.me.pass && state.me.pass.active_until);
     qtyNote.hidden = !(lockQty || hasPassNow);
     qtyNote.textContent = hasPassNow ? "How many of each, pot sizes and materials are in your project plan."
-      : d.plant_preview ? "One for free: of all the plants for about " + Number(d.plant_preview.bed_sqft).toLocaleString("en-US") + " sq ft of beds, about " +
-          d.plant_preview.quantity + " are " + d.plant_preview.name + ", in " + d.plant_preview.container + " pots, planted " + d.plant_preview.spacing_ft +
-          " ft apart. The Project Pass has this for every plant."
+      : d.plant_preview ? "One for free: of all the plants for about " + Number(d.plant_preview.bed_sqft).toLocaleString("en-US") + " sq ft of beds, " +
+          (d.plant_preview.quantity === 1 ? "one is " + d.plant_preview.name + ", in a " + d.plant_preview.container + " pot, with " + d.plant_preview.spacing_ft + " ft of room."
+            : "about " + d.plant_preview.quantity + " are " + d.plant_preview.name + ", in " + d.plant_preview.container + " pots, planted " + d.plant_preview.spacing_ft +
+              " ft apart.") + " The Project Pass has this for every plant."
       : "How many of each and pot sizes come with the Project Pass.";
     $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
     $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";

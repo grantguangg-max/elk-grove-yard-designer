@@ -52,6 +52,7 @@ def listed(plant):
 
 
 PREVIEW_TYPES = {"shrub", "perennial", "grass", "groundcover"}
+GOOD_EXAMPLE = 3                  # "1 Cleveland sage, 5 ft apart" in a small yard says little: another plant of the design is the example
 PREVIEW_WIDTH = (1.5, 5)          # a plant sold in a 1 gallon pot, and not dozens of tiny ones
 
 
@@ -61,12 +62,16 @@ def preview(plants, prefs, features_out=()):
     beds = bed_sqft(prefs or {}, features_out)
     known = [(p, listed(p)) for p in plants]
     sharing = [p for p, ours in known if not (ours and ours["type"] in BY_HAND | ACCENT) and not is_tree(p.get("name"))]
+    best = None
     for p, ours in known:
         if beds and p in sharing and not p.get("chosen") and ours and ours["type"] in PREVIEW_TYPES and PREVIEW_WIDTH[0] <= ours["width"] <= PREVIEW_WIDTH[1]:
             each = math.pi * (ours["width"] / 2) ** 2
-            return {"name": p["name"], "quantity": min(MOST, max(1, int(round(FILL * beds / len(sharing) / each)))), "container": "1 gallon",
-                    "spacing_ft": ours["width"], "bed_sqft": beds}
-    return None
+            row = {"name": p["name"], "quantity": min(MOST, max(1, int(round(FILL * beds / len(sharing) / each)))), "container": "1 gallon",
+                   "spacing_ft": ours["width"], "bed_sqft": beds}
+            if row["quantity"] >= GOOD_EXAMPLE:
+                return row
+            best = row if best is None or row["quantity"] > best["quantity"] else best
+    return best
 
 
 def sized(shop, prefs, features_out=()):

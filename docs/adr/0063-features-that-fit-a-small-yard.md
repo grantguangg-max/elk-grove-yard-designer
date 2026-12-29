@@ -9,3 +9,6 @@ the features in them put them on the walk to the front door (ADR 0060), also whe
   the outlet cost the same. Designs made before this keep their own price.
 
 **Not tried on a drawing.** That it keeps the walk open is a guess.
+
+**The free plant example (ADR 0059)** said "about 1 are Cleveland sage" for that yard. It is now the first plant of the design that comes to three or more,
+else the one with the most, and a single plant gets its own sentence.

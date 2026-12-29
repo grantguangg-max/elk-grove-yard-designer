@@ -3,6 +3,7 @@ import pytest
 
 import estimate
 import options
+import quantities
 import worker
 
 BASE = {"area": "front", "style": "california_native", "budget": "under_5k", "features": ["seat_walls", "fountain"]}
@@ -34,3 +35,12 @@ def test_the_price_follows_and_old_designs_still_add_up():
     old = {k: v for k, v in new.items() if k != "small_wall"}
     assert wall(estimate.parts(prefs, old)) == (2000, 6000) == wall(estimate.parts(choices(600), estimate.compute(choices(600))))
     assert "small_wall" not in estimate.compute(choices(160, features=["fountain"]))
+
+
+def test_the_free_example_in_a_small_yard_is_a_plant_with_a_few_of_it():
+    def shown(names, sqft):
+        return quantities.preview([{"name": n} for n in names], {**choices(sqft, features=[]), "lawn": "replace_all"})
+    small = shown(["Cleveland sage", "Common yarrow"], 60)
+    assert small["name"] == "Common yarrow" and small["quantity"] >= 3
+    assert shown(["Cleveland sage", "Common yarrow"], 900)["name"] == "Cleveland sage"
+    assert shown(["Cleveland sage"], 60)["quantity"] < 3
