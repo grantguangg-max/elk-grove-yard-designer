@@ -20,3 +20,7 @@ console.log(JSON.stringify([{ prefs: { area: "front" }, shopping: L }, { prefs: 
 def test_a_front_yard_with_its_own_name_is_a_front_yard():
     assert plan.is_front({"area": "front"}) and plan.is_front({"area": "other", "photo_area": "front"})
     assert not plan.is_front({"area": "other"}) and not plan.is_front({"area": "back"}) and not plan.is_front({})
+
+
+def test_the_top_bar_does_not_cover_the_maps_heading():
+    assert "#pl-map { scroll-margin-top: 92px; }" in (WEB / "styles.css").read_text()
