@@ -40,24 +40,6 @@
     return { text: "Over " + yours + " by at least " + money(low - max) + ".", cls: "over" };
   }
 
-  // A quick count from the last ballpark to the new one: a little motion, not a pretend calculation. v28.9: it used to start at $0.
-  var was = null;
-  function countTo(el, low, high) {
-    var from = was;
-    was = [low, high];
-    if (reduceMotion || !from) { el.textContent = money(low) + " – " + money(high); return; }
-    var start = null, ms = 600;
-    function frame(t) {
-      if (was[0] !== low || was[1] !== high) { return; }      // a later choice is counting now
-      if (start === null) { start = t; }
-      var k = Math.min(1, (t - start) / ms), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = money(Math.round((from[0] + (low - from[0]) * e) / 100) * 100) + " – " +
-        money(Math.round((from[1] + (high - from[1]) * e) / 100) * 100);
-      if (k < 1) { requestAnimationFrame(frame); } else { el.textContent = money(low) + " – " + money(high); }
-    }
-    requestAnimationFrame(frame);
-  }
-
   function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "5k_15k"; }
 
   // Each style has its own picture, area, cost and plants for every budget (ADR-0044).
@@ -75,7 +57,7 @@
     slider.setAfter(url).then(function () { if (url !== "/" + version(data.styles[current]).after) { showAfter(); } }, function () {});
   }
 
-  function render(style, animate) {
+  function render(style) {
     var s = data.styles[style];
     if (!s) { return; }
     current = style;
@@ -83,8 +65,7 @@
     $$("#demo-switch button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-style") === style)); });
     $$("input[name=demo-style]").forEach(function (r) { r.checked = r.value === style; });
     var v = version(s);
-    if (animate) { countTo($("#demo-range"), v.estimate.low, v.estimate.high); }
-    else { $("#demo-range").textContent = money(v.estimate.low) + " – " + money(v.estimate.high); }
+    $("#demo-range").textContent = money(v.estimate.low) + " – " + money(v.estimate.high);      // v29.1: no counting up, it showed prices that aren't true
     $("#demo-sqft").textContent = areaText(v);
     $("#demo-version").textContent = v.what;
     var line = budgetLine(v.estimate.low, v.estimate.high, chosenBudget());
@@ -136,7 +117,7 @@
     var s = data.styles[style];
     $("#demo-result").hidden = false;
     rail("result");
-    render(style, true);
+    render(style);
     var root = $("#demo-compare");
     if (data.focus) { root.style.setProperty("--focus", data.focus); }
     if (!slider) {
@@ -146,7 +127,7 @@
         showAfter();
         // Sweeps from the old yard to the design and stops where the walk and the seating show.
         slider.set(reduceMotion ? 28 : 88, false);
-        if (!reduceMotion) { setTimeout(function () { slider.set(28, true); }, 250); }
+        if (!reduceMotion) { setTimeout(function () { slider.set(28); }, 250); }
       });
     } else {
       showAfter();
@@ -163,13 +144,13 @@
     $("#demo-to-choices").addEventListener("click", showChoices);
     $("#demo-show").addEventListener("click", showResult);
     $$("#demo-switch button").forEach(function (b) {
-      b.addEventListener("click", function () { render(b.getAttribute("data-style"), true); });
+      b.addEventListener("click", function () { render(b.getAttribute("data-style")); });
     });
     $$("input[name=demo-budget]").forEach(function (r) {
-      r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(current, true); } });
+      r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(current); } });
     });
     $$("input[name=demo-style]").forEach(function (r) {
-      r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(r.value, true); } });
+      r.addEventListener("change", function () { if (!$("#demo-result").hidden) { render(r.value); } });
     });
     $$("a[data-own]").forEach(function (a) { a.addEventListener("click", function () { track("demo_to_design"); }); });
   }

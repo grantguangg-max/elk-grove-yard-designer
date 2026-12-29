@@ -17,6 +17,7 @@ from ai import ask_json
 from common import client, log
 from jpeg_tools import BadImage, clean_jpeg
 from options import on_this_lot, without_lawn
+from plan import shorten
 
 MIN_SIDE = 320
 MAX_ASPECT = 2.5
@@ -219,15 +220,15 @@ def decide(answer):
         "built": [str(x).strip()[:60] for x in things if str(x).strip()][:6],
         "warnings": warnings,
         "privacy": privacy,
-        "summary": str(answer.get("summary") or "")[:200],
-        "tip": str(answer.get("tip") or "")[:200],
+        "summary": shorten(answer.get("summary"), 200),
+        "tip": shorten(answer.get("tip"), 200),
         "prefill": {
             "area": answer.get("area_guess") if answer.get("area_guess") in ("front", "back", "side") else None,
             "sun": answer.get("sun_guess") if answer.get("sun_guess") in ("full_sun", "part_shade", "shade") else None,
             "sqft_low": low,
             "sqft_high": high,
             "sqft_confidence": answer.get("sqft_confidence") if answer.get("sqft_confidence") in ("low", "medium", "high") else "low",
-            "sqft_basis": str(answer.get("sqft_basis") or "")[:100],
+            "sqft_basis": shorten(answer.get("sqft_basis"), 160),
             "has_lawn": bool(answer.get("has_lawn")),
             "keep_candidates": keep,
             "trees": seen.get("trees") if seen.get("trees") in ("large", "small", "none") else "",

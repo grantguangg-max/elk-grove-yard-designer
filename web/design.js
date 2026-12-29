@@ -90,7 +90,7 @@
     state.buyFor = null;
     if (d) { loadDesign(d[1], Date.now()); }
     else if (p) { reopenPhoto(p[1]); }
-    else if (hash === "#signin") { showSignin(""); }
+    else if (hash === "#signin") { showSignin(state.signinNote || ""); state.signinNote = null; }
     else if ((hash === "#pass" || buy) && state.me.guest) {
       showSignin("Add your email first: the Project Pass belongs to your account. Then you'll go to checkout.", "pass");
     }
@@ -131,6 +131,7 @@
       $(".account").hidden = false;
       $(".who").textContent = me.guest ? "" : me.email;
       $("#signout").textContent = me.guest ? "Sign in" : "Sign out";
+      takeChoices();
       loadHome().then(route);
     }).catch(function () { /* 401 already showed the sign-in view */ });
     window.addEventListener("hashchange", route);
@@ -910,6 +911,7 @@
     var blocked = me.designs_left_today <= 0 || me.designs_enabled === false;
     $("#step-photo input[type=file]").disabled = blocked;
     $("#design-form button[type=submit]").disabled = blocked;
+    renderSubmitNote();
   }
 
   function guestQuotaNote(me) {
@@ -937,6 +939,22 @@
     if (name) { $("#style-note").textContent = "Your " + name.textContent + " design starts here. Add a photo of your yard to see it in this style."; }
   }
 
+  // The list came with the page, so a design made since then wasn't in it (v29.1).
+  function labelOfArea() { var a = chosenArea(); return a && a.label ? a.label : "Yard"; }
+  function rememberDesign(d) {
+    var list = state.me && state.me.designs;
+    if (!list || !d || !d.id) { return; }
+    var labels = (d.prefs && d.prefs.labels) || {}, old = list.filter(function (x) { return x.id === d.id; })[0];
+    var item = old || { id: d.id };
+    item.status = d.status;
+    item.created_at = d.created_at || item.created_at || Math.floor(Date.now() / 1000);
+    item.style = labels.style || item.style;
+    item.area = labels.area || item.area;
+    item.thumb = d.after_url || item.thumb;
+    if (d.estimate && d.estimate.low) { item.cost = [d.estimate.low, d.estimate.high]; }
+    if (!old) { list.unshift(item); }
+  }
+
   function renderHistory(designs) {
     var list = $(".history-list");
     list.innerHTML = "";
@@ -944,7 +962,17 @@
       var li = document.createElement("li");
       var a = document.createElement("a");
       a.href = "#d=" + d.id;
-      a.textContent = (d.area || "Yard") + " · " + (d.style || "") + " · " + new Date(d.created_at * 1000).toLocaleDateString();
+      if (d.thumb) {
+        var img = document.createElement("img");
+        img.src = d.thumb; img.alt = ""; img.loading = "lazy"; img.width = 96; img.height = 72;
+        a.appendChild(img);
+      }
+      var text = document.createElement("span"), more = document.createElement("small"), made = new Date(d.created_at * 1000);
+      text.textContent = (d.area || "Yard") + " · " + (d.style || "");
+      more.textContent = made.toLocaleDateString() + ", " + made.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
+        (d.cost ? " · " + money(d.cost[0]) + "–" + money(d.cost[1]) : "");
+      text.appendChild(more);
+      a.appendChild(text);
       li.appendChild(a);
       var s = document.createElement("span");
       s.className = "status status-" + d.status;
@@ -1118,7 +1146,7 @@
       return;
     }
     status.className = "check-status good";
-    status.textContent = warnings.length ? "✓ We can use this photo, with a few notes:" : "✓ Your photo looks great.";
+    status.textContent = warnings.length ? "✓ We can use this photo, with a few notes:" : result.tip ? "✓ We can use this photo." : "✓ Your photo looks great.";
     warnings.forEach(function (w) {
       var li = document.createElement("li");
       li.textContent = w;
@@ -1545,6 +1573,7 @@
       list.appendChild(li);
     });
     renderPlantTags(plants);
+    syncKeep();
     $("#plant-note").hidden = plantsBy("replace").length === 0;
   }
 
@@ -1942,9 +1971,92 @@
   function renderSubmitNote() {
     var me = state.me || {}, left = me.designs_left_today || 0;
     var count = left + (left === 1 ? " design" : " designs") + " left today";
-    $("#submit-note").textContent = hasPass() ? "About a minute · " + count
+    // v29.1: with the free design used, a dead button said "no email needed" below every choice they had made.
+    var trial = !!me.guest && left <= 0 && me.designs_enabled !== false;
+    $("#trial-done").hidden = !trial;
+    $("#design-form .quick-submit button[type=submit]").hidden = trial;
+    $("#submit-note").hidden = trial;
+    if (trial) {
+      var had = (me.designs || []).length > 0;
+      $("#trial-done-head").textContent = had ? "Your free design is ready." : "Today's free trial designs are all taken.";
+      $("#trial-done-text").textContent = had ? "Save it with your email to make " + moreWithEmail() + " today."
+        : "Sign in with your email to make this one now.";
+      $("#trial-done .hint").hidden = !had;
+      $("#trial-save").textContent = had ? "Save my design and continue free" : "Continue with my email";
+    }
+    $("#submit-note").textContent = left <= 0 && !me.guest ? "You've used today's designs. New ones start after midnight Pacific." : hasPass() ? "About a minute · " + count
       : me.guest ? "Free · about a minute · no email needed"
       : "Free · about a minute · " + count;
+  }
+
+  // ---------- choices kept while a guest signs in (v29.1) ----------
+  var PENDING = "yv_pending_choices", PENDING_HOURS = 24;
+  function keepChoices() {
+    var form = $("#design-form"), f = form.elements, area = chosenArea();
+    var ticked = function (name) { return $$("input[name=" + name + "]:checked", form).map(function (c) { return c.value; }); };
+    var kept = { at: Date.now(), photo: (state.me.designs || []).length ? state.photo : null,      // only a designed photo moves to the account
+      route: areaRoute(),
+      replace: plantsBy("replace").map(function (pl) { return pl.label; }),
+      mask: areaRoute() === "mark" && areaTool.ready ? areaTool.exportMask() : null,
+      prefs: { area: area.kind, area_label: area.kind === "other" ? area.label : undefined, side_use: f.sideUse && f.sideUse.value,
+        sqft: parseInt(f.sqft.value, 10) || undefined, style: f.style.value, budget: f.budget.value, uses: ticked("uses"),
+        features: ticked("features"), keep: ticked("keep"), lawn: $("#lawn-set").hidden ? "no_lawn" : f.lawn.value, sun: f.sun.value,
+        upkeep: f.upkeep.value, colors: f.colors.value, avoid: ticked("avoid"), change: f.change.value, notes: f.notes.value.trim() } };
+    try { window.localStorage.setItem(PENDING, JSON.stringify(kept)); } catch (e) { /* private window: they choose again */ }
+  }
+  // After the sign-in link: the photo and the choices, once, and only when the photo came along to this account.
+  function takeChoices() {
+    var kept = null;
+    try { kept = JSON.parse(window.localStorage.getItem(PENDING) || "null"); } catch (e) { kept = null; }
+    if (!kept || !state.me) { return false; }
+    if (state.me.guest && Date.now() - kept.at <= PENDING_HOURS * 3600000) { return false; }      // still waiting for the link
+    try { window.localStorage.removeItem(PENDING); } catch (e) { /* ignore */ }
+    if (!/^[0-9a-f]{32}$/.test(kept.photo || "") || !kept.prefs || Date.now() - kept.at > PENDING_HOURS * 3600000 ||
+        /^#pass/.test(window.location.hash) || state.me.designs_left_today <= 0) { return false; }
+    state.editPrefs = kept.prefs;
+    state.editRoute = kept.route;
+    state.editMaskUrl = kept.mask;
+    state.editReplaceLabels = kept.replace;
+    state.flash = "You're signed in and your design is saved. Your choices are still here.";
+    history.replaceState(null, "", window.location.pathname + "#p=" + kept.photo);
+    return true;
+  }
+
+  // ---------- "keep" and "replace" for the same plant (v29.1, keep.js) ----------
+  function isReplaced(pl) { return !!state.replace[pl.id]; }
+  function syncKeep() {
+    var plants = (state.suggestionFor === state.photo && state.suggestion && state.suggestion.plants) || [];
+    var off = [], unsure = [];
+    $$("#keep-options input[name=keep]").forEach(function (box) {
+      var now = window.YVKeep.state(box.value, plants, isReplaced);
+      if (now === "gone" && box.checked) { box.checked = false; box.setAttribute("data-replaced", "1"); }
+      else if (now !== "gone" && box.getAttribute("data-replaced")) { box.checked = true; box.removeAttribute("data-replaced"); }
+      if (box.getAttribute("data-replaced")) { off.push(box.value); }
+      if (now === "unsure" && box.checked) { unsure.push(box.value); }
+    });
+    var text = off.length ? "You chose to replace \u201c" + off.join("\u201d and \u201c") + "\u201d, so it's no longer on the list of things to keep." +
+        (/\btree|oak\b/i.test(off.join(" ")) ? " A big tree takes years to grow back." : "")
+      : unsure.length ? "\u201c" + unsure.join("\u201d and \u201c") + "\u201d is still on the list of things to keep. Untick it if that's what you're replacing." : "";
+    ["#keep-note", "#keep-changed"].forEach(function (id) { $(id).textContent = text; $(id).hidden = !text; });
+  }
+  function wireKeep() {
+    $("#keep-options").addEventListener("change", function (event) {
+      var box = event.target;
+      if (box.name !== "keep" || !box.checked) { return; }
+      box.removeAttribute("data-replaced");
+      var plants = (state.suggestionFor === state.photo && state.suggestion && state.suggestion.plants) || [];
+      if (window.YVKeep.state(box.value, plants, isReplaced) === "gone") {       // ticked again: that plant stays after all
+        window.YVKeep.meant(box.value, plants).forEach(function (pl) { delete state.replace[pl.id]; });
+      }
+      updateRouteRow();
+      updateMoreSummary();
+    });
+    $("#trial-save").addEventListener("click", function () {
+      keepChoices();
+      state.signinNote = (state.me.designs || []).length ? "Your email saves the design you made and gives you " + moreWithEmail() + " today."
+        : "Sign in to make your design now.";
+      window.location.hash = "signin";
+    });
   }
 
   function backToForm(message) {
@@ -1967,6 +2079,7 @@
   function updateRouteRow() {
     var mark = areaRoute() === "mark" && areaTool.ready;
     var loaded = !!(state.suggestion && state.suggestionFor === state.photo);
+    syncKeep();
     var kept = plantsBy("keep").length, replaced = plantsBy("replace").length;
     var plantsLine = !loaded ? "Finding the plants in your photo…"
       : replaced ? "Replacing " + plantPhrase(replaced) + (kept ? ", keeping " + plantPhrase(kept) : "") + "."
@@ -2187,6 +2300,8 @@
       }).then(function (result) {
         state.me.designs_left_today = Math.max(0, state.me.designs_left_today - 1);
         state.me.last_prefs = Object.assign({}, body, { from_area: body.area });
+        rememberDesign({ id: result.id, status: "queued",
+          prefs: { labels: { style: $("strong", $("input[name=style]:checked", form).closest("label")).textContent, area: labelOfArea() } } });
         window.location.hash = "d=" + result.id;
       }).catch(function (err) {
         setStatus(statusEl, err.message, "error");
@@ -2208,6 +2323,7 @@
     // "seen" tells the server not to send the "your design is ready" email: only while the page is in view.
     var inView = document.visibilityState === "visible";
     api("/api/designs/" + id + (inView ? "?seen=1" : "")).then(function (d) {
+      if (d.guest === !!(state.me && state.me.guest)) { rememberDesign(d); }
       if (d.status === "done") {
         state.progressStarted = null;
         if (!inView) { seenWhenShown(id); }
@@ -2651,6 +2767,7 @@
   function renderSave(d) {
     var guest = !!(state.me && state.me.guest);
     $("#save-card").hidden = !guest;
+    $("#pro-first").hidden = !guest;
     if (!guest) { return; }
     $("#save-more").textContent = moreWithEmail();
     $("#save-until").textContent = d.expires_at
@@ -3027,6 +3144,7 @@
   });
   wireCover();
   wireDesignForm();
+  wireKeep();
   wireResultActions();
   wireShare();
   wireQuoteForm();

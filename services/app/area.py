@@ -513,3 +513,28 @@ def changed_area(before, design, threshold=28, max_share=0.7):
     if share == 0 or share > max_share:
         return None
     return diff.resize(design.size, Image.BILINEAR)
+
+
+# v29.1 (ADR-0056): the same rule as web/keep.js. A tree could be on the keep list and be replaced, and the drawing was told both.
+_KIND = re.compile(r"\b(tree|oak|pine|palm|redwood|maple|cedar|cypress|shrub|bush|hedge|rose|vine|cactus|succulent|grass|flower)(?:e?s)?\b", re.IGNORECASE)
+_SAME = {**dict.fromkeys(("oak", "pine", "palm", "redwood", "maple", "cedar", "cypress"), "tree"), "bush": "shrub", "hedge": "shrub"}
+_WHERE = re.compile(r"\b(?:by|near|beside|behind|under|at|in front|next to|along)\b", re.IGNORECASE)
+
+
+def _plant_kind(text):
+    m = _KIND.search(_WHERE.split(str(text))[0])
+    return _SAME.get(m.group(1).lower(), m.group(1).lower()) if m else ""
+
+
+def kept_names(names, plants, replaced_ids):
+    """The keep list without names whose every matching plant is being replaced."""
+    def middle(p):
+        xs = [float(x) for x, _ in p.get("points") or []]
+        return (min(xs) + max(xs)) / 2 if xs else 500
+
+    def gone(name):
+        kind, left, right = _plant_kind(name), re.search(r"\bleft\b", name, re.IGNORECASE), re.search(r"\bright\b", name, re.IGNORECASE)
+        meant = [p for p in plants if kind and _plant_kind(p.get("label")) == kind
+                 and not (left and not right and middle(p) > 550) and not (right and not left and middle(p) < 450)]
+        return bool(meant) and all(p["id"] in replaced_ids for p in meant)
+    return [n for n in names if not gone(str(n))]
