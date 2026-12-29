@@ -1467,6 +1467,16 @@ def with_look(r, seen, prefs):
 PATH_ENDS = re.compile(r",?\s+(?:from|to|between|through|along|across|beside|past)\b.*$", re.IGNORECASE)
 
 
+def without_style_talk(r):
+    """The reviewer's words without its opinion of the style, when the style passed (v29.9). "More cottage garden than native California"
+    was passed on as a mistake to fix, for plants that are natives, and the correction took nearly all of them out."""
+    text = str(r.get("issues") or "").strip()
+    if int(r.get("style_match") or 0) < 3:
+        return text
+    return " ".join(x for x in re.split(r"(?<=[.;])\s+", text)
+                    if not re.search(r"\b(?:styles?|styled|natives?|cottage|aesthetics?|character|palette|look and feel|mediterranean|modern|pollinator|formal)\b", x, re.IGNORECASE))
+
+
 def without_path_talk(text, prefs):
     """The reviewer's words without what it says about the path the homeowner asked for (v26.7): "the path is hardscape, not
     native" was passed on to the second drawing, which took the path out."""
@@ -1585,13 +1595,13 @@ def _ok(r, key):
 
 # v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
 MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
-        "built_missing": 2, "path_missing": 2, "features_missing": 2, "walk_replaced": 2, "walk_buried": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
+        "built_missing": 2, "path_missing": 2, "features_missing": 2, "emptied": 6, "walk_replaced": 2, "walk_buried": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
 # Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
 # only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
 POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
           "ground_finished": 11, "new_paving": 11}
 STYLE_POINTS, PASS_POINTS = 15, 92
-BAD_WHEN_TRUE = {"built_missing", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "walk_buried", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+BAD_WHEN_TRUE = {"built_missing", "emptied", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "walk_buried", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
 
 
 def _fails(r, key):
@@ -1775,6 +1785,8 @@ def friendly_note(r):
                 "The picture shows a new walk that you didn't ask for. It isn't in the cost.")
     if not _ok(r, "ground_finished"):
         return "Part of the ground still looks the way it does in your photo."
+    if r.get("emptied"):
+        return "The picture shows fewer new plants than your plan."
     if not r.get("realistic"):
         return "Some details don't look quite realistic."
     return "The style didn't come through as strongly as we'd like."
@@ -1783,7 +1795,7 @@ def friendly_note(r):
 def retry_emphasis(r, prefs, edit=False):
     """A firmer instruction for the one retry, naming everything that went wrong (v24.4: all of it, not
     only the first problem, since one render often has several)."""
-    issue = without_path_talk(r.get("issues"), prefs)
+    issue = without_path_talk(without_style_talk(r), prefs)
     named = f" ({issue})" if issue else ""
     if edit and passed({**r, "style_match": 5}):
         # Editing plants: a low style score isn't a reason to change more.
@@ -1817,6 +1829,8 @@ def retry_emphasis(r, prefs, edit=False):
                      "new beds beside it. " + str(prefs.get("walk_line") or ""))
     if r.get("added_objects"):
         fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
+    if r.get("emptied"):
+        fixes.append("It left most of the yard as it was, without the new plants. Plant every area described above.")
     if r.get("lawn_missing"):
         fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
     if r.get("built_missing"):
@@ -1884,7 +1898,7 @@ def can_touch_up(r):
 def touch_up_instruction(r, prefs):
     """The second drawing starts from the first one and fixes only what is wrong (v25). v26: the photo goes
     along as the second image, so what was lost can be put back as it was."""
-    issue = without_path_talk(r.get("issues"), prefs)[:300]
+    issue = without_path_talk(without_style_talk(r), prefs)[:300]
     lines = ["The first image is a photo of a finished garden. The second image is the same place before the work. The "
              "first image is right except for the problems below. Fix only these and keep everything else in the first "
              "image exactly as it is: the house, every other plant, the light, the camera and the framing.", "", "FIX:"]
@@ -1909,8 +1923,8 @@ def touch_up_instruction(r, prefs):
                      "driveway and the walks, and away from the house, the doors and the neighbors' ground. If the first image has one after "
                      "all, also a natural stone one, keep that one and add no second.")
     if r.get("next_door_changed"):
-        lines.append("- There are new plants on the neighbors' ground. Take them all away and show that ground exactly as in the second image. "
-                     + NEIGHBOR_RULE)
+        lines.append("- There are new plants on the neighbors' ground. Take away the ones on that ground only, and show it exactly as in the second image. "
+                     "Every new plant on the homeowner's own side stays. " + NEIGHBOR_RULE)
     if r.get("walk_replaced"):
         lines.append("- The walk to the front door was replaced. Put it back as in the second image. " + OLD_WALK)
     if r.get("path_missing"):
@@ -1954,7 +1968,7 @@ def touch_up_instruction(r, prefs):
         lines.append(f"- A reviewer described it this way: {issue}")
     if walkway_line(prefs) and not r.get("path_missing"):
         lines.append("The new path in the first image was asked for: keep it, all of it, where it is.")
-    lines += ["", nothing_else(prefs), "Return one image."]
+    lines += ["", "The garden stays as full as it is in the first image: the same beds, with all their other plants.", nothing_else(prefs), "Return one image."]
     return "\n".join(lines)
 
 
@@ -2060,6 +2074,10 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
                 else judge(photo, image, prefs, plan, plants, yard, facts)
         except (ValueError, KeyError):
             result = None  # couldn't read the review: keep the image, mark it unchecked
+        if result and touch_up and not facts.get("moved"):
+            gone = compose.emptied(base, best["image"], image, (yard or {}).get("areas"), (yard or {}).get("next_door") or ())
+            log("touch_up_kept", emptied=gone)
+            result["emptied"] = gone is not None and gone > compose.EMPTIED
         if result and not passed(result):
             log("review_failed", settings=settings, failed=", ".join(failed_checks(result)),
                 added="; ".join(result.get("added_names") or [])[:200], issues=str(result.get("issues", ""))[:200])

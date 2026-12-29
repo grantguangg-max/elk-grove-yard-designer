@@ -14,6 +14,13 @@ For a walk that runs from side to side in the photo (`area.walk_across`):
 For every front walk: more than 50% covered fails (was 55%), and when a check about the way to the door fails with more than 30% covered, the note names the
 walk. A place such as "at 61% across photo" no longer reaches the page.
 
-**Not tried on a drawing yet.**
+Tried on one design (December 29, 2026): the walk stayed open in all three drawings (0.33, 0.04, 0.08). But the second drawing, a correction of the
+first, had lost nearly all new plants, and it was the one shown. The reviewer had called native plants "more cottage garden", and that opinion was passed
+on as a mistake to fix. So:
+
+- The reviewer's opinion of the style is left out of a correction, and of a fresh start, when the style passed.
+- Taking plants off the neighbor's ground says that everything on the homeowner's side stays.
+- `compose.emptied` measures how much of the first drawing's garden turned back into the photo. Over half fails, and weighs more than a lost bush, so
+  such a picture is never shown instead of the one it was made from.
 
 The site said a design takes "about a minute". The last 20 took 72 seconds at the median and up to 114, so it now says "a minute or two".

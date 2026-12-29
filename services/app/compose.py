@@ -83,6 +83,9 @@ NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
 # A long, narrow, bright band where the yard was: a strip of concrete along a bed (v28.1). As a share of the photo's width: 0.233 for
 # the one strip seen, up to 0.047 in 11 others. STRIP_THICK is a share of the width too: gravel and patios are wider.
 STRIP_LONG, STRIP_THICK, STRIP_FULL = 0.08, 0.017, 0.9
+# A correction of a finished drawing may take a few plants away, not the garden: the share of what the first drawing changed in the yard that
+# looks like the photo again after the correction.
+EMPTIED, EMPTIED_CELLS = 0.50, 400
 GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
@@ -340,6 +343,21 @@ def _upper_half(points, size):
     left, top, right, bottom = area._bbox(points)
     middle = (top + bottom) / 2
     return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
+
+
+def emptied(base, before_jpeg, after_jpeg, yard_polygons, next_door=()):
+    """Share of the new garden in one drawing that a correction of it turned back into the photo. None: too little to measure.
+    The ground next door doesn't count: taking plants away there is what was asked for."""
+    if not yard_polygons:
+        return None
+    a = _small(base)
+    before, after = (_small(Image.open(io.BytesIO(x)).convert("RGB").resize(base.size, Image.LANCZOS)) for x in (before_jpeg, after_jpeg))
+    lot = area.from_polygons(yard_polygons, a.width, a.height)
+    if next_door:
+        lot = ImageChops.subtract(lot, area.from_polygons(next_door, a.width, a.height))
+    new = ImageChops.darker(lot, _changed(a, before))
+    cells = _count(new)
+    return round(_count(ImageChops.subtract(new, _changed(a, after))) / cells, 3) if cells >= EMPTIED_CELLS else None
 
 
 def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=(), front_walks=()):

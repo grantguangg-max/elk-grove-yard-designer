@@ -78,3 +78,44 @@ def test_the_note_names_the_walk_when_a_good_part_is_covered():
 
 def test_places_in_percent_stay_out_of_the_text():
     assert trees.without_percents("One redbud, planted at 61% across photo from left edge, in mulch.") == "One redbud, in mulch."
+
+
+def _pictures():
+    """A lawn, a garden that fills it, and the same garden with nearly everything taken out."""
+    import io
+    from PIL import Image, ImageDraw
+    def jpeg(im):
+        out = io.BytesIO(); im.save(out, "JPEG", quality=95); return out.getvalue()
+    base = Image.new("RGB", (1024, 768), (120, 150, 80))
+    full, bare = base.copy(), base.copy()
+    ImageDraw.Draw(full).rectangle((100, 450, 900, 740), fill=(120, 70, 50))
+    ImageDraw.Draw(bare).rectangle((100, 450, 250, 740), fill=(120, 70, 50))
+    return base, jpeg(full), jpeg(bare)
+
+
+LOT = [[[98, 586], [879, 586], [879, 964], [98, 964]]]
+
+
+def test_a_correction_that_empties_the_garden_is_noticed():
+    base, full, bare = _pictures()
+    assert compose.emptied(base, full, bare, LOT) > 0.7 and compose.emptied(base, full, full, LOT) == 0
+    assert compose.emptied(base, full, bare, None) is None
+    # Plants taken off the neighbor's ground don't count.
+    assert compose.emptied(base, full, bare, LOT, [[[245, 500], [900, 500], [900, 1000], [245, 1000]]]) < 0.1
+
+
+def test_an_emptied_picture_never_beats_the_one_it_was_made_from():
+    good = {"house_preserved": True, "kept_items_present": True, "realistic": True, "style_match": 4, "issues": ""}
+    first = {**good, "kept_items_present": False, "next_door_changed": True}
+    second = {**good, "style_match": 2, "emptied": True}
+    assert worker.score(first) > worker.score(second) and not worker.passed({**good, "emptied": True})
+    assert "fewer" in worker.friendly_note({**good, "emptied": True})
+
+
+def test_the_reviewers_taste_is_not_a_mistake_to_fix():
+    r = {"house_preserved": True, "kept_items_present": True, "realistic": True, "style_match": 4, "next_door_changed": True,
+         "issues": "The plants are more cottage garden than native California. A shrub covers the curb."}
+    prefs = {"area": "front", "features": [], "keep": [], "notes": "", "plants": [], "labels": {"style": "California native"}}
+    text = worker.touch_up_instruction(r, prefs)
+    assert "cottage" not in text and "covers the curb" in text and "own side stays" in text and "as full as" in text
+    assert "cottage" not in worker.retry_emphasis(r, prefs) and "cottage" in worker.retry_emphasis({**r, "style_match": 2}, prefs)
