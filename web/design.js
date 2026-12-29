@@ -2903,6 +2903,8 @@
     var offer = passOffer(), card = $("#next-step");
     $("#rp-open").href = "/plan.html#d=" + d.id;
     $("#rp-open").hidden = !pass.active_until;
+    $("#rp-map").href = "/plan.html#d=" + d.id + "&map";
+    $("#rp-map").hidden = !pass.active_until || !((d.prefs || {}).area === "front" || ((d.prefs || {}).area === "other" && d.prefs.photo_area === "front"));
     // Until the City's deadline, a design that replaces lawn leads with the rebate application (ADR-0033).
     var rebateFirst = !!offer && d.grass_sqft > 0 && Date.now() < REBATE_DEADLINE;
     $("#rp-rebate").hidden = !rebateFirst;
