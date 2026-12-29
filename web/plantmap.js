@@ -516,7 +516,7 @@
       row(swatch('<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't tell where it is in the picture. Leave room for it before you plant.");
     });
     b.appendChild(kinds); side.appendChild(a); side.appendChild(b); var left = el("div"), notes = panel("Good to know"), checks = el("ul", null, "pm-checks"), lab = (p.prefs && p.prefs.labels) || {};
-    [out.placed.length + " plants for about " + y.sqft.toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are drawn full grown. Gaps between young plants are normal for the first years.",
+    [out.placed.length + " plants for about " + Number(p.shopping.bed_sqft || y.sqft).toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are drawn full grown. Gaps between young plants are normal for the first years.",
       "Set the pots out and look from the street before you dig."].forEach(function (t2) { checks.appendChild(el("li", t2)); });
     notes.appendChild(checks);
     left.appendChild(el("p", (lab.area || "Front yard") + " planting map" + (lab.style ? " (" + lab.style + ")" : ""), "pm-title"));
@@ -542,10 +542,11 @@
   }
   var STAYS = ["shrub", "tree", "flat"];
   function form(m, done) {
-    var f = el("form", null, "pm-form"), err = el("p", null, "form-status error"), spots = el("div", null, "pm-spots"), grid = el("div", null, "pm-grid"), f2 = {};
+    var f = el("form", null, "pm-form"); f.noValidate = true;      // one message for every wrong number, ours
+    var err = el("p", null, "form-status error"), spots = el("div", null, "pm-spots"), grid = el("div", null, "pm-grid"), f2 = {};
     m = m || { width: "", depth: "", drive: { side: "left", width: "" }, walk: { on: false, left: "", width: "" }, lawn: { width: 0 }, strip: { depth: 0 }, spots: [] };
     function number(name, label, value, hint) {
-      var l = el("label"), i = el("input"); i.type = "number"; i.step = "0.5"; i.min = "0"; i.inputMode = "decimal"; i.value = value;
+      var l = el("label"), i = el("input"); i.type = "number"; i.step = "0.5"; i.min = name === "width" ? "10" : name === "depth" ? "5" : "0"; i.inputMode = "decimal"; i.value = value;
       l.appendChild(el("span", label)); l.appendChild(i); if (hint) { l.appendChild(el("small", hint)); } f2[name] = i; return l;
     }
     function choice(name, label, options, value) {
