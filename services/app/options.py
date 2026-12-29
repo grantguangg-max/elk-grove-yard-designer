@@ -188,6 +188,11 @@ def walkway_line(prefs):
         return ("Path: a 3 to 4 ft wide path from the back door or patio out into the garden, to the focal point or the place "
                 "to sit, in a material that suits the style (decomposed granite, flagstone or concrete pavers), with clean "
                 "edging. Keep it clear of plants, boulders and turf.")
+    if prefs.get("walk_there"):          # v28: a second walk was drawn beside the first one, and then over it
+        return ("Path: a walk already runs from the sidewalk to the front door. It stays as it is, in the same material and width, with all "
+                "its steps, and there is no second walk beside it. The new path is a 3 ft wide one that branches off it, along "
+                "the front beds to the driveway or a side gate, in a material that suits the style (decomposed granite, flagstone or "
+                "concrete pavers), with clean edging. Keep it clear of plants, boulders and turf.")
     return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
             "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
             "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. It splits the "

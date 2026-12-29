@@ -141,3 +141,42 @@ def test_low_plants_around_a_small_shrub_that_stays():
 
 def test_far_seating_does_not_touch_the_patio():
     assert "the two never touch" in options.BACK_SEAT_FAR and "the two never touch" not in options.BACK_SEAT_NEAR
+
+
+def test_a_patio_outside_the_back_door_is_not_a_house_in_view():
+    kept = ["Concrete patio directly outside the back door, full width of visible area", "Wood fence along the back"]
+    assert worker.photo_view({"house_seen": "", "preserve": kept}) == "from_house"
+    assert worker.photo_view({"house_seen": "", "preserve": ["Tan stucco house with a sliding door", *kept]}) == "to_house"
+
+
+def test_a_walk_from_the_sidewalk_needs_no_new_one():
+    import photo_check
+    from conftest import GOOD_CHECK as CHECK
+    for reaches, expected in ((True, "good"), (False, "narrow"), (None, "narrow")):
+        assert photo_check.decide({**CHECK, "entry_walk": "narrow", "walk_from_sidewalk": reaches})["prefill"]["entry_walk"] == expected
+    front = {"area": "front", "features": ["path_walkway"]}
+    there = worker.settled(front, {"walk_ends_early": False})
+    assert "no second walk beside it" in options.walkway_line(there)
+    for yard_ in ({"walk_ends_early": True}, {"walk_ends_early": None}, None):
+        assert "from the sidewalk to the porch steps" in options.walkway_line(worker.settled(front, yard_))
+
+
+def test_a_replaced_front_walk_fails_and_is_put_back():
+    front = {"area": "front", "features": ["path_walkway"], "keep": [], "labels": {"style": "Modern", "area": "Front yard"}}
+    r = worker.with_look(GOOD, {"old_walk": "changed"}, front)
+    assert not worker.passed(r) and worker.can_touch_up(r)
+    assert "Put it back as in the second image" in worker.touch_up_instruction(r, front)
+    for fine in ("same", "none", None):
+        assert worker.passed(worker.with_look(GOOD, {"old_walk": fine}, front))
+
+
+def test_outlines_that_run_into_the_next_lot_do_not_count(monkeypatch):
+    import area
+    monkeypatch.setattr(area, "ground_sqft", lambda *a: 1240)
+    assert area.sqft_range([], 1, 1) == (930, 1550) and area.sqft_range([], 1, 1, check=(420, 570)) == (420, 570)
+    assert area.sqft_range([], 1, 1, check=(900, 1100)) == (930, 1550) == area.sqft_range([], 1, 1, check=(None, None))
+
+
+def test_nothing_new_by_the_trunk_of_an_oak():
+    assert "within 10 feet of its trunk" in worker.yard_block({"plants": [{"label": "large oak tree"}]}, front=False)
+    assert "trunk, no planting" not in worker.yard_block({"plants": [{"label": "small shrub"}]}, front=False)

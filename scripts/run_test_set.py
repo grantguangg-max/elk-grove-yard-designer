@@ -52,7 +52,7 @@ from options import FEATURES, STYLES, validate_prefs  # noqa: E402
 
 OUT = ROOT / "output" / "test-set"
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
-FACTS_VERSION = 9      # raise when the photo check's questions change, so saved answers aren't reused
+FACTS_VERSION = 10      # raise when the photo check's questions change, so saved answers aren't reused
 RENDER_COST = {"gemini-3.1-flash-image": 0.067}.get(CONTEXT["geminiModel"], 0.034)   # one 1K picture, December 2026
 OTHER_COST = 0.02      # the plan, the reviews and the outlines, roughly
 
@@ -86,7 +86,7 @@ def choices(facts, style, size, features=(), website=False):
     fill = facts["check"].get("prefill") or {}
     low, high = fill.get("sqft_low") or 0, fill.get("sqft_high") or 0
     if fill.get("area") == "front":
-        low, high = area.sqft_range(facts["outlines"], *size) or (low, high)
+        low, high = area.sqft_range(facts["outlines"], *size, check=(low, high)) or (low, high)
     keep = [k for k in fill.get("keep_candidates") or [] if "lawn" not in k.lower()]
     lawn = "no_lawn" if fill.get("has_lawn") is False else \
         "replace_part" if style == "family_lawn_lite" else "replace_all"
@@ -146,7 +146,7 @@ def run_one(photo, style, folder, features=(), website=False):
     return {"name": name, "photo": photo.stem, "style": style, "passed": bool(quality["passed"]),
             "renders": int(quality["renders"]), "style_match": int(quality["style_match"]),
             "points": int(quality["points"]), "tries": list(quality.get("tries") or []), "new_path": plan.get("new_path") or "",
-            "photo_view": plan.get("photo_view") or "",
+            "photo_view": plan.get("photo_view") or "", "house_seen": plan.get("house_seen"),
             "features": list(prefs["features"]),
             "moved": bool(quality.get("moved")), **{k: float(quality[k]) for k in ("edges", "covered", "old_ground", "new_paving", "lawn") if k in quality},
              "gone": list(quality.get("gone") or []), "hidden": list(quality.get("hidden") or []), "added": list(quality.get("added") or []),

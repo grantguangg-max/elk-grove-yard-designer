@@ -806,8 +806,9 @@ def _suggestion(saved, photo):
     import area
     areas, plants = area.split(saved)
     out = {"areas": areas, "plants": plants}
-    if ((photo.get("check") or {}).get("prefill") or {}).get("area") == "front":
-        size = area.sqft_range(saved, *_photo_size(photo))
+    fill = (photo.get("check") or {}).get("prefill") or {}
+    if fill.get("area") == "front":
+        size = area.sqft_range(saved, *_photo_size(photo), check=(fill.get("sqft_low"), fill.get("sqft_high")))
         if size:
             out["sqft"] = list(size)
     return out

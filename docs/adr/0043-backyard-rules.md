@@ -52,6 +52,20 @@ touched the patio, and tall sage hid a small shrub that stays, so it did not pas
 not tried on a drawing: at least 6 ft of open ground between the patio and a second seating spot; only plants under 12 inches around a small
 kept shrub in back and side yards; a lawn "with some bare patches" is no longer on the list of what stays exactly the same.
 
-Known and not changed: the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
+**Fourth test** (three new photos, 6 drawings, about 26 cents): a back yard seen from the back door passed at 97 and is the best one so far.
+A back yard with a large oak did not pass (70), and a sloped front yard passed at 97 although its concrete walk and steps had been replaced by
+wider ones. Changed after it, not tried on a drawing:
+
+- The photo check called a whole walk with steps "narrow", so the form suggested a new one on top of it. A walk that runs from the sidewalk to
+  the door is now "good", whatever its width. If a path is still asked for there, it branches off and is never a second walk beside it.
+- The open question now asks about the old front walk. A replaced one breaks a must-pass rule, and the touch-up puts it back.
+- Front yard outlines more than 1.5 times above the photo check's own range don't count: they had run on into the neighbor's lawn.
+- "Concrete patio outside the back door" no longer counts as a house in view.
+- Near an oak that stays: nothing new within 10 feet of the trunk, and only dry natives under its branches. From UC ANR
+  (https://ucanr.edu/node/129767) and San Luis Obispo County
+  (https://www.slocounty.ca.gov/departments/planning-building/forms-documents/environmental-forms-and-documents/plants-information/development-around-oak-trees),
+  which wants paving about 15 feet from the trunk.
+
+Known and not changed: far seating still reaches the patio; an invented fence beside a house wasn't noticed; the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
 "full width"; brown spots in a lawn get fainter but nothing measures them; the patio isn't measured when seating was asked for; an open gravel
 middle can look empty.
