@@ -71,7 +71,8 @@ LAWN_GONE = 0.06
 WALK_LOST = 0.10
 # The walk to a front door is narrow and its outline loose (v29.5), so only the part that is bare paving in the photo counts. One house,
 # 35 pictures, a tight and a very loose outline: 0.61 to 0.88 with plants or a fountain across it, up to 0.44 with plants leaning over it.
-FRONT_WALK_LOST, FRONT_WALK_CELLS = 0.55, 40
+# A real yard: 0.546 was clearly covered (v29.7). SOME: enough to name the walk when a check fails.
+FRONT_WALK_LOST, FRONT_WALK_SOME, FRONT_WALK_CELLS = 0.50, 0.30, 40
 # In warm evening light no paving is gray, and a walk seen at a low angle is only a few cells high. Then it is compared with the color of the
 # driveway before the garage door, on a larger picture. The same 3 buried pictures: 0.56 to 0.61, the real one it was made for 0.71; open or with
 # plants leaning over it: up to 0.42. Half buried ones lie between (0.44 to 0.54) and pass.
@@ -82,6 +83,11 @@ NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
 # A long, narrow, bright band where the yard was: a strip of concrete along a bed (v28.1). As a share of the photo's width: 0.233 for
 # the one strip seen, up to 0.047 in 11 others. STRIP_THICK is a share of the width too: gravel and patios are wider.
 STRIP_LONG, STRIP_THICK, STRIP_FULL = 0.08, 0.017, 0.9
+# A correction of a finished drawing may take a few plants away, not the garden: the share of what the first drawing changed in the yard that
+# looks like the photo again after the correction. 38 saved corrections: 0.59, 0.71 and 0.94 for three emptied ones, up to 0.12 for 33 good
+# ones. A fourth was emptied down to mulch on a yard of bare dirt (0.06), so the green that is gone counts too: 0.53 there, 0.71
+# and 0.63 in two of the others, up to 0.25 in the good ones. A small garden has few green cells (about 300).
+EMPTIED, GREEN_LOST, EMPTIED_CELLS, GREEN_CELLS = 0.50, 0.35, 400, 200
 GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
@@ -339,6 +345,32 @@ def _upper_half(points, size):
     left, top, right, bottom = area._bbox(points)
     middle = (top + bottom) / 2
     return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
+
+
+def _green(im):
+    """The cells of a small RGB image that are plant green."""
+    r, g, b = im.split()
+    return ImageChops.darker(ImageChops.subtract(g, r).point(lambda v: 255 if v > 0 else 0),
+                             ImageChops.subtract(g, b).point(lambda v: 255 if v > 12 else 0))
+
+
+def emptied(base, before_jpeg, after_jpeg, yard_polygons, next_door=()):
+    """What a correction of a drawing took out of its new garden: (the share that looks like the photo again, the share of its green that is
+    no longer green). None where there is too little to measure.
+    The ground next door doesn't count: taking plants away there is what was asked for."""
+    if not yard_polygons:
+        return None, None
+    a = _small(base)
+    before, after = (_small(Image.open(io.BytesIO(x)).convert("RGB").resize(base.size, Image.LANCZOS)) for x in (before_jpeg, after_jpeg))
+    lot = area.from_polygons(yard_polygons, a.width, a.height)
+    if next_door:
+        lot = ImageChops.subtract(lot, area.from_polygons(next_door, a.width, a.height))
+    new = ImageChops.darker(lot, _changed(a, before))
+    cells = _count(new)
+    green = ImageChops.darker(new, _green(before))
+    greens = _count(green)
+    return (round(_count(ImageChops.subtract(new, _changed(a, after))) / cells, 3) if cells >= EMPTIED_CELLS else None,
+            round(_count(ImageChops.subtract(green, _green(after))) / greens, 3) if greens >= GREEN_CELLS else None)
 
 
 def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=(), front_walks=()):

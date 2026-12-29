@@ -263,7 +263,7 @@ def render(share_id, design):
     <section class="rb-final sh-final">
       <div>
         <h2>See your own yard redesigned. Free.</h2>
-        <p>Upload one photo of your Greater Sacramento yard. In about a minute, get a design, a plant list and a ballpark cost.</p>
+        <p>Upload one photo of your Greater Sacramento yard. In a minute or two, get a design, a plant list and a ballpark cost.</p>
       </div>
       <a class="button rb-white" href="/design.html">Design my yard free</a>
     </section>

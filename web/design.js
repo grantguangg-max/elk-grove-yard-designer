@@ -438,29 +438,33 @@
   function yardFacts(check, prefs) {
     var fill = check.prefill || {};
     return { walk: fill.entry_walk === "good", things: (check.built || []).concat(fill.keep_candidates || []),
-             room: fill.sqft_high || 0, chosen: (prefs && prefs.features) || [], all: false,
+             room: fill.sqft_high || 0, chosen: (prefs && prefs.features) || [], saved: (prefs && prefs.sqft) || 0, all: false,
              area: fill.area || "", ideas: fill.feature_ideas || [], trees: fill.trees || "" };
   }
 
   /** Why a feature isn't offered: "yard" (wrong kind of yard), "photo" (it's there already, or there's no room), or "". */
   function whyNot(feature, kind, facts) {
+    // A wall and a fountain in a small front yard were drawn on the walk to the door, 9 times of 9 (ADR-0063). The size in the form counts,
+    // so a design that has them loses them when its yard turns out to be small.
+    var size = kind === "front" ? facts.size || facts.room : 0;
+    var tooSmall = size && size < 300 && (feature === "seat_walls" || feature === "fountain");
+    if (tooSmall && !facts.all && facts.saved >= 300) { return "photo"; }
     if (facts.chosen.indexOf(feature) >= 0) { return ""; }  // changing a design that has it
     if ((NOT_IN[kind === "left" || kind === "right" ? "side" : kind] || []).indexOf(feature) >= 0) { return "yard"; }
     if (facts.all) { return ""; }
     if (feature === "path_walkway" && kind === "front" && facts.walk) { return "photo"; }
     if (feature === "shade_tree" && (facts.trees === "none" || facts.trees === "small")) { return ""; }  // the one named isn't in this yard
     if (ALREADY[feature] && facts.things.some(function (t) { return ALREADY[feature].test(t); })) { return "photo"; }
+    if (tooSmall) { return "photo"; }
     if (facts.room && ((feature === "fire_pit" && facts.room < 300) || (feature === "patio_seating" && facts.room < 150) ||
-                       (feature === "seat_walls" && facts.room < 300))) { return "photo"; }
-    // A wall and a fountain in a small front yard were drawn on the walk to the door, 9 times of 9 (ADR-0063).
-    var size = kind === "front" ? facts.measured || facts.room : 0;
-    if (size && size < 300 && (feature === "seat_walls" || feature === "fountain")) { return "photo"; }
+                       (feature === "seat_walls" && kind !== "front" && facts.room < 300))) { return "photo"; }
     return "";
   }
 
   function fitFeatures(initial) {
     var form = $("#design-form"), kind = chosenArea().kind, facts = state.yardFacts || yardFacts({}), left = [];
-    facts.measured = measuredSize();
+    var typed = parseInt(form.elements.sqft.value, 10);
+    facts.size = typed >= 50 ? typed : 0;
     $$("input[name=features]", form).forEach(function (input) {
       var why = whyNot(input.value, kind, facts);
       // A walk to the front door, suggested from the photo, is only for a front yard.
@@ -473,7 +477,7 @@
     });
     layFeatures();
     $("#features-left").hidden = !left.length;
-    $("#features-left-text").textContent = "Left out because your photo shows it already, or there isn't room: " + left.join(", ") + ".";
+    $("#features-left-text").textContent = "Left out because your photo shows it already, or the yard is too small for it: " + left.join(", ") + ".";
   }
 
   // The low end of what each feature adds (estimate.FEATURE_ADDERS), and the top of each budget (options.BUDGETS).
@@ -1992,9 +1996,9 @@
       $("#trial-done .hint").hidden = !had;
       $("#trial-save").textContent = had ? "Save my design and continue free" : "Continue with my email";
     }
-    $("#submit-note").textContent = left <= 0 && !me.guest ? "You've used today's designs. New ones start after midnight Pacific." : hasPass() ? "About a minute · " + count
-      : me.guest ? "Free · about a minute · no email needed"
-      : "Free · about a minute · " + count;
+    $("#submit-note").textContent = left <= 0 && !me.guest ? "You've used today's designs. New ones start after midnight Pacific." : hasPass() ? "A minute or two · " + count
+      : me.guest ? "Free · a minute or two · no email needed"
+      : "Free · a minute or two · " + count;
   }
 
   // ---------- choices kept while a guest signs in (v29.1) ----------
@@ -2371,7 +2375,9 @@
     var now = $("#progress-now");
     if (!state.progressStarted) { state.progressStarted = Date.now(); }
     var i = Math.min(PROGRESS_NOW.length - 1, Math.floor((Date.now() - state.progressStarted) / 9000));
-    now.textContent = PROGRESS_NOW[i];
+    // The first drawing that passes our check ends it. Some designs need two or three.
+    now.textContent = Date.now() - state.progressStarted > 80000
+      ? "Still working. When a drawing doesn't pass our check, we draw it again, so this can take a few minutes." : PROGRESS_NOW[i];
     var order = ["queued", "processing", "done"];
     var reached = order.indexOf(status);
     $$(".progress-steps li").forEach(function (li, i) {
@@ -2722,6 +2728,7 @@
     $("#design-form").addEventListener("change", function (e) {
       if (e.target && /^(sun|avoid|uses)$/.test(e.target.name)) { renderChosen(); }
       if (e.target && e.target.name === "features") { updatePathHint(); updateBackHint(); }
+      if (e.target && e.target.name === "sqft") { fitFeatures(false); updatePathHint(); updateBackHint(); updateMoreSummary(); }
       if (e.target && e.target.name === "budget") { layFeatures(); updateMoreSummary(); }
     });
     $("#carried-clear").addEventListener("click", clearCarried);

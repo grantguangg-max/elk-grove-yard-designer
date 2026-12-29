@@ -9,6 +9,7 @@ All positions are 0-1000 from the left edge of the photo, as in area.py.
 """
 import re
 
+import area
 import plants as plant_list
 
 # A three-year-old redbud in the test pictures: its crown reached 94 to 140 to each side of the trunk.
@@ -39,11 +40,14 @@ def room(yard):
     None when nothing is known, or no plant stays: then the general rules are enough."""
     kept = [p["points"] for p in (yard or {}).get("plants") or [] if p.get("points")]
     grounds = [a for a in (yard or {}).get("areas") or [] if a]
-    if not kept or not grounds:
+    walk = area.walk_across((yard or {}).get("walks"))
+    if not grounds or not (kept or walk):
         return None
     taken = [(left - CROWN, right + CROWN) for left, right in map(_spread, kept)]
     for door in [*((yard or {}).get("garage") or []), *((yard or {}).get("door") or [])]:
         taken.append((min(p[0] for p in door) - DOOR_CLEAR, max(p[0] for p in door) + DOOR_CLEAR))
+    if walk:            # v29.7 (ADR-0065): the only room left for a tree was right on the walk along the house, and it was drawn there
+        taken.append(walk)
     free = []
     for ground in grounds:
         parts = [(max(EDGE, min(p[0] for p in ground)), min(1000 - EDGE, max(p[0] for p in ground)))]
@@ -76,7 +80,7 @@ def in_words(parts):
 
 # "planted at 96-100% across photo from left edge": our own measure, copied into the plan people read (v27.2).
 _AT = (r"(?:\b(?:planted|placed|standing|positioned|where its trunk stands|with its trunk)\s+)?(?:\b(?:at|between|about|from)\s+)*"
-       r"\d+\s*%?\s*(?:-|–|to|and)\s*\d+\s*%[^,.;()]*?\bphoto\b(?:\s+from\s+(?:(?:its|the)\s+)?left(?:\s+edge)?)?")
+       r"(?:\d+\s*%?\s*(?:-|–|to|and)\s*)?\d+\s*%[^,.;()]*?\bphoto\b(?:\s+from\s+(?:(?:its|the)\s+)?left(?:\s+edge)?)?")
 _PERCENT = re.compile(rf"\s*\({_AT}\)|,?\s*{_AT}", re.IGNORECASE)
 
 

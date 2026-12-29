@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 from test_paving import _noise, jpeg
 
 ALL_MUST = {"features_missing": ["fire_pit"], "scene_moved": True, "house_preserved": False, "garage_preserved": False, "kept_items_present": False, "hidden_revealed": True,
-            "path_missing": True, "walk_replaced": True, "walk_buried": True, "next_door_changed": True, "wrong_path": "tan granite", "lawn_missing": True, "built_missing": ["raised bed"]}
+            "path_missing": True, "walk_replaced": True, "walk_buried": True, "emptied": True, "next_door_changed": True, "wrong_path": "tan granite", "lawn_missing": True, "built_missing": ["raised bed"]}
 ALL_POINTS = {"entry_clear": False, "paving_preserved": False, "realistic": False, "added_objects": True, "outside_preserved": False,
               "ground_finished": False, "new_paving": True}
 

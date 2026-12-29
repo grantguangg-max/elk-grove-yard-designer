@@ -547,7 +547,7 @@ def walk_line(prefs, yard):
     if not shapes:
         return ""
     xs, ys = ([p[i] for s in shapes for p in s] for i in (0, 1))
-    left, right, across = min(xs), max(xs), max(xs) - min(xs) > 2 * (max(ys) - min(ys))
+    left, right, across = min(xs), max(xs), bool(area.walk_across(shapes))
     spot = lambda x: "left" if x < 333 else "right" if x > 667 else "middle"  # noqa: E731
     names = "; ".join(dict.fromkeys(_phrase(x, 60) for x in (yard.get("walk_labels") or [])[:4] if x))
     where = (f"It runs from side to side in the photo, from the {spot(left)} to the {spot(right)}, about {round(sum(ys) / len(ys) / 10)}% of the way down. "
@@ -556,7 +556,57 @@ def walk_line(prefs, yard):
     side = "on the street side of it" if across else "beside it"
     return (f"The walk to the front door is already there{f' ({names})' if names else ''}. {where}It stays bare and in full view from end to end. All new "
             f"beds, walls, boulders and other new things go {side}, on today's lawn and beds, and at least 3 feet from it. Only plants under 1 foot "
-            "tall come closer. When there is too little room, the lawn gets smaller, never the walk.")
+            "tall come closer. When there is too little room, the lawn gets smaller, never the walk."
+            + (" The walk is seen from the street at a low angle, so everything between it and the street stays under 18 inches tall, or it would hide the "
+               "walk. The ground between that walk and the house stays as it is today: nothing new goes there." if across else ""))
+
+
+# "Between the front walk and the stone veneer": where the walk runs along the house, that is the walk (v29.7). "Along the house" alone isn't
+# counted: on an L-shaped walk there is a real bed on the other side of the door.
+_HOUSE = r"(?:house|home|veneer|walls?|windows?|foundation|fa[cç]ade|garage wall)"
+BEHIND_THE_WALK = re.compile(
+    rf"\bbetween\b[^.;]*\bwalk(?:way)?\b[^.;]*\b(?:and|to)\b[^.;]*\b{_HOUSE}\b|\bbetween\b[^.;]*\b{_HOUSE}\b[^.;]*\band\b[^.;]*\bwalk(?:way)?\b|\bbehind (?:the|that) "
+    rf"(?:\w+ )?walk(?:way)?\b", re.IGNORECASE)
+_LEAVES_IT = re.compile(r"\b(?:stays?|keep|kept|remains?|bare|open|clear|nothing|no new|existing|today)\b", re.IGNORECASE)
+WALK_AGAIN = ("\nYour last plan put new things between the front walk and the house. The walk is there, so they would stand on it. Plan "
+              "only the ground beside the walk and on its street side.")
+
+
+def _on_the_walk(text):
+    return bool(BEHIND_THE_WALK.search(str(text or "")) and not _LEAVES_IT.search(str(text)))
+
+
+def plans_on_the_walk(plan):
+    """True when a plan puts something where a walk along the house runs."""
+    said = [z.get(k) for z in plan.get("zones") or [] if isinstance(z, dict) for k in ("where", "design")]
+    return any(_on_the_walk(s) for t in [*said, plan.get("picture"), plan.get("focal_point")] for s in re.split(r"(?<=[.;])\s+", str(t or "")))
+
+
+def _low_names(plan):
+    """The plan's own plants that our list has at 2 feet or less."""
+    out = []
+    for p in plan.get("plants") or []:
+        listed = plant_list.find(p.get("name"), cutoff=0.9) if isinstance(p, dict) and p.get("name") else None
+        if listed and listed["height"] <= 2:
+            out.append(str(p["name"])[:60])
+    return out[:4]
+
+
+def off_the_walk(plan):
+    """The plan without the areas and sentences that put something there. The main bed is then on the street side of the walk."""
+    def rest(text):
+        return " ".join(s for s in re.split(r"(?<=[.;])\s+", str(text or "")) if not _on_the_walk(s)).strip()
+    before = [z for z in plan.get("zones") or [] if isinstance(z, dict)]
+    zones = [{**z, "design": rest(z.get("design"))} for z in before if not _on_the_walk(z.get("where"))]
+    zones = [z for z in zones if z["design"]]
+    low = _low_names(plan)
+    bed = "Groups of " + (", ".join(low) if low else "low native plants under 18 inches tall") + ", in mulch, at least 3 feet from the walk."
+    if len(zones) < len(before):
+        zones.insert(0, {"where": "Bed on the street side of the front walk, in today's lawn", "design": bed})
+    out = {**plan, "zones": zones, **{k: rest(plan[k]) for k in ("picture", "focal_point") if isinstance(plan.get(k), str)}}
+    if isinstance(plan.get("picture"), str) and out["picture"] != plan["picture"].strip():
+        out["picture"] = ("On the street side of the front walk, in today's lawn: " + bed[0].lower() + bed[1:] + " " + out["picture"]).strip()
+    return out
 
 
 def as_list(value):
@@ -750,17 +800,23 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
         except Exception as err:  # noqa: BLE001 - the first plan still works without those beds
             log("plan_on_paving_retry_failed", error=type(err).__name__)
     plan = clean_plan(plan, prefs, yard)
-    if parts == [] and not asked and plan.get("is_yard") is not False:
-        if trees.planned(plan):
-            # Asked once more: a plan written without a tree is better than one with sentences taken out.
-            log("plan_tree_without_room")
-            try:
-                plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=NO_TREE_AGAIN),
-                                  prefs, yard)
-            except Exception as err:  # noqa: BLE001 - the first plan is still good without its tree
-                log("plan_tree_retry_failed", error=type(err).__name__)
-            if trees.planned(plan):
-                plan = trees.take_out(plan)
+    if plan.get("is_yard") is False:
+        return plan
+    no_tree, house_walk = parts == [] and not asked, bool(area.walk_across(front_walks(prefs, yard)))
+    again = (WALK_AGAIN if house_walk and plans_on_the_walk(plan) else "") + (NO_TREE_AGAIN if no_tree and trees.planned(plan) else "")
+    if again:
+        # Asked once more, with everything that was wrong: a plan written without a tree is better than one with sentences taken out.
+        log("plan_again", walk=WALK_AGAIN in again, tree=NO_TREE_AGAIN in again)
+        try:
+            plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=again), prefs, yard)
+        except Exception as err:  # noqa: BLE001 - the first plan is still good without them
+            log("plan_again_failed", error=type(err).__name__)
+        # The new plan is checked for both, whatever was wrong with the first.
+        if house_walk and plans_on_the_walk(plan):
+            plan = off_the_walk(plan)
+        if no_tree and trees.planned(plan):
+            plan = trees.take_out(plan)
+    if no_tree:
         plan["tree_rule"] = NO_NEW_TREE
     elif parts and kept_labels(yard):
         plan["tree_rule"] = (f"A new tree stands only {trees.in_words(parts)}, so it hides none of the plants that stay.")
@@ -773,8 +829,8 @@ def kept_labels(yard):
 
 PAVED_AGAIN = ("\nYour last plan put a planting bed or a new path on ground that is paved. All of the paving stays as it is. Plan only the "
                "unpaved ground listed above, and mention no other bed, no path, no stepping stones and no pavers.")
-NO_NEW_TREE = "No new tree and no new tall shrub anywhere: here it would hide a plant that stays. All new plants are low."
-NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one: it would hide a plant that stays. Plan without any new "
+NO_NEW_TREE = "No new tree and no new tall shrub anywhere: here it would hide a plant that stays or stand on the walk. All new plants are low."
+NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one: it would hide a plant that stays or stand on the walk. Plan without any new "
                  "tree. Do not mention one, not even to say that it was left out.")
 
 
@@ -1411,6 +1467,16 @@ def with_look(r, seen, prefs):
 PATH_ENDS = re.compile(r",?\s+(?:from|to|between|through|along|across|beside|past)\b.*$", re.IGNORECASE)
 
 
+def without_style_talk(r):
+    """The reviewer's words without its opinion of the style, when the style passed (v29.9). "More cottage garden than native California"
+    was passed on as a mistake to fix, for plants that are natives, and the correction took nearly all of them out."""
+    text = str(r.get("issues") or "").strip()
+    if int(r.get("style_match") or 0) < 3:
+        return text
+    return " ".join(x for x in re.split(r"(?<=[.;])\s+", text)
+                    if not re.search(r"\b(?:styles?|styled|natives?|cottage|aesthetics?|authentic|generic|palette|look and feel|mediterranean|pollinator|formal)\b", x, re.IGNORECASE))
+
+
 def without_path_talk(text, prefs):
     """The reviewer's words without what it says about the path the homeowner asked for (v26.7): "the path is hardscape, not
     native" was passed on to the second drawing, which took the path out."""
@@ -1529,13 +1595,13 @@ def _ok(r, key):
 
 # v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
 MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
-        "built_missing": 2, "path_missing": 2, "features_missing": 2, "walk_replaced": 2, "walk_buried": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
+        "built_missing": 2, "path_missing": 2, "features_missing": 2, "emptied": 6, "walk_replaced": 2, "walk_buried": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
 # Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
 # only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
 POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
           "ground_finished": 11, "new_paving": 11}
 STYLE_POINTS, PASS_POINTS = 15, 92
-BAD_WHEN_TRUE = {"built_missing", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "walk_buried", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+BAD_WHEN_TRUE = {"built_missing", "emptied", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "walk_buried", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
 
 
 def _fails(r, key):
@@ -1648,6 +1714,8 @@ def measured(r, facts, walks):
             r["paving_preserved"] = False
         elif covered <= compose.PAVING_CLEAR and edges is not None and edges >= compose.EDGES_GOOD:
             r["paving_preserved"] = r["outside_preserved"] = True
+    if facts.get("front_walk") is not None:
+        r["walk_covered"] = facts["front_walk"]
     if (facts.get("front_walk") or 0) > compose.FRONT_WALK_LOST:       # after the paving as a whole: a narrow walk is a small part of it
         r["paving_preserved"], r["walk_buried"] = False, True
     return r
@@ -1686,7 +1754,7 @@ def friendly_note(r):
         return "The garage or the way into it looks different from your photo."
     if not r.get("house_preserved") or r.get("hidden_revealed"):
         return "Parts of the house look different from your photo."
-    if r.get("walk_buried"):
+    if r.get("walk_buried") or ((r.get("walk_covered") or 0) > compose.FRONT_WALK_SOME and not (_ok(r, "entry_clear") and _ok(r, "paving_preserved"))):
         return "In this picture, new plants or features cover part of the walk to your front door. Keep that walk open when you plant."
     if not _ok(r, "paving_preserved"):
         return "Some of the paving in the picture may look different from your photo."
@@ -1717,6 +1785,8 @@ def friendly_note(r):
                 "The picture shows a new walk that you didn't ask for. It isn't in the cost.")
     if not _ok(r, "ground_finished"):
         return "Part of the ground still looks the way it does in your photo."
+    if r.get("emptied"):
+        return "The picture shows fewer new plants than your plan."
     if not r.get("realistic"):
         return "Some details don't look quite realistic."
     return "The style didn't come through as strongly as we'd like."
@@ -1725,7 +1795,7 @@ def friendly_note(r):
 def retry_emphasis(r, prefs, edit=False):
     """A firmer instruction for the one retry, naming everything that went wrong (v24.4: all of it, not
     only the first problem, since one render often has several)."""
-    issue = without_path_talk(r.get("issues"), prefs)
+    issue = without_path_talk(without_style_talk(r), prefs)
     named = f" ({issue})" if issue else ""
     if edit and passed({**r, "style_match": 5}):
         # Editing plants: a low style score isn't a reason to change more.
@@ -1759,6 +1829,8 @@ def retry_emphasis(r, prefs, edit=False):
                      "new beds beside it. " + str(prefs.get("walk_line") or ""))
     if r.get("added_objects"):
         fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
+    if r.get("emptied"):
+        fixes.append("It left most of the yard as it was, without the new plants. Plant every area described above.")
     if r.get("lawn_missing"):
         fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
     if r.get("built_missing"):
@@ -1826,7 +1898,7 @@ def can_touch_up(r):
 def touch_up_instruction(r, prefs):
     """The second drawing starts from the first one and fixes only what is wrong (v25). v26: the photo goes
     along as the second image, so what was lost can be put back as it was."""
-    issue = without_path_talk(r.get("issues"), prefs)[:300]
+    issue = without_path_talk(without_style_talk(r), prefs)[:300]
     lines = ["The first image is a photo of a finished garden. The second image is the same place before the work. The "
              "first image is right except for the problems below. Fix only these and keep everything else in the first "
              "image exactly as it is: the house, every other plant, the light, the camera and the framing.", "", "FIX:"]
@@ -1851,8 +1923,8 @@ def touch_up_instruction(r, prefs):
                      "driveway and the walks, and away from the house, the doors and the neighbors' ground. If the first image has one after "
                      "all, also a natural stone one, keep that one and add no second.")
     if r.get("next_door_changed"):
-        lines.append("- There are new plants on the neighbors' ground. Take them all away and show that ground exactly as in the second image. "
-                     + NEIGHBOR_RULE)
+        lines.append("- There are new plants on the neighbors' ground. Take away the ones on that ground only, and show it exactly as in the second image. "
+                     "Every new plant on the homeowner's own side stays. " + NEIGHBOR_RULE.split(" The narrow piece")[0])
     if r.get("walk_replaced"):
         lines.append("- The walk to the front door was replaced. Put it back as in the second image. " + OLD_WALK)
     if r.get("path_missing"):
@@ -1896,7 +1968,7 @@ def touch_up_instruction(r, prefs):
         lines.append(f"- A reviewer described it this way: {issue}")
     if walkway_line(prefs) and not r.get("path_missing"):
         lines.append("The new path in the first image was asked for: keep it, all of it, where it is.")
-    lines += ["", nothing_else(prefs), "Return one image."]
+    lines += ["", "The garden stays as full as it is in the first image: the same beds, with all their other plants.", nothing_else(prefs), "Return one image."]
     return "\n".join(lines)
 
 
@@ -2002,11 +2074,16 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
                 else judge(photo, image, prefs, plan, plants, yard, facts)
         except (ValueError, KeyError):
             result = None  # couldn't read the review: keep the image, mark it unchecked
+        if result and touch_up and not facts.get("moved"):
+            gone, green = compose.emptied(base, best["image"], image, (yard or {}).get("areas"), (yard or {}).get("next_door") or ())
+            log("touch_up_kept", emptied=gone, green_lost=green)
+            result["emptied"] = (gone or 0) > compose.EMPTIED or (green or 0) > compose.GREEN_LOST
         if result and not passed(result):
             log("review_failed", settings=settings, failed=", ".join(failed_checks(result)),
                 added="; ".join(result.get("added_names") or [])[:200], issues=str(result.get("issues", ""))[:200])
         candidate = {"image": image, "review": result, "settings": settings, "fit": fit, "facts": facts}
-        if best is None or score(result) > score(best["review"]):
+        # An emptied garden never replaces the drawing it was made from, whatever else that one has wrong.
+        if best is None or (not (result or {}).get("emptied") and score(result) > score(best["review"])):
             best = candidate
         if result:
             tries.append({"settings": settings, "points": points(result), "failed": failed_checks(result)})
