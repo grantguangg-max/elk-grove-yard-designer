@@ -476,6 +476,17 @@ def walks(saved):
             and len(item.get("points") or []) >= 3]
 
 
+def walk_across(polygons):
+    """(left, right) of a front walk that runs from side to side in the photo, as one along the house does. None for one that comes toward
+    the street, or a landing."""
+    points = [p for shape in polygons or [] for p in shape]
+    if not points:
+        return None
+    left, right = min(p[0] for p in points), max(p[0] for p in points)
+    height = max(p[1] for p in points) - min(p[1] for p in points)
+    return (left, right) if right - left >= 150 and right - left > 2 * height else None
+
+
 def walk_mask(polygons, width, height):
     """The walks, pulled in a few pixels from their outline so a loose outline keeps no lawn."""
     mask = from_polygons(polygons, width, height)

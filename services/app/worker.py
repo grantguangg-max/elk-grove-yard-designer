@@ -547,7 +547,7 @@ def walk_line(prefs, yard):
     if not shapes:
         return ""
     xs, ys = ([p[i] for s in shapes for p in s] for i in (0, 1))
-    left, right, across = min(xs), max(xs), max(xs) - min(xs) > 2 * (max(ys) - min(ys))
+    left, right, across = min(xs), max(xs), bool(area.walk_across(shapes))
     spot = lambda x: "left" if x < 333 else "right" if x > 667 else "middle"  # noqa: E731
     names = "; ".join(dict.fromkeys(_phrase(x, 60) for x in (yard.get("walk_labels") or [])[:4] if x))
     where = (f"It runs from side to side in the photo, from the {spot(left)} to the {spot(right)}, about {round(sum(ys) / len(ys) / 10)}% of the way down. "
@@ -556,7 +556,40 @@ def walk_line(prefs, yard):
     side = "on the street side of it" if across else "beside it"
     return (f"The walk to the front door is already there{f' ({names})' if names else ''}. {where}It stays bare and in full view from end to end. All new "
             f"beds, walls, boulders and other new things go {side}, on today's lawn and beds, and at least 3 feet from it. Only plants under 1 foot "
-            "tall come closer. When there is too little room, the lawn gets smaller, never the walk.")
+            "tall come closer. When there is too little room, the lawn gets smaller, never the walk."
+            + (" The ground between that walk and the house stays as it is today: nothing new goes there." if across else ""))
+
+
+# "Between the front walk and the stone veneer": where the walk runs along the house, that is the walk (v29.7). "Along the house" alone isn't
+# counted: on an L-shaped walk there is a real bed on the other side of the door.
+_HOUSE = r"(?:house|home|veneer|walls?|windows?|foundation|fa[cç]ade|garage wall)"
+BEHIND_THE_WALK = re.compile(
+    rf"\bbetween\b[^.;]*\bwalk(?:way)?\b[^.;]*\b(?:and|to)\b[^.;]*\b{_HOUSE}\b|\bbetween\b[^.;]*\b{_HOUSE}\b[^.;]*\band\b[^.;]*\bwalk(?:way)?\b|\bbehind (?:the|that) "
+    rf"(?:\w+ )?walk(?:way)?\b", re.IGNORECASE)
+_LEAVES_IT = re.compile(r"\b(?:stays?|keep|kept|remains?|bare|open|clear|nothing|no new|existing|today)\b", re.IGNORECASE)
+WALK_AGAIN = ("\nYour last plan put new things between the front walk and the house. The walk is there, so they would stand on it. Plan "
+              "only the ground beside the walk and on its street side.")
+
+
+def _on_the_walk(text):
+    return bool(BEHIND_THE_WALK.search(str(text or "")) and not _LEAVES_IT.search(str(text)))
+
+
+def plans_on_the_walk(plan):
+    """True when a plan puts something where a walk along the house runs."""
+    said = [z.get(k) for z in plan.get("zones") or [] if isinstance(z, dict) for k in ("where", "design")]
+    return any(_on_the_walk(s) for t in [*said, plan.get("picture"), plan.get("focal_point")] for s in re.split(r"(?<=[.;])\s+", str(t or "")))
+
+
+def off_the_walk(plan):
+    """The plan without the areas and sentences that put something there. As it was when no area would be left."""
+    def rest(text):
+        return " ".join(s for s in re.split(r"(?<=[.;])\s+", str(text or "")) if not _on_the_walk(s))
+    zones = [{**z, "design": rest(z.get("design"))} for z in plan.get("zones") or [] if isinstance(z, dict) and not _on_the_walk(z.get("where"))]
+    zones = [z for z in zones if z["design"]]
+    if not zones:
+        return plan
+    return {**plan, "zones": zones, **{k: rest(plan[k]) for k in ("picture", "focal_point") if isinstance(plan.get(k), str)}}
 
 
 def as_list(value):
@@ -750,6 +783,14 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
         except Exception as err:  # noqa: BLE001 - the first plan still works without those beds
             log("plan_on_paving_retry_failed", error=type(err).__name__)
     plan = clean_plan(plan, prefs, yard)
+    if area.walk_across(front_walks(prefs, yard)) and plan.get("is_yard") is not False and plans_on_the_walk(plan):
+        log("plan_on_the_walk")
+        try:
+            plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=WALK_AGAIN), prefs, yard)
+        except Exception as err:  # noqa: BLE001 - the first plan still works without those areas
+            log("plan_on_the_walk_retry_failed", error=type(err).__name__)
+        if plans_on_the_walk(plan):
+            plan = off_the_walk(plan)
     if parts == [] and not asked and plan.get("is_yard") is not False:
         if trees.planned(plan):
             # Asked once more: a plan written without a tree is better than one with sentences taken out.
@@ -773,8 +814,8 @@ def kept_labels(yard):
 
 PAVED_AGAIN = ("\nYour last plan put a planting bed or a new path on ground that is paved. All of the paving stays as it is. Plan only the "
                "unpaved ground listed above, and mention no other bed, no path, no stepping stones and no pavers.")
-NO_NEW_TREE = "No new tree and no new tall shrub anywhere: here it would hide a plant that stays. All new plants are low."
-NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one: it would hide a plant that stays. Plan without any new "
+NO_NEW_TREE = "No new tree and no new tall shrub anywhere: here it would hide a plant that stays or stand on the walk. All new plants are low."
+NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one: it would hide a plant that stays or stand on the walk. Plan without any new "
                  "tree. Do not mention one, not even to say that it was left out.")
 
 
@@ -1648,6 +1689,8 @@ def measured(r, facts, walks):
             r["paving_preserved"] = False
         elif covered <= compose.PAVING_CLEAR and edges is not None and edges >= compose.EDGES_GOOD:
             r["paving_preserved"] = r["outside_preserved"] = True
+    if facts.get("front_walk") is not None:
+        r["walk_covered"] = facts["front_walk"]
     if (facts.get("front_walk") or 0) > compose.FRONT_WALK_LOST:       # after the paving as a whole: a narrow walk is a small part of it
         r["paving_preserved"], r["walk_buried"] = False, True
     return r
@@ -1686,7 +1729,7 @@ def friendly_note(r):
         return "The garage or the way into it looks different from your photo."
     if not r.get("house_preserved") or r.get("hidden_revealed"):
         return "Parts of the house look different from your photo."
-    if r.get("walk_buried"):
+    if r.get("walk_buried") or ((r.get("walk_covered") or 0) > compose.FRONT_WALK_SOME and not (_ok(r, "entry_clear") and _ok(r, "paving_preserved"))):
         return "In this picture, new plants or features cover part of the walk to your front door. Keep that walk open when you plant."
     if not _ok(r, "paving_preserved"):
         return "Some of the paving in the picture may look different from your photo."

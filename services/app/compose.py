@@ -71,7 +71,8 @@ LAWN_GONE = 0.06
 WALK_LOST = 0.10
 # The walk to a front door is narrow and its outline loose (v29.5), so only the part that is bare paving in the photo counts. One house,
 # 35 pictures, a tight and a very loose outline: 0.61 to 0.88 with plants or a fountain across it, up to 0.44 with plants leaning over it.
-FRONT_WALK_LOST, FRONT_WALK_CELLS = 0.55, 40
+# A real yard: 0.546 was clearly covered (v29.7). SOME: enough to name the walk when a check fails.
+FRONT_WALK_LOST, FRONT_WALK_SOME, FRONT_WALK_CELLS = 0.50, 0.30, 40
 # In warm evening light no paving is gray, and a walk seen at a low angle is only a few cells high. Then it is compared with the color of the
 # driveway before the garage door, on a larger picture. The same 3 buried pictures: 0.56 to 0.61, the real one it was made for 0.71; open or with
 # plants leaning over it: up to 0.42. Half buried ones lie between (0.44 to 0.54) and pass.
