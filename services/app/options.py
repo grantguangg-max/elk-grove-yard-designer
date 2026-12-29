@@ -212,8 +212,8 @@ BACK_RULE = ("This is a private backyard, seen from the yard toward the back of 
              "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
              "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
              "leading from the camera to the door, and no matching flower beds on both sides of a path. Keep the way out "
-             "of every door and any side passage open. The patio, steps and every other paved surface that is already there stay "
-             "bare, at their full size: no bed, plant or rock on them. Only low plants near an AC unit or electrical box, never "
+             "of every door open, and the ground between the side of the house and the fence open to walk through: no bed or shrub across it. The patio, steps and every other paved surface that is already there stay "
+             "bare, at their full size and in full view: no bed, plant or rock on them, and beside or in front of them only plants under 12 inches tall. Taller plants stand along the fences, where they hide no paving. The two sides are not mirror images. Only low plants near an AC unit or electrical box, never "
              "a tree or shrub in front of one.")
 BACK_LIVING = {
     "patio_seating": "The patio by the house is the outdoor dining room: a simple table and chairs, empty of people.",
@@ -294,8 +294,8 @@ def may_add_paving(prefs, plan=None):
 # half of it (estimate.LAWN_SHARE), so the planner, the picture and the checks now say the same.
 LAWN_STAYS = {
     "replace_part": "About half of today's lawn stays: healthy, green, mowed grass in one simple shape with a clean edge. The new "
-                    "beds take the other half. The lawn that stays is clearly visible in the picture.",
-    "keep": "Today's lawn stays at its full size, healthy, green and mowed, with a clean edge. Only the beds beside it change.",
+                    "beds take the other half. The lawn that stays is clearly visible in the picture, without brown, bare or patchy spots.",
+    "keep": "Today's lawn stays at its full size, healthy, green and mowed, without brown, bare or patchy spots, with a clean edge. Only the beds beside it change.",
 }
 # "Established lawn" and "Front lawn (green)", not "Oak tree on the lawn".
 LAWN_NAME = re.compile(r"^(?:(?!on\b|in\b|by\b|near\b|beside\b|around\b)[\w'-]+\s+){0,4}(?:lawn|turf)(?: areas?)?\s*(?:\(.*\))?$",
