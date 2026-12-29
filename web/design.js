@@ -473,7 +473,7 @@
 
   // The low end of what each feature adds (estimate.FEATURE_ADDERS), and the top of each budget (options.BUDGETS).
   var FEATURE_FROM = { patio_seating: 2500, path_walkway: 1200, shade_tree: 400, vegetable_beds: 800, lighting: 1500, fire_pit: 1500,
-                       seat_walls: 3400, fountain: 1500, synthetic_turf: 2000, drip_irrigation: 1000 };
+                       seat_walls: 2000, fountain: 1500, synthetic_turf: 2000, drip_irrigation: 1000 };
   var BUDGET_TOP = { under_5k: 5000, "5k_15k": 15000, "15k_30k": 30000 };
 
   /** Alone it would take more than a quarter of the budget, and the planting has to fit in it too. */

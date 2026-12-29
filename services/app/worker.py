@@ -40,7 +40,7 @@ import trees
 from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE, NO_STRIP,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, SEEN_FEATURES, STYLES, all_new_ground, asked_objects, describe, lawn_line, left_out_words, loose_path, may_add_paving,
-                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
+                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line, with_feature_zones,
                      on_this_lot, tree_seen, without_features, without_lawn, TREE_NAME)
 
 TRANSIENT = {
@@ -661,7 +661,7 @@ def clean_plan(plan, prefs, yard=None):
             plan["materials"] = [m for m in plan["materials"] if not STEPPING.search(m)]
     if dropped:
         log("plan_objects_dropped", count=dropped)
-    return placed(plan, prefs)
+    return placed(with_feature_zones(plan, prefs), prefs)
 
 
 OWN_HOUSE = re.compile(r"\b(?:house|home|stucco|sliding (?:glass )?doors?|back door|french doors?)\b", re.IGNORECASE)
@@ -1188,6 +1188,9 @@ def review(photo, image, prefs, plan=None, plants=None):
         # v26.7: it wasn't told, and took the path that was asked for as a strange strip on the ground.
         + (f"The homeowner asked for a new path, so it is meant to be there: {path}. It is not a fault, not an added object and "
            "not a change to the paving.\n" if path else "") +
+        ("The homeowner asked for low stone seat walls. They are meant to be there, and one that stands in a bed beside a walk doesn't block it.\n"
+         if "seat_walls" in (prefs.get("features") or []) else "") +
+        ("The homeowner asked for one fountain, so it is meant to be there.\n" if "fountain" in (prefs.get("features") or []) else "") +
         "First count what you see on the house in each image, then compare area by area. Return one JSON "
         "object with exactly these keys:\n"
         '"original_house": short inventory of the original: floors, windows per floor, doors, garage (door '
@@ -1704,7 +1707,8 @@ def touch_up_instruction(r, prefs):
     if r.get("features_missing"):
         lines.append("- The homeowner asked for this and the first image doesn't show it. Add it in the new planting area, at real size and "
                      "clearly visible, and take out new plants to make room: " + feature_prompts(r["features_missing"]) + ". Keep it off the "
-                     "driveway and the walks, and away from the house, the doors and the neighbors' ground.")
+                     "driveway and the walks, and away from the house, the doors and the neighbors' ground. If the first image has one after "
+                     "all, also a natural stone one, keep that one and add no second.")
     if r.get("next_door_changed"):
         lines.append("- There are new plants on the neighbors' ground. Take them all away and show that ground exactly as in the second image. "
                      + NEIGHBOR_RULE)

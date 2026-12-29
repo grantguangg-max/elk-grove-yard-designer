@@ -28,7 +28,7 @@ CHECK = [                         # what the photo check found, in short
     "A walk from the sidewalk to the front door is suggested",
 ]
 # Added by hand to the pictures' estimate. Ballparks from published prices, December 2026 (ADR-0044).
-WALLS_AND_FOUNTAIN = tuple(sum(x) for x in zip(estimate.FEATURE_ADDERS["seat_walls"], estimate.FEATURE_ADDERS["fountain"]))
+WALLS_AND_FOUNTAIN = (3400 + 1500, 10200 + 5000)      # about 45 ft of wall: longer than the 25 ft that the form prices
 VERSIONS = {"under_5k": "light", "5k_15k": "mid", "15k_30k": "big", "over_30k": "luxe"}
 
 WALK, SEATS, LIGHTS, TREE, DRIP = "path_walkway", "patio_seating", "lighting", "shade_tree", "drip_irrigation"

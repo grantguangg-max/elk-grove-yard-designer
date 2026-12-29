@@ -33,7 +33,7 @@ def test_the_brief_does_not_forbid_what_was_asked_for():
 
 
 def test_a_picture_without_them_is_drawn_again_and_not_priced():
-    seen = {"things": {"low stone wall": "along the walk", "fountain": ""}}
+    seen = {"things": {"low stone wall": "along the walk", "fountain, or a rock or bowl with running water": ""}}
     r = worker.with_look(GOOD, seen, wants(BOTH))
     assert r["features_missing"] == ["fountain"] and not worker.passed(r)
     prefs = {"area": "front", "sqft": 470, "style": "modern_low_maintenance", "budget": "over_30k", "change": "makeover", "lawn": "replace_all", "features": BOTH}
@@ -48,3 +48,15 @@ def test_the_form_the_prices_and_the_sample_yard_agree():
     for f in options.FEATURES:
         assert f'name="features" value="{f}"' in form
     assert "won't include stone walls" not in json.dumps(json.loads((ROOT / "web/examples/demo.json").read_text()))
+
+
+def test_what_is_priced_has_a_place_in_the_plan():
+    said = {"zones": [{"where": "center", "design": "Agaves in gravel around a low tiered fountain."}]}
+    zones = options.with_feature_zones(said, wants(BOTH))["zones"]
+    assert [z["where"] for z in zones] == ["center", "Stone seat walls"]
+    assert options.with_feature_zones(said, wants([]))["zones"] == said["zones"]
+
+
+def test_a_second_fountain_is_not_added():
+    text = worker.touch_up_instruction(worker.with_look(GOOD, {"things": {"fountain, or a rock or bowl with running water": ""}}, wants(BOTH)), wants(BOTH))
+    assert "add no second" in text

@@ -23,7 +23,7 @@ FEATURE_ADDERS = {
     "vegetable_beds": (800, 2500),
     "lighting": (1500, 4000),
     "fire_pit": (1500, 5000),
-    "seat_walls": (3400, 10200),      # about 45 ft, 1.5 ft high; both from published prices, December 2026 (ADR-0044)
+    "seat_walls": (2000, 6000),       # about 25 ft in all, 1.5 ft high; both from published prices, December 2026 (ADR-0044)
     "fountain": (1500, 5000),
     "synthetic_turf": (2000, 6000),
     "drip_irrigation": (1000, 3000),

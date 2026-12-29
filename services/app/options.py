@@ -102,7 +102,7 @@ FEATURES = {
     "vegetable_beds": {"label": "Vegetable beds", "prompt": "raised wooden vegetable beds"},
     "lighting": {"label": "Outdoor lighting", "prompt": "subtle landscape path lighting"},
     "fire_pit": {"label": "Fire pit", "prompt": "a round fire pit with seating"},
-    "seat_walls": {"label": "Stone seat walls", "prompt": "two low stone walls to sit on, about 18 inches high with a flat stone cap, fully inside "
+    "seat_walls": {"label": "Stone seat walls", "prompt": "two low stone walls to sit on, each about 12 feet long and 18 inches high with a flat stone cap, fully inside "
                                                           "the beds and clear of the driveway and the walks, with only low plants in front of them"},
     "fountain": {"label": "Fountain", "prompt": "one stone garden fountain with running water as the focal point, 3 to 4 feet high, in a bed and "
                                                 "clear of every door, walk and the driveway"},
@@ -312,7 +312,7 @@ SEEN_FEATURES = {                    # the words of the open question (worker.lo
     "patio_seating": ("patio or sitting area", "chairs, bench or table"),
     "vegetable_beds": ("raised wooden beds",),
     "seat_walls": ("low stone wall",),
-    "fountain": ("fountain",),
+    "fountain": ("fountain, or a rock or bowl with running water",),
 }
 LEFT_OUT_WORDS = {
     "fire_pit": ("fire pit", r"\bfire ?(?:pits?|bowls?|rings?)\b"),
@@ -322,6 +322,24 @@ LEFT_OUT_WORDS = {
     "fountain": ("fountain", r"\b(?:fountains?|water features?)\b"),
     "shade_tree": ("shade tree", None),                                    # trees.optional marks it in the plan
 }
+
+
+# v29: the first plans priced walls that no area of the plan mentioned. What the plan says when the planner says nothing.
+FEATURE_ZONES = {
+    "seat_walls": ("Stone seat walls", "Two low stone walls to sit on, inside the beds and clear of the walks: each about 12 feet long and 18 inches high, "
+                                       "with a flat stone cap and low plants in front."),
+    "fountain": ("Fountain", "One stone garden fountain, 3 to 4 feet high, as the focal point in a bed, clear of the doors, the walks and the driveway. It "
+                             "needs an outdoor outlet for the pump."),
+}
+
+
+def with_feature_zones(plan, prefs):
+    """The plan with an area for each of these features that was asked for (v29)."""
+    zones, said = list(plan.get("zones") or []), " ".join(str(z.get("design")) for z in plan.get("zones") or [] if isinstance(z, dict))
+    for f, (where, design) in FEATURE_ZONES.items():
+        if f in (prefs.get("features") or []) and not re.search(LEFT_OUT_WORDS[f][1], said, re.IGNORECASE):
+            zones.append({"where": where, "design": design})
+    return {**plan, "zones": zones}
 
 
 def left_out_words(features):
