@@ -47,14 +47,25 @@
   $("#pl-back").href = "/design.html#d=" + id;
 
   var beds = window.YardVizMap.beds(id);      // measured with a tape for the planting map (ADR-0062)
-  fetch("/api/designs/" + id + "/plan" + (beds ? "?beds=" + beds : ""), { credentials: "same-origin" }).then(function (r) {
+  var address = "/api/designs/" + id + "/plan" + (beds ? "?beds=" + beds : "");
+  // The map knows how many full-grown plants fit the real shape of the beds. When it's fewer, the list, its totals and the rebate worksheet are asked for once more with
+  // those numbers, so the page has one number to buy. If that fails, the map's legend still says it.
+  function fitting(p) {
+    var fit = beds ? window.YardVizMap.fit(p) : "";
+    if (!fit) { return p; }
+    return fetch(address + "&fit=" + fit, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (q) {
+      if (!q || !q.shopping) { return p; }
+      q.seen = p.seen; return q;
+    }).catch(function () { return p; });
+  }
+  fetch(address, { credentials: "same-origin" }).then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (body) {
       if (r.status === 401) { window.location.href = "/design.html"; throw new Error("signin"); }
       if (r.status === 402) { fail(body.error, "Get the Project Pass", "/design.html#d=" + id); throw new Error("pass"); }
       if (!r.ok) { fail(body.error || "Something went wrong. Please try again.", "Back to my design", "/design.html#d=" + id); throw new Error("other"); }
       return body;
     });
-  }).then(render).catch(function () { /* shown above */ });
+  }).then(fitting).then(render).catch(function () { /* shown above */ });
 
   function render(p) {
     if (!sample) { track("plan_opened"); }
@@ -117,11 +128,12 @@
         var x = el("li"); x.appendChild(el("span", f[0])); x.appendChild(el("strong", f[1])); facts.appendChild(x);
       });
       li.appendChild(facts);
+      if (pl.by_size > pl.quantity) { li.appendChild(el("p", num(pl.quantity) + " fit your measured yard at full size. By the square feet alone it would be " + num(pl.by_size) + ".", "pg-fit")); }
       li.appendChild(pick(pl.name));
       $("#pl-plants").appendChild(li);
     });
     $("#pl-beds").textContent = shop.bed_sqft ? (!sample && beds ? "Quantities follow your own measurements: about " : "Quantities are worked out for about ") + Number(shop.bed_sqft).toLocaleString("en-US") +
-      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost follows them too." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." : "";
+      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost follows them too." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." + ((shop.no_room || []).length ? " Left out, because there is no room at full size: " + shop.no_room.join(", ") + "." : "") : "";
     $("#pl-beds").hidden = !shop.bed_sqft;
     (shop.materials || []).forEach(function (mt) {
       var li = el("li"); li.appendChild(art.material(mt.item));

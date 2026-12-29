@@ -86,9 +86,10 @@ def preview(plants, prefs, features_out=()):
     return best
 
 
-def sized(shop, prefs, features_out=(), beds=None):
+def sized(shop, prefs, features_out=(), beds=None, fit=None):
     """The saved list with the quantities that fill this yard's beds. Worked out each time it is shown, so it always follows the
-    design's own size, and lists saved before this get it too without asking the model again. beds: measured with a tape (ADR-0062)."""
+    design's own size, and lists saved before this get it too without asking the model again. beds: measured with a tape (ADR-0062).
+    fit: {place on the list: how many the planting map had room for}, which can only lower a quantity."""
     usual = bed_sqft(prefs or {}, features_out)
     if beds:                                    # the tape measured the ground; a fountain or a patio still takes its part of it
         taken = sum(FEATURE_SQFT.get(f, 0) for f in (prefs or {}).get("features") or [] if f != "path_walkway" and f not in (features_out or ()))
@@ -128,7 +129,15 @@ def sized(shop, prefs, features_out=(), beds=None):
         scale = max(0, target - _cover(accents)) / _cover(fill)
     for r in fill:
         r["quantity"] = min(MOST, max(1, int(round(r["quantity"] * scale))))
-    return {**shop, "plants": rows, "materials": materials(shop.get("materials") or [], prefs or {}, features_out, beds), "tips": tips(shop.get("tips") or [], rows),
+    no_room = []
+    for i, r in enumerate(rows):
+        n = (fit or {}).get(i)
+        if n is not None and n < r["quantity"]:
+            r.update(quantity=n, by_size=r["quantity"])
+            if not n:
+                no_room.append(r["name"])
+    rows = [r for r in rows if r["quantity"]]
+    return {**shop, **({"no_room": no_room} if no_room else {}), "plants": rows, "materials": materials(shop.get("materials") or [], prefs or {}, features_out, beds), "tips": tips(shop.get("tips") or [], rows),
             "bed_sqft": beds, "photo_bed_sqft": usual}
 
 

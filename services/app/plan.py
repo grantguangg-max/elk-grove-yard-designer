@@ -306,16 +306,16 @@ def save_list(design, result):
     return result
 
 
-def shopping(design, beds=None):
+def shopping(design, beds=None, fit=None):
     """The design's shopping list, made on first use and saved. Lists saved before v24.3
-    may name a plant the design keeps: it's left off here, not bought."""
+    may name a plant the design keeps: it's left off here, not bought. fit: see fitted()."""
     if _current(design):
         buy = set(_names(design))
         saved = design["shopping"]
-        return _sized(design, {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]}, beds)
+        return _sized(design, {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]}, beds, fit)
     if not _names(design):
         return {"plants": [], "materials": [], "tips": []}
-    return _sized(design, save_list(design, make_list(design)), beds)
+    return _sized(design, save_list(design, make_list(design)), beds, fit)
 
 
 def preview(design):
@@ -336,9 +336,9 @@ def _features_out(design):
     return (design.get("estimate") or {}).get("features_out") or ()
 
 
-def _sized(design, shop, beds=None):
+def _sized(design, shop, beds=None, fit=None):
     """The quantities for this yard. Only the model's own answer is saved; this is worked out each time (ADR-0057)."""
-    return quantities.sized(shop, design.get("prefs") or {}, _features_out(design), beds)
+    return quantities.sized(shop, design.get("prefs") or {}, _features_out(design), beds, fit)
 
 
 def _num(v):
@@ -455,13 +455,21 @@ def measured_beds(text):
     return int(text) if text.isascii() and text.isdigit() and len(text) <= 5 and 20 <= int(text) <= 20000 else None
 
 
+def fitted(text):
+    """{place on the list: how many have room} from "4-6.2-0": what the planting map could place in the measured beds (ADR-0062). Anything else is {}."""
+    text = str(text or "")
+    if len(text) > 200 or not re.fullmatch(r"[0-9]{1,2}-[0-9]{1,3}(\.[0-9]{1,2}-[0-9]{1,3})*", text):
+        return {}
+    return {int(i): int(n) for i, n in (part.split("-") for part in text.split("."))}
+
+
 def is_front(prefs):
     """A front yard, also one the homeowner gave a name of its own ("Main yard") when the photo shows a front yard."""
     return prefs.get("area") == "front" or (prefs.get("area") == "other" and prefs.get("photo_area") == "front")
 
 
-def full_plan(design, beds=None):
-    shop = shopping(design, beds)
+def full_plan(design, beds=None, fit=None):
+    shop = shopping(design, beds, fit if beds else None)
     prefs, cost = design.get("prefs") or {}, design.get("estimate") or {}
     priced = bool(prefs.get("sqft")) and prefs.get("style") in estimate.STYLE_RATES
     sized = prefs

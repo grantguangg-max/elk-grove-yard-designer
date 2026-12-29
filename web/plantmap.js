@@ -50,9 +50,15 @@
   // What is wrong with the measurements, in words for the homeowner. "" when they fit together.
   function problem(m) {
     function ok(n, lo, hi) { return typeof n === "number" && isFinite(n) && n >= lo && n <= hi; }
+    // An empty box first, by its name.
+    var empty = [[m.width, "your yard's width"], [m.depth, "the distance from the house to the sidewalk"], [m.drive.side === "none" ? 0 : m.drive.width, "the driveway's width"],
+      [m.walk.on ? m.walk.left : 0, "the distance from the left edge of the yard to the walk"], [m.walk.on ? m.walk.width : 0, "the walk's width"]].filter(function (e) { return typeof e[0] !== "number" || isNaN(e[0]); })[0];
+    if (empty) { return "Type " + empty[1] + ", in feet."; }
     if (!ok(m.width, 10, 200)) { return "Yard width should be between 10 and 200 ft."; }
     if (!ok(m.depth, 5, 100)) { return "The distance from the house to the sidewalk should be between 5 and 100 ft."; }
-    if (m.drive.side !== "none" && !ok(m.drive.width, 6, m.width - 3)) { return "The driveway should be at least 6 ft wide and leave some yard next to it."; }
+    if (m.drive.side !== "none" && m.drive.width >= m.width) { return "The driveway (" + ft(m.drive.width) + " ft) is as wide as the yard (" + ft(m.width) + " ft) or wider. The yard's width includes the driveway."; }
+    if (m.drive.side !== "none" && m.drive.width > m.width - 3) { return "The driveway leaves less than 3 ft of yard next to it. Check both widths."; }
+    if (m.drive.side !== "none" && !ok(m.drive.width, 6, 200)) { return "The driveway should be at least 6 ft wide."; }
     if (m.walk.on && (!ok(m.walk.width, 1, 20) || !ok(m.walk.left, 0, m.width - m.walk.width))) { return "The walk doesn't fit in the yard. Check its width and its distance from the left edge."; }
     if (!ok(m.lawn.width, 0, m.width)) { return "The lawn that stays can't be wider than the yard."; }
     if (m.strip && !ok(m.strip.depth, 0, 20)) { return "The strip by the street should be between 0 and 20 ft deep."; }
@@ -478,9 +484,20 @@
 
   function panel(title) { var b = el("section", null, "pm-panel"); b.appendChild(el("h3", title)); return b; }
   // The map with its legends, then the dig plan: the same spots as plain circles with their distances.
+  function layout(m, p) {
+    var plants = p.shopping.plants, y = yard(m), shown = fromPicture(y, plants, p.seen), built = ((shown || {}).built || []).filter(function (o) { return has(p, BUILT[o.kind].feature); });
+    y.spots = y.spots.concat(built);
+    return { y: y, shown: shown, built: built, out: place(y, plants, shown) };
+  }
+  // Plants that don't all fit, as "place on the list-how many fit", for the shopping list. Empty when all of them do.
+  function fit(p) {
+    var m = saved(p.id), list = (p.shopping || {}).plants || [];
+    if (!m || missing(p)) { return ""; }
+    var short = layout(m, p).out.short;
+    return Object.keys(short).filter(function (k) { return short[k] > 0; }).map(function (k) { return k + "-" + (list[k].quantity - short[k]); }).join(".");
+  }
   function show(box, m, p) {
-    var plants = p.shopping.plants, y = yard(m), shown = fromPicture(y, plants, p.seen), built = ((shown || {}).built || []).filter(function (o) { return has(p, BUILT[o.kind].feature); }), out = null, color = colors(plants), count = {}, sheet = el("div", null, "pm-sheet"), scroll = el("div", null, "pm-scroll"), side = el("div", null, "pm-side");
-    y.spots = y.spots.concat(built); out = place(y, plants, shown);
+    var plants = p.shopping.plants, all = layout(m, p), y = all.y, shown = all.shown, built = all.built, out = all.out, color = colors(plants), count = {}, sheet = el("div", null, "pm-sheet"), scroll = el("div", null, "pm-scroll"), side = el("div", null, "pm-side");
     var list = el("ul", null, "pm-legend"), a = panel("Plants"), b = panel("Ground and features"), kinds = el("ul", null, "pm-legend"), dig = el("details", null, "pg-more pm-dig"), table = el("table", null, "pl-table"), body = el("tbody");
     var more = extras(y, out.placed, p, shown), pic = picture(y, plants, out.placed, p, more, shown);
     out.placed.forEach(function (q) { count[q.key] = (count[q.key] || 0) + 1; });
@@ -494,6 +511,7 @@
       txt.appendChild(el("span", !mapped(pl) ? (pl.container === "seed" ? (shown && shown.spots[i].length ? "Seed: scatter it around these spots" : "Seed: scatter it in the gaps") : "Not on the map. Plant it " + (pl.where || "where the plan says") + ".")
         : tree ? "Tree, " + ft(pl.mature_width_ft) + " ft wide full grown" + (pl.mature_width_ft > TREE_FT ? " (dotted ring)" : "") : ft(pl.spacing_ft || pl.mature_width_ft) + " ft apart"));
       if (out.short[i] > 0) { txt.appendChild(el("span", !n ? "No room for it at its full size, so leave it out." : "Room for " + n + " of the " + pl.quantity + " on your list, so buy " + n + ".", "pl-warn")); }
+      else if (pl.by_size > pl.quantity) { txt.appendChild(el("span", pl.quantity + " fit your yard, so buy " + pl.quantity + ", not " + pl.by_size + ".")); }
       if (n && shown && shown.found > 1 && !shown.spots[i].length) { txt.appendChild(el("span", "We couldn't tell where it is in the picture, so it stands where there is room.")); }
       list.appendChild(li);
     });
@@ -555,7 +573,7 @@
     }
     [number("width", "1. Yard width, in ft", m.width, "Along the sidewalk, with the driveway"), number("depth", "2. House to sidewalk, in ft", m.depth, "Straight out from the front wall"),
      choice("side", "3. Driveway", [["left", "On the left"], ["right", "On the right"], ["none", "None in this yard"]], m.drive.side), number("dw", "Driveway width, in ft", m.drive.width),
-     choice("walk", "4. Walk from the sidewalk to the door", [["no", "None"], ["yes", "Yes, there is or will be one"]], m.walk.on ? "yes" : "no"), number("wl", "Left edge to the walk, in ft", m.walk.left), number("ww", "Walk width, in ft", m.walk.width),
+     choice("walk", "4. Walk from the sidewalk to the door", [["no", "None"], ["yes", "Yes, there is or will be one"]], m.walk.on ? "yes" : "no"), number("wl", "Left edge of the yard to the walk, in ft", m.walk.left, "Stand on the sidewalk, facing the house. Measure to the walk's nearest edge, and count the driveway if it's in between"), number("ww", "Walk width, in ft", m.walk.width),
      number("lawn", "5. Lawn that stays, width in ft", m.lawn.width, "0 if all of it goes"),
      number("strip", "6. Strip between sidewalk and street, depth in ft", (m.strip || { depth: 0 }).depth, "0 if there is none, or it stays as it is")].forEach(function (n) { grid.appendChild(n); });
     function sync() { f2.dw.parentNode.hidden = f2.side.value === "none"; f2.wl.parentNode.hidden = f2.ww.parentNode.hidden = f2.walk.value === "no"; }
@@ -612,5 +630,5 @@
     try { if (sessionStorage.getItem("yv_to_map")) { sessionStorage.removeItem("yv_to_map"); setTimeout(function () { box.parentNode.scrollIntoView(); }, 0); } } catch (e) { /* stay at the top */ }
   }
 
-  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, beds: beds, start: start };
+  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, fit: fit, beds: beds, start: start };
 })();
