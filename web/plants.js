@@ -179,9 +179,9 @@
         b.type = "button";
         b.setAttribute("aria-pressed", "false");
         b.addEventListener("click", function () {
-          state.filters[f.key] = !state.filters[f.key];
-          b.setAttribute("aria-pressed", String(!!state.filters[f.key]));
-          refresh(true);
+          var on = state.filters[f.key] = !state.filters[f.key];
+          b.setAttribute("aria-pressed", String(on));
+          refresh(on);  // turning one off closes the list, unless something is typed
         });
         chips.appendChild(b);
       });
@@ -203,6 +203,7 @@
     list.id = id + "-list";
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", "Plants");
+    list.tabIndex = -1;  // Chrome stops at a scrolling list when you press Tab
     list.hidden = true;
     combo.appendChild(input);
     combo.appendChild(list);
@@ -215,8 +216,19 @@
     status.setAttribute("aria-live", "polite");
     root.appendChild(status);
 
+    // The list closes without a pick (ADR-0046): press anywhere else, Escape, or the box again. A "Show only" button
+    // opens the list without focusing the box, so waiting for the box to lose focus never closed it.
+    function pressedOutside(e) {
+      if (combo.contains(e.target) || (e.target.closest && e.target.closest(".pp-filter") && root.contains(e.target))) { return; }
+      open(false);
+    }
+    function pressedEscape(e) { if (e.key === "Escape") { open(false); } }
+
     function open(show) {
       list.hidden = !show;
+      var change = show ? "addEventListener" : "removeEventListener";
+      document[change]("pointerdown", pressedOutside, true);
+      document[change]("keydown", pressedEscape);
       input.setAttribute("aria-expanded", String(!!show));
       if (!show) { input.removeAttribute("aria-activedescendant"); state.active = -1; }
     }
@@ -319,7 +331,16 @@
     input.addEventListener("focus", function () {
       load(false).then(function () { if (input.value.trim() || options.filters) { refresh(!!input.value.trim()); } });
     });
-    input.addEventListener("blur", function () { setTimeout(function () { open(false); }, 150); });
+    var wasOpen = null;  // null: not pressed. A press on the label also clicks the box, and must not open the list again.
+    input.addEventListener("pointerdown", function () { wasOpen = !list.hidden; });
+    input.addEventListener("click", function () {
+      if (wasOpen === true) { open(false); }
+      else if (wasOpen === false) { load(false).then(function () { refresh(true); }); }
+      wasOpen = null;
+    });
+    root.addEventListener("focusout", function (e) {  // Tab to something else on the page
+      if (e.relatedTarget && !root.contains(e.relatedTarget)) { open(false); }
+    });
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { e.preventDefault(); if (list.hidden) { refresh(true); } highlight(state.active + 1); }
       else if (e.key === "ArrowUp") { e.preventDefault(); if (!list.hidden) { highlight(state.active - 1); } }
@@ -331,7 +352,7 @@
           if (hit) { pick(hit); } else if (state.items.length === 1 && state.items[0].check) { choose(0); }
           else { refresh(true); }
         }
-      } else if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); open(false); } }
+      } else if (e.key === "Escape" && !list.hidden) { e.preventDefault(); }  // pressedEscape closes it
     });
     load(false).then(function () { if (options.autofocus) { input.focus(); } });
     return { input: input, clear: function () { input.value = ""; typed.hidden = true; open(false); status.textContent = ""; } };

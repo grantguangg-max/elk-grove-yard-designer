@@ -406,11 +406,56 @@
       var turf = $("input[name=features][value=synthetic_turf]", form);
       if (turf) { turf.checked = false; }
     }
+    fitFeatures(initial);
     state.matchPrefs = prefs;
     renderViews(a);
     updatePathHint();
     updateBackHint();
     renderAreaSummary();
+    if (!initial) { updateMoreSummary(); }
+  }
+
+  // "Features you'd like" follows the yard (ADR-0046): what doesn't belong in this kind of yard isn't offered.
+  var NOT_IN = { front: ["fire_pit"], side: ["fire_pit", "patio_seating", "shade_tree"] };
+  var ALREADY = {
+    fire_pit: /fire ?(pit|place|table)/i,
+    vegetable_beds: /(raised|vegetable|veggie|garden) (wooden |wood )?(bed|box)|planter box/i,
+    synthetic_turf: /(artificial|synthetic|fake) (turf|grass|lawn)/i,
+    shade_tree: /\b(large|mature|big|tall|shade)\b.*\btree/i,
+    lighting: /\b(path|landscape|outdoor|garden|string) light/i
+  };
+
+  function yardFacts(check, prefs) {
+    var fill = check.prefill || {};
+    return { walk: fill.entry_walk === "good", things: (check.built || []).concat(fill.keep_candidates || []),
+             room: fill.sqft_high || 0, chosen: (prefs && prefs.features) || [], all: false };
+  }
+
+  /** Why a feature isn't offered: "yard" (wrong kind of yard), "photo" (it's there already, or there's no room), or "". */
+  function whyNot(feature, kind, facts) {
+    if (facts.chosen.indexOf(feature) >= 0) { return ""; }  // changing a design that has it
+    if ((NOT_IN[kind === "left" || kind === "right" ? "side" : kind] || []).indexOf(feature) >= 0) { return "yard"; }
+    if (facts.all) { return ""; }
+    if (feature === "path_walkway" && kind === "front" && facts.walk) { return "photo"; }
+    if (ALREADY[feature] && facts.things.some(function (t) { return ALREADY[feature].test(t); })) { return "photo"; }
+    if (facts.room && ((feature === "fire_pit" && facts.room < 300) || (feature === "patio_seating" && facts.room < 150))) { return "photo"; }
+    return "";
+  }
+
+  function fitFeatures(initial) {
+    var form = $("#design-form"), kind = chosenArea().kind, facts = state.yardFacts || yardFacts({}), left = [];
+    $$("input[name=features]", form).forEach(function (input) {
+      var why = whyNot(input.value, kind, facts);
+      // A walk to the front door, suggested from the photo, is only for a front yard.
+      var off = !!why || (input.value === "path_walkway" && !!state.pathSuggested && kind !== "front");
+      if (initial) { input.dataset.was = ""; }
+      if (off && input.checked) { input.checked = false; if (!initial) { input.dataset.was = "1"; } }
+      else if (!off && input.dataset.was) { input.checked = true; input.dataset.was = ""; }  // back to the first yard
+      input.parentNode.hidden = !!why;
+      if (why === "photo") { left.push(labelOf(form, "features", input.value)); }
+    });
+    $("#features-left").hidden = !left.length;
+    $("#features-left-text").textContent = "Left out because your photo shows it already, or there isn't room: " + left.join(", ") + ".";
   }
 
   function syncSideKeep(side, prefs) {
@@ -1582,6 +1627,7 @@
     if (last && last.from_area && area && yard(last.from_area) !== yard(area)) {
       carried.features = (last.features || []).filter(function (f) { return YARD_FEATURES.indexOf(f) < 0; });
     }
+    carried.features = (carried.features || []).filter(function (f) { return !whyNot(f, yard(area) || "front", state.yardFacts); });
     var names = [];
     if (carried.style) { names.push(labelOf(form, "style", carried.style)); }
     ["budget", "upkeep", "colors", "change"].forEach(function (k) {
@@ -1600,6 +1646,7 @@
     $$("input[name=style]", form).forEach(function (r) { r.checked = false; });
     Object.keys(DEFAULTS).forEach(function (k) { setRadio(form, k, DEFAULTS[k]); });
     ["uses", "features", "avoid"].forEach(function (k) { setChecks(form, k, []); });
+    $$("input[name=features]", form).forEach(function (i) { i.dataset.was = ""; });
     $("#carried").hidden = true;
     state.pathSuggested = false;
     updatePathHint();
@@ -1616,7 +1663,7 @@
     if (!hint) { return; }
     var on = !!$("input[name=features][value=path_walkway]:checked", form);
     var lines = [];
-    if (on && state.pathSuggested) { lines.push(state.pathSuggested); }
+    if (on && state.pathSuggested && chosenArea().kind === "front") { lines.push(state.pathSuggested); }
     if (on && areaRoute() === "mark") {
       lines.push("You're choosing the area yourself, so the path can only go where you painted: include the strip " +
                  "from the sidewalk (or driveway) to the porch steps in step 3.");
@@ -1632,7 +1679,7 @@
     if (!hint) { return; }
     var patio = $("input[name=features][value=patio_seating]", form);
     var fire = $("input[name=features][value=fire_pit]", form);
-    hint.hidden = chosenArea().kind !== "back" || (fire.checked && !patio.checked);
+    hint.hidden = chosenArea().kind !== "back" || patio.parentNode.hidden || (fire.checked && !patio.checked);
     $("#back-hint-text").textContent = patio.checked
       ? "A patio or seating area is part of this design and its cost estimate."
       : "Back yards usually work best with somewhere to sit. It adds to the cost estimate.";
@@ -1642,6 +1689,7 @@
   function openPreferences(check, prefs) {
     var form = $("#design-form");
     var fill = check.prefill || {};
+    state.yardFacts = yardFacts(check, prefs);
     // A style picked on the home page wins over last time's (and isn't listed as carried over).
     var fromHome = !prefs && state.startStyle;
     var lastPrefs = Object.assign({}, state.me.last_prefs || {});
@@ -2475,6 +2523,12 @@
       if (e.target && e.target.name === "features") { updatePathHint(); updateBackHint(); }
     });
     $("#carried-clear").addEventListener("click", clearCarried);
+    $("#features-show").addEventListener("click", function () {
+      state.yardFacts.all = true;
+      fitFeatures(false);
+      var first = $$("input[name=features]", $("#design-form")).filter(function (i) { return !i.parentNode.hidden; })[0];
+      if (first) { first.focus(); }  // the button is gone now
+    });
     $("#back-hint-btn").addEventListener("click", function () {
       var patio = $("input[name=features][value=patio_seating]", $("#design-form"));
       patio.checked = !patio.checked;
