@@ -170,6 +170,8 @@
       if (b.strip && (r.tree || r.h > 3 || p.y - b.y < Math.min(keep, b.h / 2) - GRID / 2 - 1e-6)) { return false; }      // low plants only: drivers have to see over them
       if (!b.strip && p.y < (r.tree ? Math.min(r.w / 2, y.D / 2) : Math.max(r.w / 2, HOUSE_GAP)) - 1e-6) { return false; }
       if (y.spots.some(function (s) { return off(p, s) < s.w / 2 + (r.tree ? 2 : r.w * edge) - 1e-6; })) { return false; }
+      // A plant in front of a fountain or a wall would hide it: only low ones may stand there.
+      if (!r.tree && r.h > 2.5 && y.spots.some(function (s) { return BUILT[s.kind] && p.y > s.y && p.y - s.y < s.w / 2 + r.w / 2 + r.h * 0.6 && Math.abs(p.x - s.x) < (s.half || 0) + s.w / 2 + r.w * 0.4; })) { return false; }
       return placed.every(function (q) {
         if (q.tree !== r.tree) { return dist(p, q) >= 1.5 + (q.tree ? r.w : q.w) / 2 - 1e-6; }        // small plants grow under a tree, clear of the trunk
         return dist(p, q) >= (q.w + r.w) / 2 * apart - 1e-6;
@@ -491,27 +493,27 @@
       txt.appendChild(el("strong", pl.name + (mapped(pl) ? "\u00a0×\u00a0" + n : "")));
       txt.appendChild(el("span", !mapped(pl) ? (pl.container === "seed" ? (shown && shown.spots[i].length ? "Seed: scatter it around these spots" : "Seed: scatter it in the gaps") : "Not on the map. Plant it " + (pl.where || "where the plan says") + ".")
         : tree ? "Tree, " + ft(pl.mature_width_ft) + " ft wide full grown" + (pl.mature_width_ft > TREE_FT ? " (dotted ring)" : "") : ft(pl.spacing_ft || pl.mature_width_ft) + " ft apart"));
-      if (out.short[i] > 0) { txt.appendChild(el("span", "Room for " + n + " of the " + pl.quantity + " on your list, so buy " + n + ".", "pl-warn")); }
-      if (n && shown && shown.found > 1 && !shown.spots[i].length) { txt.appendChild(el("span", "We didn't find it in the picture, so it's where there is room.")); }
+      if (out.short[i] > 0) { txt.appendChild(el("span", !n ? "No room for it at its full size, so leave it out." : "Room for " + n + " of the " + pl.quantity + " on your list, so buy " + n + ".", "pl-warn")); }
+      if (n && shown && shown.found > 1 && !shown.spots[i].length) { txt.appendChild(el("span", "We couldn't tell where it is in the picture, so it stands where there is room.")); }
       list.appendChild(li);
     });
     a.appendChild(list);
     function row(node, name, note) { var li = el("li"), txt = el("div"); li.appendChild(node); txt.appendChild(el("strong", name)); if (note) { txt.appendChild(el("span", note)); } li.appendChild(txt); kinds.appendChild(li); }
     row(groundSwatch(pic.bed), GROUND_NAMES[pic.bed], "In the beds");
-    if (pic.path) { row(groundSwatch(pic.walk), GROUND_NAMES[pic.walk], "Walk"); }
+    if (pic.path && !(pic.drive && pic.walk === "concrete")) { row(groundSwatch(pic.walk), GROUND_NAMES[pic.walk], "Walk"); }
     // The shopping list can have a second ground. The map doesn't know where it goes, so it says so.
     [["granite", /decomposed granite/], ["gravel", /gravel|pebble|river rock/]].forEach(function (g) {
       var listed = ((p.shopping || {}).materials || []).some(function (m) { return g[1].test(String(m.item).toLowerCase()); });
-      if (listed && pic.bed !== g[0] && pic.walk !== g[0] && !(g[0] === "gravel" && pic.bed === "dark")) { row(groundSwatch(g[0]), GROUND_NAMES[g[0]], "In your plan, but not drawn. The design picture shows where."); }
+      if (listed && pic.bed !== g[0] && pic.walk !== g[0] && !(g[0] === "gravel" && pic.bed === "dark")) { row(groundSwatch(g[0]), GROUND_NAMES[g[0]], "On your shopping list, but not drawn"); }
     });
-    if (pic.drive) { row(groundSwatch("concrete"), "Concrete", "Driveway and sidewalk"); }
+    if (pic.drive) { row(groundSwatch("concrete"), "Concrete", pic.path && pic.walk === "concrete" ? "Walk, driveway and sidewalk" : "Driveway and sidewalk"); }
     if (y.lawn) { row(groundSwatch("lawn"), "Lawn", "Stays"); }
     if (more.boulders.length) { row(swatch('<g transform="translate(45 38)">' + window.YardVizPics.boulder(window.YardVizPics.dice("rock"), 60) + "</g>", "0 0 90 44"), "Boulder × " + more.boulders.length, shown && shown.rocks.length ? "Close to where the picture has them" + (/boulder/.test(says(p)) ? "" : ", but not on your shopping list") : "Suggested spots, where there is room"); }
     if (more.lights.length) { row(swatch('<g transform="translate(45 42) scale(0.4)">' + window.YardVizPics.light() + "</g>", "0 0 90 44"), "Path light × " + more.lights.length, "Suggested spots, beside the walk"); }
     Object.keys(BUILT).forEach(function (k) {
       if (!has(p, BUILT[k].feature)) { return; }
       var n = built.filter(function (o) { return o.kind === k; }).length, P = window.YardVizPics;
-      row(swatch('<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't place it here. Leave room for it.");
+      row(swatch('<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't tell where it is in the picture. Leave room for it before you plant.");
     });
     b.appendChild(kinds); side.appendChild(a); side.appendChild(b); var left = el("div"), notes = panel("Good to know"), checks = el("ul", null, "pm-checks"), lab = (p.prefs && p.prefs.labels) || {};
     [out.placed.length + " plants for about " + y.sqft.toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are drawn full grown. Gaps between young plants are normal for the first years.",
