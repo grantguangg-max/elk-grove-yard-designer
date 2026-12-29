@@ -452,11 +452,15 @@
     if (ALREADY[feature] && facts.things.some(function (t) { return ALREADY[feature].test(t); })) { return "photo"; }
     if (facts.room && ((feature === "fire_pit" && facts.room < 300) || (feature === "patio_seating" && facts.room < 150) ||
                        (feature === "seat_walls" && facts.room < 300))) { return "photo"; }
+    // A wall and a fountain in a small front yard were drawn on the walk to the door, 9 times of 9 (ADR-0063).
+    var size = kind === "front" ? facts.measured || facts.room : 0;
+    if (size && size < 300 && (feature === "seat_walls" || feature === "fountain")) { return "photo"; }
     return "";
   }
 
   function fitFeatures(initial) {
     var form = $("#design-form"), kind = chosenArea().kind, facts = state.yardFacts || yardFacts({}), left = [];
+    facts.measured = measuredSize();
     $$("input[name=features]", form).forEach(function (input) {
       var why = whyNot(input.value, kind, facts);
       // A walk to the front door, suggested from the photo, is only for a front yard.
@@ -1915,7 +1919,7 @@
   function fetchOutlines() {
     var photo = state.photo;
     loadSuggestion(photo).then(function () {
-      if (state.photo === photo && state.formReady) { useMeasuredSize(); updateRouteRow(); updateMoreSummary(); }
+      if (state.photo === photo && state.formReady) { useMeasuredSize(); fitFeatures(false); updateRouteRow(); updateMoreSummary(); }
     });
   }
 
@@ -2410,8 +2414,9 @@
     if (d.mask_url) { maskImg.src = d.mask_url; }
 
     var note = $("#quality-note");
-    note.hidden = !(q.checked && !q.passed);
-    note.textContent = (q.note ? "Our quality check noticed: " + q.note + " " : "This version didn't fully pass our quality check. ") +
+    var failed = q.checked && !q.passed;
+    note.hidden = !(failed || q.look_for);
+    note.textContent = !failed ? q.look_for || "" : (q.look_for ? q.look_for + " " : "") + (q.note ? "Our quality check noticed: " + q.note + " " : "This version didn't fully pass our quality check. ") +
       "Try another version for a different take.";
 
     $("#summary").textContent = a.design_summary || "";
@@ -2479,9 +2484,10 @@
     var hasPassNow = !!(state.me && state.me.pass && state.me.pass.active_until);
     qtyNote.hidden = !(lockQty || hasPassNow);
     qtyNote.textContent = hasPassNow ? "How many of each, pot sizes and materials are in your project plan."
-      : d.plant_preview ? "One for free: of all the plants for about " + Number(d.plant_preview.bed_sqft).toLocaleString("en-US") + " sq ft of beds, about " +
-          d.plant_preview.quantity + " are " + d.plant_preview.name + ", in " + d.plant_preview.container + " pots, planted " + d.plant_preview.spacing_ft +
-          " ft apart. The Project Pass has this for every plant."
+      : d.plant_preview ? "One for free: of all the plants for about " + Number(d.plant_preview.bed_sqft).toLocaleString("en-US") + " sq ft of beds, " +
+          (d.plant_preview.quantity === 1 ? "one is " + d.plant_preview.name + ", in a " + d.plant_preview.container + " pot, with " + d.plant_preview.spacing_ft + " ft of room."
+            : "about " + d.plant_preview.quantity + " are " + d.plant_preview.name + ", in " + d.plant_preview.container + " pots, planted " + d.plant_preview.spacing_ft +
+              " ft apart.") + " The Project Pass has this for every plant."
       : "How many of each and pot sizes come with the Project Pass.";
     $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
     $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";
