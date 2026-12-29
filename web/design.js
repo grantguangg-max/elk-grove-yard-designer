@@ -426,7 +426,7 @@
     fire_pit: /fire ?(pit|place|table)/i,
     vegetable_beds: /(raised|vegetable|veggie|garden) (wooden |wood )?(bed|box)|planter box/i,
     synthetic_turf: /(artificial|synthetic|fake) (turf|grass|lawn)/i,
-    shade_tree: /^(?!.*\b(beyond|behind|over the fence|neighbou?r|next door)\b).*\b(large|mature|big|tall|shade)\b.*\btree/i,
+    shade_tree: /^(?!.*\b(background|beyond|behind|over the fence|neighbou?r|next door)\b).*\b(large|mature|big|tall|shade)\b.*\btree/i,
     lighting: /\b(path|landscape|outdoor|garden|string) light/i
   };
 
@@ -434,7 +434,7 @@
     var fill = check.prefill || {};
     return { walk: fill.entry_walk === "good", things: (check.built || []).concat(fill.keep_candidates || []),
              room: fill.sqft_high || 0, chosen: (prefs && prefs.features) || [], all: false,
-             area: fill.area || "", ideas: fill.feature_ideas || [] };
+             area: fill.area || "", ideas: fill.feature_ideas || [], trees: fill.trees || "" };
   }
 
   /** Why a feature isn't offered: "yard" (wrong kind of yard), "photo" (it's there already, or there's no room), or "". */
@@ -443,6 +443,7 @@
     if ((NOT_IN[kind === "left" || kind === "right" ? "side" : kind] || []).indexOf(feature) >= 0) { return "yard"; }
     if (facts.all) { return ""; }
     if (feature === "path_walkway" && kind === "front" && facts.walk) { return "photo"; }
+    if (feature === "shade_tree" && (facts.trees === "none" || facts.trees === "small")) { return ""; }  // the one named isn't in this yard
     if (ALREADY[feature] && facts.things.some(function (t) { return ALREADY[feature].test(t); })) { return "photo"; }
     if (facts.room && ((feature === "fire_pit" && facts.room < 300) || (feature === "patio_seating" && facts.room < 150))) { return "photo"; }
     return "";

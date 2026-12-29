@@ -419,6 +419,27 @@ def without_lawn(names):
     return [n for n in names or [] if not LAWN_NAME.search(str(n))]
 
 
+TREE_NAME = re.compile(r"\b(?:trees?|oaks?|pines?|palms?|conifers?|cypress(?:es)?|cedars?|redwoods?|maples?)\b", re.IGNORECASE)
+ELSEWHERE = re.compile(r"\b(?:background|beyond|behind|over the fence|neighbou?r\w*|next[- ]door|distan(?:t|ce))\b", re.IGNORECASE)
+
+
+def on_this_lot(names):
+    """The keep list without trees that are named as standing somewhere else ("Mature trees in background", ADR-0051)."""
+    return [n for n in names or [] if not (TREE_NAME.search(str(n)) and ELSEWHERE.search(str(n)))]
+
+
+def tree_seen(name, plants):
+    """Whether the photo's outlines have a tree where this one is said to be. plants: [{"label", "points"}], 0-1000 across."""
+    def middle(p):
+        xs = [x for x, _y in p.get("points") or []]
+        return (min(xs) + max(xs)) / 2 if xs else 500
+    side = {w.lower() for w in re.findall(r"\b(?:left|right)\b", str(name), re.IGNORECASE)}
+    found = [middle(p) for p in plants or [] if TREE_NAME.search(str(p.get("label") or ""))]
+    if len(side) == 1:
+        found = [x for x in found if (x < 600 if side == {"left"} else x > 400)]
+    return bool(found)
+
+
 LOOSE = re.compile(r"\bdecomposed granite\b|\bgravel\b|\bcrushed\b|\bbark\b|\bmulch\b", re.IGNORECASE)
 SOLID = re.compile(r"\bpavers?\b|\bflagstones?\b|\bstepping[- ]?stones?\b|\bconcrete\b|\bbricks?\b|\bslabs?\b", re.IGNORECASE)
 
