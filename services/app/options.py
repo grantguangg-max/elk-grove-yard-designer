@@ -228,10 +228,11 @@ BACK_VIEWS = {
                   "home is visible, or only its edge: draw none.",
 }
 BACK_REACH = ("Give people a reason to walk out into the yard instead of stopping at the door: the focal point stands well away from "
-              "the house, to one side along a fence or in a corner, seen from the back door, and the open middle leads to it. First "
-              "see where the photo was taken. If it looks out from the house, the far end is at the back of the picture. If it looks "
-              "toward the house, the far end is the front of the picture: keep it low and to one side there, so the house and the patio "
-              "are seen behind it.")
+              "the house, to one side along a fence or in a corner, seen from the back door, and the open middle leads to it. Which "
+              "end is far depends on the photo. When it shows the back wall of the house, that wall is the near end, and the ground "
+              "beside it or beside the patio is not far: the far end is the front of the picture, at its left or right edge, and the back "
+              "fence is behind the camera, so never name it. Keep things low there, so the house and the patio are seen behind them. When "
+              "it shows no house, the far end is at the back of the picture.")
 BACK_SEAT_FAR = ("Seating was asked for. A patio or deck by the back door that is big enough for a table is the everyday dining spot and "
                  "stays as it is; the new seating is then a second, smaller spot farther out, about 10 by 10 ft, beside the focal "
                  "point and along a fence, reached over the open middle or by the path if one was asked for. With no such patio, or only a small landing, the new patio goes right outside the back "
@@ -294,7 +295,7 @@ FEATURE_WORDS = {
     "vegetable_beds": r"raised beds?|vegetable beds?|garden beds?|planters?|planter box(?:es)?",
     "synthetic_turf": r"turf",
 }
-LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
+LANDSCAPING = re.compile(r"\b(?:plants?|planting|perennials?|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
                          r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|pathways?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
                          r"(?:planting|garden|flower|mulch|mulched|creek) beds?|dry creeks?|(?:stone|rock) slabs?)"
                          r"(?:\s+(?:strips?|surfaces?|borders?|hardscape))?$", re.IGNORECASE)
@@ -303,7 +304,7 @@ LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flo
 # "path light by the lawn" is a light: what comes after these words is only where it stands. v26.7: "granite path from the
 # sidewalk to the porch" counted as an object, and the second drawing took the path out.
 PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front|from|to|toward|"
-                   r"leading|running|through|connecting|with (?:\w+ ){0,2}edging)\b.*$",
+                   r"leading|running|through|throughout|connecting|with (?:\w+ ){0,2}edging)\b.*$",
                    re.IGNORECASE)
 
 

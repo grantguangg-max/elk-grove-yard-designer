@@ -568,6 +568,8 @@ def clean_plan(plan, prefs, yard=None):
                 zones.append({**z, "design": design})
     if plan.get("zones"):
         plan["zones"] = zones
+    if path_kind(prefs) == "back":
+        plan["photo_view"] = photo_view(plan)
     if path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early"):
         plan["preserve"] = [p for p in plan["preserve"] if not TO_SIDEWALK.search(p)]
     if no_strip:
@@ -589,6 +591,19 @@ def clean_plan(plan, prefs, yard=None):
     if dropped:
         log("plan_objects_dropped", count=dropped)
     return placed(plan, prefs)
+
+
+OWN_HOUSE = re.compile(r"\b(?:house|home|stucco|sliding (?:glass )?doors?|back door|french doors?)\b", re.IGNORECASE)
+HOUSE_PARTS = re.compile(r"\b(?:roof|windows?|doors?|stor(?:y|ies)|walls?|stucco|siding)\b", re.IGNORECASE)      # not "the patio by the house"
+NEIGHBOR = re.compile(r"\bneighbou?r", re.IGNORECASE)
+
+
+def photo_view(plan):
+    """Which way a back yard's photo looks (v28): "to_house" when the plan names a wall or door of this home in it."""
+    named = [str(p) for p in as_list(plan.get("preserve")) if not NEIGHBOR.search(str(p))]
+    if OWN_HOUSE.search(str(plan.get("house_seen") or "")) or any(OWN_HOUSE.search(p) and HOUSE_PARTS.search(p) for p in named):
+        return "to_house"
+    return "from_house" if plan.get("house_seen") == "" else ""       # not said either way: the brief doesn't guess
 
 
 def placed(plan, prefs):
@@ -674,6 +689,9 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
         + budget_line + "\n\n"
         "Return one JSON object with exactly these keys:\n"
+        # v28: asked "from the house or toward it", it answered wrong for both test yards, and the seating went by the house.
+        + ('"house_seen": this home\'s own back wall in the photo, with its doors and windows, in under 15 words; "" if the photo '
+           'shows the yard, fences or neighbors but no wall of this home.\n' if path_kind(prefs) == "back" else "") +
         '"is_yard": false only if the photo clearly is not a home\'s yard; else true.\n'
         '"design_summary": 2 or 3 sentences describing the redesign for this yard.\n'
         '"plants": up to 8 objects {"name": common name, "why": short reason it suits this yard and '
@@ -699,8 +717,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         'front door to the driveway and never reach the sidewalk. Never the lawn or bare ground that will change. Then the sidewalk, curb and '
         'street, fences, vehicles and neighboring houses, and the homeowner\'s keep items. Only what you can clearly '
         'see: leave out counts and details you are not sure of (e.g. "the narrow concrete path along the house from the front walk to the driveway").\n'
-        + ('"photo_view": "from_house" if this photo was taken at the house looking out over the yard, "to_house" if it looks toward the '
-           'back of the house. For "from_house", "preserve" starts with the fences and the patio instead of the house.\n'
+        + ('If no wall of this home is in the photo, "preserve" starts with the fences and the patio instead of the house.\n'
            if path_kind(prefs) == "back" else "") +
         '"change_area": one phrase that starts with "only" and names the ground to redo by landmarks (e.g. "only the '
         'two dry lawn areas on each side of the front walk, and the strip in front of the sidewalk").\n'
@@ -1269,15 +1286,19 @@ def points(r):
     return sum(n for k, n in POINTS.items() if not _fails(r, k)) + STYLE_POINTS * style // 5
 
 
+# A picture that had to be lined up isn't measured. It ranks as one right at the limits, not as a perfect one.
+UNMEASURED = compose.WALK_LOST + compose.GROUND_LEFT
+
+
 def score(r):
     """For choosing between pictures: first the must-pass rules, then points, then what was measured. A pretty picture
     without the kept bush never wins from a plain one that has it. One that couldn't be reviewed comes last."""
     if not r:
-        return -100, 0, 0
+        return -100, 0, -9
     # A bush that was reshaped is better than one that is gone or hidden.
     lighter = 1 if r.get("altered") and not r.get("gone") and not r.get("hidden") else 0
     # v28: equal points went to the first drawing, even with twice as much of the patio hidden or more old dirt left.
-    return lighter - sum(MUST[k] for k in broken_rules(r)), points(r), -(r.get("left_undone") or 0)
+    return lighter - sum(MUST[k] for k in broken_rules(r)), points(r), -r.get("left_undone", UNMEASURED)
 
 
 def hidden_plants(r, facts):
@@ -1341,7 +1362,7 @@ def measured(r, facts, walks):
         r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
     if r.get("new_path_seen") is not None and not str(r["new_path_seen"]).strip():
         r["path_missing"] = True
-    if facts.get("walk_lost") or facts.get("old_ground"):
+    if facts.get("walk_lost") is not None or facts.get("old_ground") is not None:
         r["left_undone"] = round((facts.get("walk_lost") or 0) + (facts.get("old_ground") or 0), 3)
     if (facts.get("walk_lost") or 0) > compose.WALK_LOST:
         r["paving_preserved"] = False

@@ -100,5 +100,27 @@ def test_a_photo_taken_from_the_back_door_gets_no_house(monkeypatch):
     assert "toward the back of the house" not in out
     assert options.BACK_VIEWS["to_house"] in worker.gemini_instruction(back(), {"photo_view": "to_house"})
     assert not any(v in worker.gemini_instruction(back(), {}) for v in options.BACK_VIEWS.values())
-    assert '"photo_view"' in plan_question(monkeypatch, back())
-    assert '"photo_view"' not in plan_question(monkeypatch, options.validate_prefs({"area": "front", "style": "california_native", "sqft": 800}))
+    assert '"house_seen"' in plan_question(monkeypatch, back())
+    assert '"house_seen"' not in plan_question(monkeypatch, options.validate_prefs({"area": "front", "style": "california_native", "sqft": 800}))
+
+
+@pytest.mark.parametrize("plan, view", [
+    # What the planner wrote about the two test yards, when it had called both "from the house".
+    ({"preserve": ["Tan stucco house with brown tile roof, two sets of sliding glass doors", "Wood fence on the left"]}, "to_house"),
+    ({"house_seen": "tan stucco wall with a sliding door", "preserve": []}, "to_house"),
+    ({"house_seen": "", "preserve": ["Wood fence at the back", "The neighbor's two-story house behind the fence", "Concrete patio by the house"]}, "from_house"),
+    ({"preserve": ["Wood fence at the back"]}, ""),
+])
+def test_which_way_the_photo_looks_comes_from_what_is_in_it(plan, view):
+    assert worker.photo_view(plan) == view
+
+
+def test_an_unmeasured_drawing_does_not_beat_a_clean_one():
+    unmeasured, clean = worker.measured(GOOD, {}, []), worker.measured(GOOD, {"walk_lost": 0.0, "old_ground": 0.07}, [])
+    dirt = {**GOOD, "left_undone": 0.64}
+    assert worker.score(clean) > worker.score(unmeasured) > worker.score(dirt)
+
+
+def test_plants_are_not_added_objects():
+    assert options.truly_added(["ornamental grasses and shrubs throughout beds", "flowering perennials"], back()) == []
+    assert options.truly_added(["wooden bench throughout beds"], back())

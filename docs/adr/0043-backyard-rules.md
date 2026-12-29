@@ -39,6 +39,14 @@ back yards the app kept a weaker drawing than one it already had.
   when none is in the photo. The photo tips say how to stand (by the back door, off to one side, aimed at the far corner), and the
   photo check measures a back yard to its fence, not to a sidewalk.
 
-Not tried on a new drawing or a new review yet. The measurements were repeated for free on the saved drawings; the review questions and the
-rules need a paid test first. Known and not changed: the plan can still put a tree outside the part of the photo that has room for it; the photo
-check calls a small landing "full width"; nothing measures brown spots in a lawn; an open gravel middle can look empty.
+**Second test** (two back yards again, 4 drawings, about 17 cents): the patio is open and passed at 97 (was 84), the old dirt is gone and
+the side passage is open (86, was 73). Three things came out of it and are changed here:
+
+- Asked "from the house or toward it", the planner answered wrong for both photos, so the seating and the focal point went beside the house.
+  It now says what it sees of the house's own back wall, and the code decides from that and from the list of what stays.
+- The reviewer called "ornamental grasses and shrubs throughout beds" added objects. Plants never are.
+- A drawing that had to be lined up isn't measured, and that counted as perfect in a tie. It now ranks as one right at the limits.
+
+Known and not changed: the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
+"full width"; brown spots in a lawn get fainter but nothing measures them; the patio isn't measured when seating was asked for; an open gravel
+middle can look empty.
