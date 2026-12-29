@@ -84,15 +84,22 @@ def planted_sqft(prefs):
     return int(round(int(prefs["sqft"]) * (1 - stays)))
 
 
-def compute(prefs):
+def _factor(prefs, measured):
+    """Measured beds are all planted, so a lighter change doesn't make them cheaper: what stays was left out with the tape."""
+    return (1 if measured else CHANGE[prefs["change"]]["cost_factor"]) * AREA_FACTOR.get(prefs.get("area"), 1)
+
+
+def compute(prefs, beds=None, short_wall=None):
+    """beds: the ground to plant as measured with a tape (ADR-0066). short_wall: what the design was priced with, whatever the tape says."""
     sqft = int(prefs["sqft"])
-    planted = planted_sqft(prefs)
-    factor = CHANGE[prefs["change"]]["cost_factor"] * AREA_FACTOR.get(prefs.get("area"), 1)
+    planted = beds or planted_sqft(prefs)
+    factor = _factor(prefs, beds)
+    short_wall = small_yard(prefs) if short_wall is None else short_wall
     low_rate, high_rate = STYLE_RATES[prefs["style"]]
     low = planted * low_rate * factor
     high = planted * high_rate * factor
     for item in prefs["features"]:
-        add_low, add_high = adder(item, small_yard(prefs))
+        add_low, add_high = adder(item, short_wall)
         low += add_low
         high += add_high
     share = LAWN_SHARE.get(prefs["lawn"], 0)
@@ -107,12 +114,14 @@ def compute(prefs):
         "high": high,
         "sqft": sqft,
         "planted_sqft": planted,
-        **({"small_wall": True} if small_yard(prefs) and "seat_walls" in prefs["features"] else {}),
+        **({"small_wall": True} if short_wall and "seat_walls" in prefs["features"] else {}),
+        **({"measured": True} if beds else {}),
         "budget": BUDGETS[prefs["budget"]]["label"],
         **fit,
         "basis": f"${low_rate}-${high_rate} per sq ft for this style"
-                 + (f" on about {round(planted, -1):,} sq ft (the lawn that stays isn't counted)" if planted < sqft else "")
-                 + ("" if CHANGE[prefs["change"]]["cost_factor"] == 1
+                 + (f" on the {planted:,} sq ft of beds you measured" if beds else
+                    f" on about {round(planted, -1):,} sq ft (the lawn that stays isn't counted)" if planted < sqft else "")
+                 + ("" if beds or CHANGE[prefs["change"]]["cost_factor"] == 1
                     else f", scaled for {CHANGE_WORDS[prefs['change']]}")
                  + (", lower for a side yard or strip" if prefs.get("area") in AREA_FACTOR else "")
                  + (", lawn removal" if share else "")
@@ -120,6 +129,20 @@ def compute(prefs):
         "note": "Planning estimate only, not a bid. Real quotes depend on site conditions, "
                 "demolition, irrigation, materials and labor.",
     }
+
+
+def measured_prefs(prefs, beds):
+    """The same choices for a yard of the size the tape says: the lawn's share of the yard stays what it was (ADR-0066)."""
+    planted = planted_sqft(prefs)
+    return {**prefs, "sqft": max(1, int(round(int(prefs["sqft"]) * beds / planted)))} if planted else prefs
+
+
+def measured(prefs, beds, saved):
+    """The ballpark for the beds the homeowner measured, at the same rates, with what the photo's own ballpark was."""
+    out = list((saved or {}).get("features_out") or [])
+    kept = {**measured_prefs(prefs, beds), "features": [f for f in prefs.get("features") or [] if f not in out]}
+    short_wall = bool((saved or {}).get("small_wall")) if saved else None
+    return {**compute(kept, beds, short_wall), **({"features_out": out} if out else {}), "photo_low": (saved or {}).get("low"), "photo_high": (saved or {}).get("high")}
 
 
 def without(prefs, features):
@@ -141,9 +164,10 @@ def parts(prefs, saved=None):
     saved: the design's own estimate. One made before v26.6 priced the whole yard, and its parts still have to add up to it."""
     sqft = int(prefs["sqft"])
     planted = int(saved.get("planted_sqft") or sqft) if saved else planted_sqft(prefs)
-    factor = CHANGE[prefs["change"]]["cost_factor"] * AREA_FACTOR.get(prefs.get("area"), 1)
+    taped = bool(saved and saved.get("measured"))
+    factor = _factor(prefs, taped)
     low_rate, high_rate = STYLE_RATES[prefs["style"]]
-    label = "Planting, mulch and materials" + (f" (about {round(planted, -1):,} sq ft)" if planted < sqft else "")
+    label = "Planting, mulch and materials" + (f" ({planted:,} sq ft of beds)" if taped else f" (about {round(planted, -1):,} sq ft)" if planted < sqft else "")
     out = [{"label": label, "low": _round(planted * low_rate * factor), "high": _round(planted * high_rate * factor)}]
     share = LAWN_SHARE.get(prefs.get("lawn"), 0)
     if share:
