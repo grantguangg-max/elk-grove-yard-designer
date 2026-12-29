@@ -428,7 +428,8 @@
   function yardFacts(check, prefs) {
     var fill = check.prefill || {};
     return { walk: fill.entry_walk === "good", things: (check.built || []).concat(fill.keep_candidates || []),
-             room: fill.sqft_high || 0, chosen: (prefs && prefs.features) || [], all: false };
+             room: fill.sqft_high || 0, chosen: (prefs && prefs.features) || [], all: false,
+             area: fill.area || "", ideas: fill.feature_ideas || [] };
   }
 
   /** Why a feature isn't offered: "yard" (wrong kind of yard), "photo" (it's there already, or there's no room), or "". */
@@ -454,8 +455,50 @@
       input.parentNode.hidden = !!why;
       if (why === "photo") { left.push(labelOf(form, "features", input.value)); }
     });
+    layFeatures();
     $("#features-left").hidden = !left.length;
     $("#features-left-text").textContent = "Left out because your photo shows it already, or there isn't room: " + left.join(", ") + ".";
+  }
+
+  // The low end of what each feature adds (estimate.FEATURE_ADDERS), and the top of each budget (options.BUDGETS).
+  var FEATURE_FROM = { patio_seating: 2500, path_walkway: 1200, shade_tree: 400, vegetable_beds: 800, lighting: 1500, fire_pit: 1500,
+                       synthetic_turf: 2000, drip_irrigation: 1000 };
+  var BUDGET_TOP = { under_5k: 5000, "5k_15k": 15000, "15k_30k": 30000 };
+
+  /** Alone it would take more than a quarter of the budget, and the planting has to fit in it too. */
+  function overBudget(feature, budget) {
+    return !!BUDGET_TOP[budget] && FEATURE_FROM[feature] > BUDGET_TOP[budget] / 4;
+  }
+
+  /** The photo's ideas for this kind of yard that the visitor can still pick (ADR-0048). */
+  function ideasFor(kind, facts, budget) {
+    var yard = kind === "left" || kind === "right" ? "side" : kind;
+    if (!facts.area || facts.area !== yard) { return []; }  // corrected: the reasons were about another yard
+    return facts.ideas.filter(function (i) { return !whyNot(i.feature, kind, facts) && !overBudget(i.feature, budget); });
+  }
+
+  /** Suggested first, then the rest, then what may not fit the budget. Nothing is ticked for the visitor: it adds cost. */
+  function layFeatures() {
+    var form = $("#design-form"), facts = state.yardFacts || yardFacts({});
+    var picked = $("input[name=budget]:checked", form), budget = picked ? picked.value : "";
+    var ideas = ideasFor(chosenArea().kind, facts, budget), over = 0;
+    var labels = {};
+    $$("input[name=features]", form).forEach(function (i) { labels[i.value] = i.parentNode; });
+    Object.keys(FEATURE_FROM).forEach(function (f) {
+      var label = labels[f], high = overBudget(f, budget), why = $(".idea-why", label);
+      if (why) { why.remove(); }
+      if (high && !label.hidden) { over += 1; }
+      $(high ? "#features-over" : "#features-rest").appendChild(label);
+    });
+    ideas.forEach(function (idea) {
+      var why = document.createElement("span");
+      why.className = "idea-why";
+      why.textContent = idea.why;
+      labels[idea.feature].appendChild(why);
+      $("#features-ideas").appendChild(labels[idea.feature]);
+    });
+    $("#ideas").hidden = !ideas.length;
+    $("#features-over-set").hidden = !over;
   }
 
   function syncSideKeep(side, prefs) {
@@ -1739,8 +1782,8 @@
     if (!prefs && (fill.area || "front") === "front" && (fill.entry_walk === "none" || fill.entry_walk === "narrow")) {
       setChecks(form, "features", (last.features || []).concat(["path_walkway"]));
       state.pathSuggested = fill.entry_walk === "none"
-        ? "Suggested from your photo: there's no walk from the street to your front door. Untick it if you'd rather not."
-        : "Suggested from your photo: the way to your front door looks narrow. Untick it if you'd rather not.";
+        ? "Path suggested from your photo: there's no walk from the street to your front door. Untick it if you'd rather not."
+        : "Path suggested from your photo: the way to your front door looks narrow. Untick it if you'd rather not.";
     }
     updatePathHint();
     setRadio(form, "sun", (prefs && prefs.sun) || fill.sun || "not_sure");
@@ -1941,6 +1984,8 @@
     if (walk) { bits.push("a walk to your door, suggested from your photo"); }
     var others = extras.length - (walk ? 1 : 0);
     if (others) { bits.push(others + (walk ? " more" : "") + (others === 1 ? " extra" : " extras")); }
+    var ideas = $$("#features-ideas input:not(:checked)", form).length;
+    if (ideas) { bits.push(ideas + (ideas === 1 ? " idea" : " ideas") + " for your yard"); }
     if (hasPass() && state.chosen.length) { bits.push(state.chosen.length + " of your plants"); }
     var text = bits.join(" · ");
     $("#more-summary").textContent = text.charAt(0).toUpperCase() + text.slice(1);
@@ -2524,6 +2569,7 @@
     $("#design-form").addEventListener("change", function (e) {
       if (e.target && /^(sun|avoid|uses)$/.test(e.target.name)) { renderChosen(); }
       if (e.target && e.target.name === "features") { updatePathHint(); updateBackHint(); }
+      if (e.target && e.target.name === "budget") { layFeatures(); updateMoreSummary(); }
     });
     $("#carried-clear").addEventListener("click", clearCarried);
     $("#features-show").addEventListener("click", function () {

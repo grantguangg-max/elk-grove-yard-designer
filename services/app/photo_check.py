@@ -92,6 +92,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "walk_from_sidewalk": true if a paved walk, with or without steps, already runs from the public sidewalk all the way to the front door, narrow or not; else false.
 "keep_candidates": up to 5 short names (2-4 words) of existing features a homeowner might want to keep, such as "Large oak tree" or "Brick walkway". Include the walk to the front door if there is one (for example "Front walk"). Never the lawn: that is asked separately. Only things clearly visible.
 "built_things": up to 6 built things that stand in the yard and would stay, each in 2 to 6 words with where it is, such as "wooden raised bed by the fence", "AC unit beside the house", "storage shed at the end". Only raised beds, planter boxes, sheds, gates, AC units, electrical boxes and meters. Not the house, fences, paving, plants or loose things such as pots, bins, hoses, bikes and grills. [] if none.
+"feature_ideas": a JSON list of 0 to 3 objects {"feature": ..., "why": ...}: what would improve this yard most, best first. "feature" is one of "patio_seating" (a place to sit), "path_walkway", "shade_tree", "vegetable_beds", "lighting", "fire_pit", "drip_irrigation". "why" names, in 3 to 9 plain words, the thing you see in this photo that makes it useful, and where it is; never a benefit that is true for any yard. Think of the size, the shape, the sun and what is missing. Nothing that is there already, and nothing that would crowd a small yard. No fire pit in a front yard; no patio, fire pit or tree in a narrow side yard. [] if nothing stands out.
 "people_visible": true if any person is visible.
 "house_number_visible": true if a street or house number is readable.
 "license_plate_visible": true if a vehicle license plate is readable.
@@ -101,7 +102,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 
 
 def ask_model(photo):
-    return ask_json([photo], SYSTEM, QUESTION, max_tokens=900, temperature=0.2)
+    return ask_json([photo], SYSTEM, QUESTION, max_tokens=1100, temperature=0.2, label="photo_check")
 
 
 # v25: a front yard estimated from the street kept coming out far too deep (3,100 sq ft for a tract
@@ -132,6 +133,23 @@ def measured_size(answer):
         # v27: 18 sq ft beside a walk was thrown out, and the form then priced its usual 600.
         return SMALLEST_SQFT, SMALLEST_SQFT + 10
     return int(num("sqft_low")), int(num("sqft_high"))
+
+
+# v28.4 (ADR-0048). No artificial turf: it doesn't qualify for the lawn rebate, so the site never brings it up by itself.
+IDEAS = ("patio_seating", "path_walkway", "shade_tree", "vegetable_beds", "lighting", "fire_pit", "drip_irrigation")
+
+
+def feature_ideas(answer):
+    """[{"feature", "why"}]: at most three known features, each once, with a short reason."""
+    out = []
+    for idea in answer.get("feature_ideas") if isinstance(answer.get("feature_ideas"), list) else []:
+        if not isinstance(idea, dict):
+            continue
+        feature, why = idea.get("feature"), " ".join(str(idea.get("why") or "").split()).strip(" .\"")
+        if feature not in IDEAS or not 5 <= len(why) <= 80 or any(i["feature"] == feature for i in out):
+            continue
+        out.append({"feature": feature, "why": why[0].upper() + why[1:]})
+    return out[:3]
 
 
 def decide(answer):
@@ -196,6 +214,7 @@ def decide(answer):
             "sqft_basis": str(answer.get("sqft_basis") or "")[:100],
             "has_lawn": bool(answer.get("has_lawn")),
             "keep_candidates": keep,
+            "feature_ideas": feature_ideas(answer),
             # ADR-0019 addendum: suggest a path to the front door when there's none.
             # v28: "narrow" for a whole walk with steps got a second walk suggested, and the drawing replaced the first one.
             "entry_walk": ("good" if answer.get("walk_from_sidewalk") is True else answer["entry_walk"])
