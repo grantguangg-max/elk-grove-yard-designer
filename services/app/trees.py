@@ -46,7 +46,7 @@ def room(yard):
     taken = [(left - CROWN, right + CROWN) for left, right in map(_spread, kept)]
     for door in [*((yard or {}).get("garage") or []), *((yard or {}).get("door") or [])]:
         taken.append((min(p[0] for p in door) - DOOR_CLEAR, max(p[0] for p in door) + DOOR_CLEAR))
-    if walk:            # v29.7 (ADR-0064): the only room left for a tree was right on the walk along the house, and it was drawn there
+    if walk:            # v29.7 (ADR-0065): the only room left for a tree was right on the walk along the house, and it was drawn there
         taken.append(walk)
     free = []
     for ground in grounds:

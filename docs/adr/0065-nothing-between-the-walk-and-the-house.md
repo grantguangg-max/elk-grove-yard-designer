@@ -1,4 +1,4 @@
-# 0064: Nothing new between the walk and the house
+# 0065: Nothing new between the walk and the house
 
 Without a wall or fountain the same small yard still had its front walk covered: 0.73, 0.67 and 0.55 (December 29, 2026). The site's own instructions did
 it. The plan put a redbud and boulders "between the front walk and the house", where the walk itself runs, and the only place we allowed for a tree was on
