@@ -17,12 +17,20 @@ def page(name):
     return (WEB / name).read_text(encoding="utf-8")
 
 
-def test_the_native_palette_meets_the_rebates_water_rule():
-    names = [n.strip() for n in options.STYLES["california_native"]["palette"].replace("low spreading", "").split(",")]
-    for name in names:
-        found = plants.find(name.replace("'", ""))
-        assert found and plants.rebate_ok(found), name
-    assert plants.find("John Dourley manzanita")["water"] == "LO"
+LISTED = {"silver-blue agave": "Blue Glow agave", "'Little Ollie' dwarf olive": "Fruitless olive"}   # not on the list by these names
+
+
+@pytest.mark.parametrize("style", list(options.STYLES))
+def test_every_style_starts_from_plants_the_rebate_takes(style):
+    """The City's rebate takes only very low and low water plants (WUCOLS Region 2). A lawn is the family style's own choice."""
+    palette = options.STYLES[style]["palette"].split(";")[0]
+    for name in palette.split(","):
+        name = re.sub(r"^(low spreading|clipped) |\(.*?\)", "", name.strip()).strip()
+        if name == "tall fescue lawn":
+            continue
+        found = plants.find(LISTED.get(name, name))
+        assert found and plants.rebate_ok(found), (style, name, found and found["water"])
+    assert "coneflower" not in str(options.STYLES).lower() and "roses" not in str(options.STYLES)
 
 
 def test_the_examples_say_what_the_plant_list_says():

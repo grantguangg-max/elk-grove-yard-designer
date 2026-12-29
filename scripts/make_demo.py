@@ -117,7 +117,7 @@ WHY = {
     "Blue grama": "Fine tufts of grass in neat groups",
     "Red yucca": "Tall coral flower spikes over grassy clumps",
     "Coast rosemary": "Soft, gray-green shrubs that need little care",
-    "Breeze dwarf mat rush": "Tidy green tufts all year",
+    "Katrinus Deluxe mat rush": "Tidy green tufts all year",
     "Grosso lavender": "Purple summer spikes that bees love",
     "May Night salvia": "Deep purple spikes in late spring",
     "Purple coneflower": "Pink summer flowers for bees and butterflies",
@@ -125,22 +125,22 @@ WHY = {
     "Walker's Low catmint": "Long-blooming lavender-blue mounds",
     "Blanket flower": "Red and gold flowers all summer",
     "Russian sage": "Airy blue haze at the back of the bed",
-    "Coreopsis": "Cheerful yellow flowers through summer",
-    "Glossy abelia": "Colorful leaves and small flowers by the porch",
+    "Lanceleaf coreopsis": "Cheerful yellow flowers in spring",
+    "Sunshine Daydream abelia": "Colorful leaves and small flowers by the porch",
     "Dymondia": "A walkable silver groundcover",
     "Crape myrtle": "A small tree with white summer flowers",
 }
 NATIVE = ["California poppy", "Cleveland sage", "Deer grass", "California fuchsia", "Blue-eyed grass"]
 MODERN = ["Blue Glow agave", "Blue grama", "Red yucca", "Coast rosemary"]
 FLOWERS = ["Grosso lavender", "May Night salvia", "Purple coneflower", "Moonshine yarrow", "Walker's Low catmint"]
-FAMILY = ["Coreopsis", "Glossy abelia", "Coast rosemary", "Breeze dwarf mat rush"]
+FAMILY = ["Lanceleaf coreopsis", "Sunshine Daydream abelia", "Coast rosemary", "Katrinus Deluxe mat rush"]
 PLANTS = {          # what the pictures show, from their own plans; each name is in the checked plant list, so its water use is known
     "light": {"california_native": NATIVE, "modern_low_maintenance": MODERN, "pollinator_cottage": [*FLOWERS, "Blanket flower"],
               "family_lawn_lite": [*FAMILY, "Dymondia"]},
-    "mid": {"california_native": [*NATIVE, "John Dourley manzanita"], "modern_low_maintenance": [*MODERN, "Breeze dwarf mat rush"],
+    "mid": {"california_native": [*NATIVE, "John Dourley manzanita"], "modern_low_maintenance": [*MODERN, "Katrinus Deluxe mat rush"],
             "pollinator_cottage": [*FLOWERS, "Blanket flower"], "family_lawn_lite": ["Crape myrtle", *FAMILY]},
     "big": {"california_native": ["Western redbud", *NATIVE, "John Dourley manzanita"],
-            "modern_low_maintenance": [*MODERN, "Breeze dwarf mat rush"],
+            "modern_low_maintenance": [*MODERN, "Katrinus Deluxe mat rush"],
             "pollinator_cottage": ["Western redbud", *FLOWERS, "Blanket flower"], "family_lawn_lite": ["Western redbud", *FAMILY, "Dymondia"]},
 }
 PLANTS["luxe"] = PLANTS["big"]
