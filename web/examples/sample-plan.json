@@ -149,6 +149,7 @@
     "spacing_ft": 6.0,
     "look": {
      "kind": "groundcover",
+     "height": 1.0,
      "leaf": "gray",
      "flower": "purple",
      "spike": false,
@@ -165,6 +166,7 @@
     "spacing_ft": 5.0,
     "look": {
      "kind": "shrub",
+     "height": 4.0,
      "leaf": "gray",
      "flower": "purple",
      "spike": true,
@@ -181,6 +183,7 @@
     "spacing_ft": 4.0,
     "look": {
      "kind": "grass",
+     "height": 4.0,
      "leaf": "gray",
      "flower": "tan",
      "spike": true,
@@ -196,6 +199,7 @@
     "where": "corner by the porch",
     "look": {
      "kind": "tree",
+     "height": 12.0,
      "leaf": "blue",
      "flower": "pink",
      "spike": false,
@@ -212,6 +216,7 @@
     "spacing_ft": 3.0,
     "look": {
      "kind": "perennial",
+     "height": 2.0,
      "leaf": "gray",
      "flower": "red",
      "spike": true,
@@ -227,6 +232,7 @@
     "where": "driveway strip, scattered",
     "look": {
      "kind": "annual",
+     "height": 1.0,
      "leaf": "blue",
      "flower": "orange",
      "spike": false,
@@ -348,5 +354,22 @@
    }
   ],
   "lawn_choice": "Replace all of the lawn"
+ },
+ "yard": {
+  "width": 46,
+  "depth": 24,
+  "drive": {
+   "side": "left",
+   "width": 18
+  },
+  "walk": {
+   "on": true,
+   "left": 27,
+   "width": 3
+  },
+  "lawn": {
+   "width": 0
+  },
+  "spots": []
  }
 }

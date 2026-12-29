@@ -46,7 +46,8 @@
   var id = m[1];
   $("#pl-back").href = "/design.html#d=" + id;
 
-  fetch("/api/designs/" + id + "/plan", { credentials: "same-origin" }).then(function (r) {
+  var beds = window.YardVizMap.beds(id);      // measured with a tape for the planting map (ADR-0062)
+  fetch("/api/designs/" + id + "/plan" + (beds ? "?beds=" + beds : ""), { credentials: "same-origin" }).then(function (r) {
     return r.json().catch(function () { return {}; }).then(function (body) {
       if (r.status === 401) { window.location.href = "/design.html"; throw new Error("signin"); }
       if (r.status === 402) { fail(body.error, "Get the Project Pass", "/design.html#d=" + id); throw new Error("pass"); }
@@ -117,8 +118,8 @@
       li.appendChild(pick(pl.name));
       $("#pl-plants").appendChild(li);
     });
-    $("#pl-beds").textContent = shop.bed_sqft ? "Quantities are worked out for about " + Number(shop.bed_sqft).toLocaleString("en-US") +
-      " sq ft of beds, so full-grown plants fill most of them. The ballpark cost comes from the size of the yard too, and leaves room for this many plants. Measure your beds before you buy: a bed half that size needs half the plants. Spacing is from the center of one plant to the center of the next." : "";
+    $("#pl-beds").textContent = shop.bed_sqft ? (!sample && beds ? "Quantities follow your own measurements: about " : "Quantities are worked out for about ") + Number(shop.bed_sqft).toLocaleString("en-US") +
+      " sq ft of beds, so full-grown plants fill most of them. The ballpark cost comes from the size of the yard too, and leaves room for this many plants." + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." : "";
     $("#pl-beds").hidden = !shop.bed_sqft;
     (shop.materials || []).forEach(function (mt) {
       var li = el("li"); li.appendChild(art.material(mt.item));
@@ -132,6 +133,9 @@
       shop.tips.forEach(function (t) { tips.appendChild(el("li", t)); });
       $("#pl-tips").className = "pg-tip"; $("#pl-tips").appendChild(el("strong", "Pro tips")); $("#pl-tips").appendChild(tips);
     }
+
+    // The map needs a sidewalk and a house wall to measure from, so front yards only for now.
+    if (p.prefs.area === "front" && buys.length) { $("#pl-map").hidden = false; window.YardVizMap.mount($("#pl-map-box"), p, sample); }
 
     window.YardVizHowTo.render($("#pl-howto"), p, tick);
 
