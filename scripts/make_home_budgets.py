@@ -22,6 +22,12 @@ WALL = ("The one new tree stands where the old bush was, close against the plain
 # Not on the site's form, so its estimate doesn't know them. Ballparks from published prices, December 2026 (see the ADR).
 EXTRAS = {"stone seat walls, about 45 ft long and 1.5 ft high": (3400, 10200), "stone urn fountain": (1500, 5000)}
 
+BUILT = ("Part of this design, each one clearly visible and not hidden behind plants: two low, curved walls of stacked natural stone "
+         "with a smooth stone cap, about 18 inches high, one along each side of the new flagstone walk, both fully inside the beds "
+         "and well clear of the driveway; a large stone urn fountain with running water as the focal point beside the walk; a "
+         "flagstone patio with two chairs at the left; warm lights glowing along the walls and the walk. The low flowers in front "
+         "of the walls stay under 12 inches. The redbud is covered in pink flowers.")
+
 STYLE = {       # the words that differ per style: low plants, the bigger version's plants
     "california_native": ("poppies, sage and native grasses", "Drifts of poppies, sage and native grasses"),
     "modern_low_maintenance": ("agaves and grasses in crisp rows", "Bold blocks of big agaves and grasses in gravel"),
@@ -106,6 +112,9 @@ def main():
     plan = worker.plan_design(jpeg, prefs, cost, facts["check"]["summary"], yard=yard)
     if redo:
         plan["tree_rule"] = WALL
+    if extras:       # the site's rule against walls and other new things would take out what this version asks for
+        plan["tree_rule"] = WALL + " " + BUILT
+        worker.nothing_else = lambda _prefs: "Add no fences, tables, boulders, signs, people, cars or text."
     image, quality = worker.render_with_review(jpeg, prefs, plan, base=base, plants=plants, yard=yard)
     (OUT / f"{name}-from-try{first + 1}.jpg").write_bytes(image)
     (OUT / f"{name}-from-try{first + 1}.json").write_text(json.dumps(
