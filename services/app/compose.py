@@ -84,8 +84,10 @@ NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
 # the one strip seen, up to 0.047 in 11 others. STRIP_THICK is a share of the width too: gravel and patios are wider.
 STRIP_LONG, STRIP_THICK, STRIP_FULL = 0.08, 0.017, 0.9
 # A correction of a finished drawing may take a few plants away, not the garden: the share of what the first drawing changed in the yard that
-# looks like the photo again after the correction.
-EMPTIED, EMPTIED_CELLS = 0.50, 400
+# looks like the photo again after the correction. 38 saved corrections: 0.59, 0.71 and 0.94 for three emptied ones, up to 0.12 for 33 good
+# ones. A fourth was emptied down to mulch on a yard of bare dirt (0.06), so the green that is gone counts too: 0.53 to 0.63 there and in
+# two of the others, up to 0.18 in the good ones.
+EMPTIED, GREEN_LOST, EMPTIED_CELLS = 0.50, 0.35, 400
 GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
@@ -345,11 +347,19 @@ def _upper_half(points, size):
     return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
 
 
+def _green(im):
+    """The cells of a small RGB image that are plant green."""
+    r, g, b = im.split()
+    return ImageChops.darker(ImageChops.subtract(g, r).point(lambda v: 255 if v > 0 else 0),
+                             ImageChops.subtract(g, b).point(lambda v: 255 if v > 12 else 0))
+
+
 def emptied(base, before_jpeg, after_jpeg, yard_polygons, next_door=()):
-    """Share of the new garden in one drawing that a correction of it turned back into the photo. None: too little to measure.
+    """What a correction of a drawing took out of its new garden: (the share that looks like the photo again, the share of its green that is
+    no longer green). None where there is too little to measure.
     The ground next door doesn't count: taking plants away there is what was asked for."""
     if not yard_polygons:
-        return None
+        return None, None
     a = _small(base)
     before, after = (_small(Image.open(io.BytesIO(x)).convert("RGB").resize(base.size, Image.LANCZOS)) for x in (before_jpeg, after_jpeg))
     lot = area.from_polygons(yard_polygons, a.width, a.height)
@@ -357,7 +367,10 @@ def emptied(base, before_jpeg, after_jpeg, yard_polygons, next_door=()):
         lot = ImageChops.subtract(lot, area.from_polygons(next_door, a.width, a.height))
     new = ImageChops.darker(lot, _changed(a, before))
     cells = _count(new)
-    return round(_count(ImageChops.subtract(new, _changed(a, after))) / cells, 3) if cells >= EMPTIED_CELLS else None
+    green = ImageChops.darker(new, _green(before))
+    greens = _count(green)
+    return (round(_count(ImageChops.subtract(new, _changed(a, after))) / cells, 3) if cells >= EMPTIED_CELLS else None,
+            round(_count(ImageChops.subtract(green, _green(after))) / greens, 3) if greens >= EMPTIED_CELLS else None)
 
 
 def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=(), front_walks=()):

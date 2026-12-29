@@ -1474,7 +1474,7 @@ def without_style_talk(r):
     if int(r.get("style_match") or 0) < 3:
         return text
     return " ".join(x for x in re.split(r"(?<=[.;])\s+", text)
-                    if not re.search(r"\b(?:styles?|styled|natives?|cottage|aesthetics?|character|palette|look and feel|mediterranean|modern|pollinator|formal)\b", x, re.IGNORECASE))
+                    if not re.search(r"\b(?:styles?|styled|natives?|cottage|aesthetics?|authentic|generic|palette|look and feel|mediterranean|pollinator|formal)\b", x, re.IGNORECASE))
 
 
 def without_path_talk(text, prefs):
@@ -1924,7 +1924,7 @@ def touch_up_instruction(r, prefs):
                      "all, also a natural stone one, keep that one and add no second.")
     if r.get("next_door_changed"):
         lines.append("- There are new plants on the neighbors' ground. Take away the ones on that ground only, and show it exactly as in the second image. "
-                     "Every new plant on the homeowner's own side stays. " + NEIGHBOR_RULE)
+                     "Every new plant on the homeowner's own side stays. " + NEIGHBOR_RULE.split(" The narrow piece")[0])
     if r.get("walk_replaced"):
         lines.append("- The walk to the front door was replaced. Put it back as in the second image. " + OLD_WALK)
     if r.get("path_missing"):
@@ -2075,14 +2075,15 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         except (ValueError, KeyError):
             result = None  # couldn't read the review: keep the image, mark it unchecked
         if result and touch_up and not facts.get("moved"):
-            gone = compose.emptied(base, best["image"], image, (yard or {}).get("areas"), (yard or {}).get("next_door") or ())
-            log("touch_up_kept", emptied=gone)
-            result["emptied"] = gone is not None and gone > compose.EMPTIED
+            gone, green = compose.emptied(base, best["image"], image, (yard or {}).get("areas"), (yard or {}).get("next_door") or ())
+            log("touch_up_kept", emptied=gone, green_lost=green)
+            result["emptied"] = (gone or 0) > compose.EMPTIED or (green or 0) > compose.GREEN_LOST
         if result and not passed(result):
             log("review_failed", settings=settings, failed=", ".join(failed_checks(result)),
                 added="; ".join(result.get("added_names") or [])[:200], issues=str(result.get("issues", ""))[:200])
         candidate = {"image": image, "review": result, "settings": settings, "fit": fit, "facts": facts}
-        if best is None or score(result) > score(best["review"]):
+        # An emptied garden never replaces the drawing it was made from, whatever else that one has wrong.
+        if best is None or (not (result or {}).get("emptied") and score(result) > score(best["review"])):
             best = candidate
         if result:
             tries.append({"settings": settings, "points": points(result), "failed": failed_checks(result)})

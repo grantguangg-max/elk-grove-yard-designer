@@ -98,10 +98,10 @@ LOT = [[[98, 586], [879, 586], [879, 964], [98, 964]]]
 
 def test_a_correction_that_empties_the_garden_is_noticed():
     base, full, bare = _pictures()
-    assert compose.emptied(base, full, bare, LOT) > 0.7 and compose.emptied(base, full, full, LOT) == 0
-    assert compose.emptied(base, full, bare, None) is None
+    assert compose.emptied(base, full, bare, LOT)[0] > 0.7 and compose.emptied(base, full, full, LOT)[0] == 0
+    assert compose.emptied(base, full, bare, None) == (None, None)
     # Plants taken off the neighbor's ground don't count.
-    assert compose.emptied(base, full, bare, LOT, [[[245, 500], [900, 500], [900, 1000], [245, 1000]]]) < 0.1
+    assert compose.emptied(base, full, bare, LOT, [[[245, 500], [900, 500], [900, 1000], [245, 1000]]])[0] < 0.1
 
 
 def test_an_emptied_picture_never_beats_the_one_it_was_made_from():
@@ -119,3 +119,34 @@ def test_the_reviewers_taste_is_not_a_mistake_to_fix():
     text = worker.touch_up_instruction(r, prefs)
     assert "cottage" not in text and "covers the curb" in text and "own side stays" in text and "as full as" in text
     assert "cottage" not in worker.retry_emphasis(r, prefs) and "cottage" in worker.retry_emphasis({**r, "style_match": 2}, prefs)
+
+
+def test_a_garden_emptied_down_to_mulch_is_noticed_too():
+    import io
+    from PIL import Image, ImageDraw
+    def jpeg(colour):
+        im = Image.new("RGB", (1024, 768), (190, 165, 130))
+        ImageDraw.Draw(im).rectangle((100, 450, 900, 740), fill=colour)
+        out = io.BytesIO(); im.save(out, "JPEG", quality=95); return out.getvalue()
+    dirt = Image.new("RGB", (1024, 768), (190, 165, 130))
+    back, green = compose.emptied(dirt, jpeg((70, 120, 50)), jpeg((100, 65, 45)), LOT)
+    assert back < 0.1 and green > 0.9
+    assert compose.emptied(dirt, jpeg((70, 120, 50)), jpeg((80, 130, 60)), LOT)[1] < 0.1
+
+
+def test_an_emptied_correction_is_not_shown_even_when_the_first_has_more_wrong(monkeypatch):
+    from PIL import Image
+    first = {**GOOD, "kept_items_present": False, "next_door_changed": True, "features_missing": ["fountain"]}
+    answers = [first, dict(GOOD), {**first, "house_preserved": False}]
+    asked = []
+    monkeypatch.setattr(worker.gemini, "edit_image", lambda *a, **k: asked.append(1) or (b"raw%d" % len(asked), "image/jpeg"))
+    monkeypatch.setattr(worker.align, "match_to", lambda base, raw, **k: (raw, {"scale": 1, "dx": 0, "dy": 0, "cropped": 0, "agreement": 1, "gemini_size": (1, 1)}))
+    monkeypatch.setattr(worker, "_faithful", lambda base, raw, image, fit, *a: (image, fit, {"gone": []}))
+    monkeypatch.setattr(worker, "judge", lambda *a, **k: dict(answers[len(asked) - 1]))
+    monkeypatch.setattr(compose, "emptied", lambda *a, **k: (0.1, 0.6))
+    prefs = {"area": "front", "features": ["fountain"], "keep": [], "notes": "", "plants": [], "labels": {"style": "California native"}}
+    monkeypatch.setattr(worker, "gemini_instruction", lambda *a, **k: "draw")
+    monkeypatch.setattr(worker, "touch_up_instruction", lambda *a, **k: "fix")
+    monkeypatch.setattr(worker, "retry_emphasis", lambda *a, **k: "again")
+    image, quality = worker.render_with_review(b"", prefs, {}, base=Image.new("RGB", (64, 64)), yard={})
+    assert len(asked) == 3 and image == b"raw1" and "emptied" in quality["tries"][1]["failed"]
