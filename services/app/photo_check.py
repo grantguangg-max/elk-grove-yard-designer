@@ -16,7 +16,7 @@ import re
 from ai import ask_json
 from common import client, log
 from jpeg_tools import BadImage, clean_jpeg
-from options import without_lawn
+from options import on_this_lot, without_lawn
 
 MIN_SIDE = 320
 MAX_ASPECT = 2.5
@@ -210,7 +210,8 @@ def decide(answer):
 
     low, high = measured_size(answer)
     low, high = (int(v) for v in yard_size(low, high, answer.get("area_guess"), answer.get("sqft_confidence")))
-    keep = without_lawn([str(k).strip()[:40] for k in (answer.get("keep_candidates") or []) if str(k).strip()])[:5]
+    keep = on_this_lot(without_lawn([str(k).strip()[:40] for k in (answer.get("keep_candidates") or []) if str(k).strip()]))[:5]
+    seen = answer.get("yard_facts") if isinstance(answer.get("yard_facts"), dict) else {}
     things = answer.get("built_things") if isinstance(answer.get("built_things"), list) else []
     return {
         "verdict": "warn" if warnings or privacy else "ok",
@@ -229,6 +230,7 @@ def decide(answer):
             "sqft_basis": str(answer.get("sqft_basis") or "")[:100],
             "has_lawn": bool(answer.get("has_lawn")),
             "keep_candidates": keep,
+            "trees": seen.get("trees") if seen.get("trees") in ("large", "small", "none") else "",
             "feature_ideas": feature_ideas(answer, answer.get("area_guess"), high),
             # ADR-0019 addendum: suggest a path to the front door when there's none.
             # v28: "narrow" for a whole walk with steps got a second walk suggested, and the drawing replaced the first one.

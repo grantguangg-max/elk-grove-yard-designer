@@ -41,7 +41,7 @@ from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE, NO_STRIP,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, SEEN_FEATURES, STYLES, all_new_ground, asked_objects, describe, lawn_line, left_out_words, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
-                     without_features, without_lawn)
+                     on_this_lot, tree_seen, without_features, without_lawn, TREE_NAME)
 
 TRANSIENT = {
     "ThrottlingException", "ServiceUnavailableException", "ModelNotReadyException",
@@ -495,7 +495,12 @@ def door_at(yard):
 def settled(prefs, yard):
     """The homeowner's choices plus what the photo's outlines say, before anything is planned (also used by
     scripts/run_test_set.py)."""
-    return {**prefs, "keep": without_lawn(prefs.get("keep")), "curb_strip": curb_strip(prefs, yard),
+    keep = on_this_lot(without_lawn(prefs.get("keep")))
+    # v28.6 (ADR-0051): "Mature trees on left side" stood behind the fence. Only a tree the outlines have too is named in the brief.
+    if "plants" in (yard or {}):
+        prefs = {**prefs, "found_trees": [p for p in yard["plants"] or [] if TREE_NAME.search(p.get("label") or "")]}
+        keep = [k for k in keep if not unseen_tree(prefs, k)]
+    return {**prefs, "keep": keep, "curb_strip": curb_strip(prefs, yard),
             "built": list((yard or {}).get("built") or []),
             "walk_there": path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early") is False,
             "short_walk": bool((yard or {}).get("walk_ends_early")), "door_at": door_at(yard),
@@ -961,9 +966,22 @@ OLD_GROUND = re.compile(r"^\W*(?:the )?(?:(?:bare|patchy|dry|dead|weedy|brown|co
                         r"|^\W*(?:\w+\s+){0,3}lawn\b.*\b(?:bare|patch(?:y|es)|brown|dry|dead)\b", re.IGNORECASE)
 
 
+TREES_AS_THEY_ARE = ("every tree that is in the photo, exactly where it is, also the ones behind the house or a fence (a tree that isn't in the "
+                     "photo is drawn only if the new design names it as new)")
+
+
+def unseen_tree(prefs, text):
+    """True for a tree in the plan's keep list that the photo's outlines don't have, or that is said to stand elsewhere."""
+    head = re.split(r"[,;(]", str(text))[0]
+    if "found_trees" not in prefs or not TREE_NAME.search(head):
+        return False
+    return not on_this_lot([text]) or not tree_seen(text, prefs["found_trees"])
+
+
 def kept_things(prefs, plan, plants):
     """What stays, named the way this photo shows it."""
-    named = [_phrase(p) for p in as_list(plan.get("preserve")) if _phrase(p) and not OLD_GROUND.search(str(p))][:10]
+    named = [_phrase(p) for p in as_list(plan.get("preserve")) if _phrase(p) and not OLD_GROUND.search(str(p))
+             and not unseen_tree(prefs, p)][:10]
     screening = [_phrase(x, 120) for x in as_list(plan.get("screening_plants")) if _phrase(x)][:4]
     keep = [_phrase(x, 60) for x in (plants or {}).get("keep") or []][:8]
     walks = [_phrase(x, 60) for x in (plants or {}).get("walks") or []][:4]
@@ -980,7 +998,7 @@ def kept_things(prefs, plan, plants):
         out.append("these plants that hide part of the house, at full height, so nothing behind them is invented: "
                    + ", ".join(screening))
     out += [f"the {_phrase(k, 60).lower()}" for k in prefs.get("keep") or []]
-    return list(dict.fromkeys(out)) + [ALSO_KEEP]
+    return list(dict.fromkeys(out)) + ([TREES_AS_THEY_ARE] if "found_trees" in prefs else []) + [ALSO_KEEP]
 
 
 KEPT_IN_VIEW = ("The finished picture still shows each of these in full, the same plant in the same place: {names}. Only low plants "
@@ -1118,6 +1136,8 @@ PAVING_AND_ENTRY = {"front": (
 
 def review(photo, image, prefs, plan=None, plants=None):
     keep = ", ".join(list(prefs["keep"]) + list((plants or {}).get("keep") or [])) or "nothing specific"
+    if "found_trees" in prefs:
+        keep += ", and every tree that is in the original"
     removed = "; ".join((plants or {}).get("replace") or [])
     screening = "; ".join(as_list((plan or {}).get("screening_plants"))[:4]) or "none listed"
     stays = "; ".join(str(x)[:60] for x in ((plants or {}).get("keep") or [])[:8])
