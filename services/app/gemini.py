@@ -102,6 +102,9 @@ SEGMENT_PROMPT = (
     "mulch and gravel areas. Every separate piece is its own entry, small ones too: the ground on the far side of the "
     "driveway, beside the house or fence, and the strip between the sidewalk and the curb on each side of the "
     "driveway. Leave out ground that lies in front of another house: that is the neighbor's. "
+    # v28: a lawn that ran on past the driveway was outlined up to the next house, and a tree was planted there.
+    "Often no fence marks the lot line in front. Then this lot ends about 4 feet past the outer corner of this home's house or "
+    "garage: when a lawn runs on without a break toward the next house, end the outline there. "
     'Kind "plant": each shrub, hedge or tree that grows on this lot, including ones against the house walls, one '
     "entry per plant (a row of matching small shrubs may be one entry), at most 8; never a weed. "
     'Kind "walk": each existing walkway, path, stepping-stone path, landing or step on this lot that leads to the '

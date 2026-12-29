@@ -68,6 +68,7 @@ GARAGE_SAME, GARAGE_HIDDEN, GARAGE_CELLS = (0.80, 0.15), (0.50, 0.25), 200
 LAWN_GONE = 0.06
 # A side yard's own walk, as a share of that walk (v27). Not measured on many pictures yet.
 WALK_LOST = 0.10
+GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
 
@@ -191,12 +192,26 @@ def _lawn(b, lot):
 
 def _new_paving(b, paved_now, paved_before, lot, changed):
     """Share of the photo that is smooth concrete now, inside the yard, where there was none."""
-    gray = b.convert("L")
-    grain = ImageChops.subtract(gray.filter(ImageFilter.MaxFilter(3)), gray.filter(ImageFilter.MinFilter(3)))
-    smooth = grain.filter(ImageFilter.MedianFilter(5)).point(lambda v: 255 if v <= SMOOTH else 0)
     new = ImageChops.subtract(ImageChops.darker(paved_now, lot), paved_before.filter(ImageFilter.MaxFilter(9)))
-    new = ImageChops.darker(ImageChops.darker(new, changed), smooth).filter(ImageFilter.MinFilter(5))
+    new = ImageChops.darker(ImageChops.darker(new, changed), _smooth(b)).filter(ImageFilter.MinFilter(5))
     return round(_count(new) / (b.width * b.height), 4)
+
+
+def _still_bare(a, b):
+    """Gray ground that only has other light on it (v28): a patio in more sun counted as covered. It is still gray, and lighter
+    than in the photo; in new shade it is darker, but as smooth as before. Leaves and flowers on it are neither."""
+    soft = b.filter(ImageFilter.BoxBlur(1))
+    red, green, blue = soft.split()
+    most, least = ImageChops.lighter(ImageChops.lighter(red, green), blue), ImageChops.darker(ImageChops.darker(red, green), blue)
+    gray = ImageChops.subtract(most, least).point(lambda v: 255 if v <= GRAY else 0)
+    lighter = ImageChops.subtract(soft.convert("L"), a.filter(ImageFilter.BoxBlur(1)).convert("L")).point(lambda v: 255 if v else 0)
+    return ImageChops.darker(gray, ImageChops.lighter(lighter, _smooth(b)))
+
+
+def _smooth(b):
+    light = b.convert("L")
+    grain = ImageChops.subtract(light.filter(ImageFilter.MaxFilter(3)), light.filter(ImageFilter.MinFilter(3)))
+    return grain.filter(ImageFilter.MedianFilter(5)).point(lambda v: 255 if v <= SMOOTH else 0)
 
 
 def _walk_lost(changed, walk):
@@ -253,7 +268,8 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
             facts["covered"] = round(_count(inner) / (a.width * a.height), 4)
         if yard_polygons:
             facts["new_paving"] = _new_paving(b, paving.paving_mask(design)[0], paved, lot, changed)
-    lost = [_walk_lost(changed, area.from_polygons([w], a.width, a.height)) for w in walks]
+    covered = ImageChops.subtract(changed, _still_bare(a, b)) if walks else changed
+    lost = [_walk_lost(covered, area.from_polygons([w], a.width, a.height)) for w in walks]
     facts["walk_lost"] = max((x for x in lost if x is not None), default=None)
     if yard_polygons:
         ground = lot.filter(ImageFilter.MinFilter(5))

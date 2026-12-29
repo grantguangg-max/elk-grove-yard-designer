@@ -38,7 +38,7 @@ import plan as plan_extras
 import plants as plant_list
 import trees
 from common import client, log, now, table
-from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
+from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
                      without_lawn)
@@ -351,6 +351,13 @@ def _where(points):
     return "left" if middle < 333 else "right" if middle > 667 else "middle"
 
 
+# v28 (ADR-0043): University of California and county advice for mature native oaks.
+IS_OAK = re.compile(r"\boaks?\b", re.IGNORECASE)
+OAK = ("An oak stays: nothing new within 10 feet of its trunk, no planting, digging, edging, gravel or paving, only its own fallen leaves or "
+       "a thin layer of wood chips that doesn't touch the trunk. Farther out under its branches, only a few California natives that need "
+       "no summer water, with no lawn, no new paving and no change to the level of the ground. Say so in the zone and in the care.\n")
+
+
 def tree_line(yard, asked=False):
     """Where a new tree may stand (v26.7). The code reads it from the outlines: told only "10 feet to the side", the
     planner still put a redbud right in front of the kept bush."""
@@ -378,6 +385,10 @@ def yard_block(yard, front=True, asked=False, side_walk=False):
              "Never plan to trim, prune or reshape them.\n"
              # v26.6: a new redbud planned right in front of a kept bush was drawn instead of the bush, twice.
              "Only low plants, under 2 feet tall, go in front of a kept shrub or beside it, so it stays in full view. "
+             # v28: 3 ft sage planned along the fence in a back yard hid the small shrub that stays there.
+             + ("" if front else "Where a kept shrub is itself small, plants in front of it or beside it stay under 12 inches, and the "
+                "taller plants start at least 4 feet past it. Say so in the zone. ")
+             + (OAK if any(IS_OAK.search(k) for k in kept) else "")
              + (tree_line(yard, asked) or "A new tree or tall shrub stands in another part of the yard, at least 10 feet to the "
                 "side of every kept plant. When there is no such place, plan no new tree: the focal point is then boulders or a "
                 "group of low plants.\n")) if kept else ""
@@ -473,6 +484,7 @@ def settled(prefs, yard):
     scripts/run_test_set.py)."""
     return {**prefs, "keep": without_lawn(prefs.get("keep")), "curb_strip": curb_strip(prefs, yard),
             "built": list((yard or {}).get("built") or []),
+            "walk_there": path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early") is False,
             "side_walk": bool(prefs.get("area") in SIDE_AREAS and walk_goes_through(yard)
                               and "path_walkway" not in (prefs.get("features") or []))}
 
@@ -568,6 +580,8 @@ def clean_plan(plan, prefs, yard=None):
                 zones.append({**z, "design": design})
     if plan.get("zones"):
         plan["zones"] = zones
+    if path_kind(prefs) == "back":
+        plan["photo_view"] = photo_view(plan)
     if path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early"):
         plan["preserve"] = [p for p in plan["preserve"] if not TO_SIDEWALK.search(p)]
     if no_strip:
@@ -589,6 +603,21 @@ def clean_plan(plan, prefs, yard=None):
     if dropped:
         log("plan_objects_dropped", count=dropped)
     return placed(plan, prefs)
+
+
+OWN_HOUSE = re.compile(r"\b(?:house|home|stucco|sliding (?:glass )?doors?|back door|french doors?)\b", re.IGNORECASE)
+HOUSE_PARTS = re.compile(r"\b(?:roof|windows?|doors?|stor(?:y|ies)|walls?|stucco|siding)\b", re.IGNORECASE)      # not "the patio by the house"
+WHERE_IT_IS = re.compile(r"\b(?:outside|by|beside|near|behind|off|from|along|against|at|to|next to|in front of|leading)\b", re.IGNORECASE)
+NEIGHBOR = re.compile(r"\bneighbou?r", re.IGNORECASE)
+
+
+def photo_view(plan):
+    """Which way a back yard's photo looks (v28): "to_house" when the plan names a wall or door of this home in it."""
+    # "Concrete patio directly outside the back door" names no door in the photo: only what comes before "outside", "by"... counts.
+    named = [WHERE_IT_IS.split(str(p))[0] for p in as_list(plan.get("preserve")) if not NEIGHBOR.search(str(p))]
+    if OWN_HOUSE.search(str(plan.get("house_seen") or "")) or any(OWN_HOUSE.search(p) and HOUSE_PARTS.search(p) for p in named):
+        return "to_house"
+    return "from_house" if plan.get("house_seen") == "" else ""       # not said either way: the brief doesn't guess
 
 
 def placed(plan, prefs):
@@ -668,12 +697,16 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + match_block(match)
         + "".join(line + "\n" for line in side_lines(prefs))
         + (f"The lawn: {lawn_line(prefs)} Say in the picture where it stays.\n" if lawn_line(prefs) else "")
-        + (BACK_RULE + "\n" if path_kind(prefs) == "back" else "")
+        + (BACK_RULE + "\n" + "".join(line + "\n" for line in back_lines(prefs)) if path_kind(prefs) == "back" else "")
         + yard_block(yard, path_kind(prefs) == "front", asked, prefs.get("side_walk"))
+        + (NEIGHBOR_RULE + " No zone and no tree goes there.\n" if path_kind(prefs) == "front" else "")
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
         + budget_line + "\n\n"
         "Return one JSON object with exactly these keys:\n"
+        # v28: asked "from the house or toward it", it answered wrong for both test yards, and the seating went by the house.
+        + ('"house_seen": this home\'s own back wall in the photo, with its doors and windows, in under 15 words; "" if the photo '
+           'shows the yard, fences or neighbors but no wall of this home.\n' if path_kind(prefs) == "back" else "") +
         '"is_yard": false only if the photo clearly is not a home\'s yard; else true.\n'
         '"design_summary": 2 or 3 sentences describing the redesign for this yard.\n'
         '"plants": up to 8 objects {"name": common name, "why": short reason it suits this yard and '
@@ -698,7 +731,9 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         'landing and patio, short and narrow ones too, and every raised bed, planter box, shed, gate, AC unit, meter and hose bib, with where it really starts and ends: many walks run from the '
         'front door to the driveway and never reach the sidewalk. Never the lawn or bare ground that will change. Then the sidewalk, curb and '
         'street, fences, vehicles and neighboring houses, and the homeowner\'s keep items. Only what you can clearly '
-        'see: leave out counts and details you are not sure of (e.g. "the narrow concrete path along the house from the front walk to the driveway").\n'
+        'see: leave out counts and details you are not sure of, and name a fence only on the sides where the photo shows one (e.g. "the narrow concrete path along the house from the front walk to the driveway").\n'
+        + ('If no wall of this home is in the photo, "preserve" starts with the fences and the patio instead of the house.\n'
+           if path_kind(prefs) == "back" else "") +
         '"change_area": one phrase that starts with "only" and names the ground to redo by landmarks (e.g. "only the '
         'two dry lawn areas on each side of the front walk, and the strip in front of the sidewalk").\n'
         '"picture": 70 to 130 words for the artist who draws the finished yard. Go area by area with the same places '
@@ -848,6 +883,9 @@ STANDARD_KEEP = [
     "the driveway, and every walk, landing and step to the front door, at their full width",
     "the full width of the public sidewalk, the curb and the street",
 ]
+# v28: a back yard photographed from the back door. Naming a house, a garage and a street there invites drawing them.
+BACK_KEEP = ["the fences, gates and walls", "the patio, deck, steps and every walk, at their full size", "every existing tree and its shade",
+             "everything beyond the fences"]
 # Always last: what a plan most often forgets.
 ALSO_KEEP = ("every other fixed thing in the photo, such as an open garage and what is in it, paving, fences, walls, "
              "vehicles, utility boxes, meters, and neighboring houses and yards")
@@ -904,7 +942,9 @@ def _phrase(text, limit=220):
 
 # "Bare soil yard area" and "patchy lawn" were on the list of what stays, next to the order to replace them (v26.3).
 OLD_GROUND = re.compile(r"^\W*(?:the )?(?:(?:bare|patchy|dry|dead|weedy|brown|compacted|existing)(?:\s+\w+){0,2}\s+"
-                        r"(?:soil|dirt|lawn|grass|ground|yard)|(?:front |back )?lawn)\b", re.IGNORECASE)
+                        r"(?:soil|dirt|lawn|grass|ground|yard)|(?:front |back )?lawn)\b"
+                        # v28: "healthy lawn with some bare patches" was kept exactly, brown spots and all
+                        r"|^\W*(?:\w+\s+){0,3}lawn\b.*\b(?:bare|patch(?:y|es)|brown|dry|dead)\b", re.IGNORECASE)
 
 
 def kept_things(prefs, plan, plants):
@@ -913,7 +953,8 @@ def kept_things(prefs, plan, plants):
     screening = [_phrase(x, 120) for x in as_list(plan.get("screening_plants")) if _phrase(x)][:4]
     keep = [_phrase(x, 60) for x in (plants or {}).get("keep") or []][:8]
     walks = [_phrase(x, 60) for x in (plants or {}).get("walks") or []][:4]
-    out = named if len(named) >= 3 else named + STANDARD_KEEP
+    standard = STANDARD_KEEP if plan.get("photo_view") != "from_house" else BACK_KEEP
+    out = named if len(named) >= 3 else named + standard
     if keep:
         out.append("these plants, the same ones even where they look dry or untidy (at the same size and shape: not trimmed, removed, "
                    "replaced or moved): " + ", ".join(keep))
@@ -953,7 +994,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         ground.append(lawn_line(prefs))
     ground += side_lines(prefs) + [line.lstrip("- ") for line in plant_lines({"replace": (plants or {}).get("replace")})]
     if area == "back" or path_kind(prefs) == "back":
-        ground.append(BACK_RULE)
+        ground += [BACK_RULE] + ([BACK_VIEWS[plan["photo_view"]]] if plan.get("photo_view") in BACK_VIEWS else [])
     if prefs.get("curb_strip") is False:
         ground.append(NO_CURB_STRIP)
     elif prefs.get("curb_strip"):
@@ -995,8 +1036,13 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         "Nothing taller than the window sills in front of a window, no new tree in front of a door or the garage"
         + (", and the way to the front door stays open." if front else ", and the way out of every door stays open."),
         "No new tree or shrub where a plant that stays is standing.",
+        *([NEIGHBOR_RULE] if front else []),
         *([KEPT_IN_VIEW.format(names="; ".join(_phrase(x, 60) for x in plants["keep"][:8]))] if (plants or {}).get("keep") else []),
         *([plan["tree_rule"]] if plan.get("tree_rule") else []),
+        # v28: the plan kept its distance from the oak and the drawing didn't.
+        *(["The ground around the trunk of the oak that stays, out to about 10 feet on every side, has no new plant, bush, rock or "
+           "gravel: only fallen leaves and wood chips. That empty ring is clearly visible."]
+          if any(IS_OAK.search(str(k)) for k in (plants or {}).get("keep") or []) else []),
         *([] if may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
         *(["Every part of the ground that changes is finished, right up to the edge of the picture: planted, mulched, "
            "graveled, paved or lawn. No bare dirt, clods, weeds or old dry lawn is left."] if all_new_ground(prefs) else []),
@@ -1032,6 +1078,29 @@ REVIEW_SYSTEM = (
 )
 
 
+# v28 (ADR-0043): asked about a driveway and a front door, it marked a back yard down for beds "onto driveway edges" that
+# weren't in the photo, and the best of three drawings lost to one with the old dirt still showing.
+PAVING_AND_ENTRY = {"front": (
+        '"paving_preserved": true if the driveway shape and edges, sidewalk panels and joints, curb and street '
+        'match the original, the sidewalk is just as wide where it crosses the yard (narrower, wider or moved '
+        'means false), and no planting spills onto them.\n'
+        '"entry_clear": first find every walk in the original that leads to the front door, including a short walk '
+        'from the driveway along the house. True if the way to the front door (each of those walks, the landing, '
+        'the steps and the route from the driveway or sidewalk to them) is at least as open as in the original, '
+        'with nothing newly placed on the paving itself, and every walk that was there is still there at the same '
+        'width. Plants in a bed beside a walk are fine, even when a few leaves lean over its edge: false only if '
+        'someone walking to the door would have to step over or around something. In a back yard, the same for each door to '
+        'the yard: false if a new tree, shrub or boulder stands right in front of it. True if no door is visible.\n'),
+    "back": (
+        '"paving_preserved": this photo shows a back or side yard, so look only at paving that is in the original here. True if the '
+        'patio, landing, steps and walks have the same shape and size, and no bed, plant or rock stands on them or hides a good part '
+        'of them. Other light or shade on them is fine. True if there is no paving in the original.\n'
+        '"entry_clear": there is no front door or driveway to judge in this photo. True if every door to this yard, every gate, and the '
+        'open ground between the side of the house and a fence can still be walked to and through. A plant beside the way is fine: false '
+        'only if someone would have to step over or around something, or if a new tree, shrub or boulder stands right in front of a '
+        'door or gate. True if none of these is visible.\n')}
+
+
 def review(photo, image, prefs, plan=None, plants=None):
     keep = ", ".join(list(prefs["keep"]) + list((plants or {}).get("keep") or [])) or "nothing specific"
     removed = "; ".join((plants or {}).get("replace") or [])
@@ -1051,7 +1120,9 @@ def review(photo, image, prefs, plan=None, plants=None):
         '"redesign_house": the same inventory for the redesign.\n'
         '"house_preserved": true only if the two inventories match and every window and door has the same '
         'size, position and number of panes, and the roofline, walls, porch, columns, trim and colors match. '
-        'Added shutters, a changed floor or a moved window means false.\n'
+        'Added shutters, a changed floor or a moved window means false.'
+        + (' If the original shows no house of this home, true when the redesign shows none either.' if path_kind(prefs) == "back" else "")
+        + '\n'
         '"garage_preserved": true if the garage (its door, or the open doorway and what is inside it) is in the '
         'same place and size, and the driveway still runs into it with nothing planted, built or placed in front '
         'of it. True if there is no garage in the original.\n'
@@ -1059,16 +1130,7 @@ def review(photo, image, prefs, plan=None, plants=None):
         'now shows parts of the house that the original never showed'
         + (f' (except these plants, which the homeowner chose to remove: {removed}; showing what was behind them '
            'is expected)' if removed else '') + '.\n'
-        '"paving_preserved": true if the driveway shape and edges, sidewalk panels and joints, curb and street '
-        'match the original, the sidewalk is just as wide where it crosses the yard (narrower, wider or moved '
-        'means false), and no planting spills onto them.\n'
-        '"entry_clear": first find every walk in the original that leads to the front door, including a short walk '
-        'from the driveway along the house. True if the way to the front door (each of those walks, the landing, '
-        'the steps and the route from the driveway or sidewalk to them) is at least as open as in the original, '
-        'with nothing newly placed on the paving itself, and every walk that was there is still there at the same '
-        'width. Plants in a bed beside a walk are fine, even when a few leaves lean over its edge: false only if '
-        'someone walking to the door would have to step over or around something. In a back yard, the same for each door to '
-        'the yard: false if a new tree, shrub or boulder stands right in front of it. True if no door is visible.\n'
+        + PAVING_AND_ENTRY["front" if (path_kind(prefs) or "front") in ("front", "other") else "back"] +
         '"outside_preserved": true if neighboring houses, side yards and lawns, fences, street trees, vehicles and '
         'the sky match the original, and every utility meter or box in the original is still uncovered.\n'
         '"kept_items_present": true if the things to keep are still there (true if nothing specific).\n'
@@ -1111,6 +1173,12 @@ def look(photo, image, prefs, plants=None):
         '"missing": a JSON list of the built things that stand in the yard in image 1 and are gone or much smaller in image 2: raised '
         'beds, planter boxes, sheds, gates, AC units, meters, steps, walls, patios. No plants, and no loose things such as pots, '
         'buckets, hoses, bins, bikes or grills. [] if all are there.\n'
+        + ('"old_walk": the walk and steps that led to the front door in image 1, as they are in image 2: "same" (also when new plants '
+           'stand beside it), "changed" (another material, clearly wider or narrower, or steps added or taken away), "gone", or '
+           '"none" if image 1 has no such walk.\n'
+           '"next_door": the ground in front of and beside the neighboring houses in image 2, compared with image 1: "same", "changed" (new '
+           'plants, a new tree, bed, rocks or paving there; without a fence, the lot of the home in the middle ends about 4 feet past the '
+           'outer corner of its house or garage), or "none" if no neighbor\'s ground is visible.\n' if (path_kind(prefs) or "front") in ("front", "other") else "") +
         '"new_tree": true if image 2 has a tree that is not in image 1, also a young or multi-trunk one.\n'
         '"lawn": true if image 2 has mowed lawn of at least a few square feet in the yard, also when it lies in the shade of a tree.\n'
         + ('"built": a JSON object with each of these things of image 1 as a key, in exactly these words: ' + "; ".join(built)
@@ -1136,6 +1204,10 @@ def with_look(r, seen, prefs):
     r = dict(r)
     if walkway_line(prefs) and isinstance(seen.get("new_paths"), list):
         r["new_path_seen"] = "; ".join(str(x) for x in seen["new_paths"] if str(x).strip() and not NOT_A_PATH.search(PATH_ENDS.sub("", str(x))))
+    if str(seen.get("old_walk")).lower().strip() in ("changed", "gone"):
+        r["walk_replaced"] = True
+    if str(seen.get("next_door")).lower().strip() == "changed":
+        r["next_door_changed"] = True
     if isinstance(seen.get("new_tree"), bool):
         r["new_tree_seen"] = seen["new_tree"]
     built = [str(x)[:60] for x in as_list(seen.get("missing")) if BUILT.search(str(x))]
@@ -1220,13 +1292,13 @@ def _ok(r, key):
 
 # v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
 MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
-        "built_missing": 2, "path_missing": 2, "wrong_path": 1, "lawn_missing": 1}
+        "built_missing": 2, "path_missing": 2, "walk_replaced": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
 # Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
 # only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
 POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
           "ground_finished": 11, "new_paving": 11}
 STYLE_POINTS, PASS_POINTS = 15, 92
-BAD_WHEN_TRUE = {"built_missing", "scene_moved", "hidden_revealed", "path_missing", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+BAD_WHEN_TRUE = {"built_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
 
 
 def _fails(r, key):
@@ -1246,14 +1318,19 @@ def points(r):
     return sum(n for k, n in POINTS.items() if not _fails(r, k)) + STYLE_POINTS * style // 5
 
 
+# A picture that had to be lined up isn't measured. It ranks as one right at the limits, not as a perfect one.
+UNMEASURED = compose.WALK_LOST + compose.GROUND_LEFT
+
+
 def score(r):
-    """For choosing between pictures: first the must-pass rules, then points. A pretty picture without the kept bush
-    never wins from a plain one that has it. One that couldn't be reviewed comes last."""
+    """For choosing between pictures: first the must-pass rules, then points, then what was measured. A pretty picture
+    without the kept bush never wins from a plain one that has it. One that couldn't be reviewed comes last."""
     if not r:
-        return -100, 0
+        return -100, 0, -9
     # A bush that was reshaped is better than one that is gone or hidden.
     lighter = 1 if r.get("altered") and not r.get("gone") and not r.get("hidden") else 0
-    return lighter - sum(MUST[k] for k in broken_rules(r)), points(r)
+    # v28: equal points went to the first drawing, even with twice as much of the patio hidden or more old dirt left.
+    return lighter - sum(MUST[k] for k in broken_rules(r)), points(r), -r.get("left_undone", UNMEASURED)
 
 
 def hidden_plants(r, facts):
@@ -1317,6 +1394,8 @@ def measured(r, facts, walks):
         r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
     if r.get("new_path_seen") is not None and not str(r["new_path_seen"]).strip():
         r["path_missing"] = True
+    if facts.get("walk_lost") is not None or facts.get("old_ground") is not None:
+        r["left_undone"] = round((facts.get("walk_lost") or 0) + (facts.get("old_ground") or 0), 3)
     if (facts.get("walk_lost") or 0) > compose.WALK_LOST:
         r["paving_preserved"] = False
     if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE \
@@ -1377,6 +1456,10 @@ def friendly_note(r):
         return "The picture leaves out the lawn you wanted to keep."
     if r.get("built_missing"):
         return "Something that stands in your yard is missing or covered in the picture."
+    if r.get("next_door_changed"):
+        return "The picture may show new plants on the neighbor's side."
+    if r.get("walk_replaced"):
+        return "The walk to your front door looks different from your photo. A new one isn't in the cost."
     if r.get("path_missing"):
         return "The picture leaves out the new path you asked for."
     if r.get("wrong_path"):
@@ -1415,7 +1498,8 @@ def retry_emphasis(r, prefs, edit=False):
         fixes.append("It changed the house. Every window, door, the garage door, the roof and all colors must stay "
                      "exactly as in the photo; edit only the ground-level planting areas.")
     if not _ok(r, "entry_clear"):
-        fixes.append("It put something in the way of the front door. " + ENTRY_RULE
+        fixes.append(("It put something in the way of the front door. " + ENTRY_RULE if (path_kind(prefs) or "front") in ("front", "other") else
+                      "It put something in the way of a door, a gate or the way past the side of the house.")
                      + " Keep the walk, landing and steps open and easy to reach.")
     if not _ok(r, "paving_preserved") or not _ok(r, "outside_preserved"):
         fixes.append("It changed the paving or things outside the yard. Keep the driveway, the sidewalk at its full "
@@ -1427,6 +1511,10 @@ def retry_emphasis(r, prefs, edit=False):
         fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
     if r.get("built_missing"):
         fixes.append("It took out things that stay: " + ", ".join(r["built_missing"]) + ". Keep each one where it is, at the same size.")
+    if r.get("next_door_changed"):
+        fixes.append("It changed the yard next door. " + NEIGHBOR_RULE)
+    if r.get("walk_replaced"):
+        fixes.append("It replaced the walk to the front door. " + OLD_WALK)
     if r.get("path_missing"):
         fixes.append("It left out the new path the homeowner asked for. " + walkway_line(prefs))
     if r.get("wrong_path"):
@@ -1461,6 +1549,8 @@ def _reference_label(reference):
     return ("view:" if reference.get("within") else "") + reference["label"]
 
 
+OLD_WALK = ("The walk that is in the photo stays: the same material and color, the same width, the same steps in the same place. A new path "
+            "never covers it.")
 FIXABLE = ("entry_clear", "kept_items_present", "paving_preserved", "outside_preserved", "ground_finished")
 
 
@@ -1468,7 +1558,7 @@ def can_touch_up(r):
     """True when the house and the style are right, and what is wrong can be taken away or put back."""
     if not r or r.get("scene_moved"):
         return False
-    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, "built_missing": [], **{k: True for k in FIXABLE}}
+    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, "walk_replaced": False, "next_door_changed": False, "built_missing": [], **{k: True for k in FIXABLE}}
     if r.get("garage_fixable"):
         good["garage_preserved"] = True
     return passed(good) and not passed(r)
@@ -1496,6 +1586,11 @@ def touch_up_instruction(r, prefs):
     if r.get("built_missing"):
         lines.append("- Put these back exactly as they are in the second image, in the same place and at the same size: "
                      + ", ".join(r["built_missing"]) + ".")
+    if r.get("next_door_changed"):
+        lines.append("- There are new plants on the neighbors' ground. Take them all away and show that ground exactly as in the second image. "
+                     + NEIGHBOR_RULE)
+    if r.get("walk_replaced"):
+        lines.append("- The walk to the front door was replaced. Put it back as in the second image. " + OLD_WALK)
     if r.get("path_missing"):
         lines.append("- The new path the homeowner asked for is missing. " + walkway_line(prefs))
     if r.get("wrong_path"):

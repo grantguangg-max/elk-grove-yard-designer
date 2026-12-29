@@ -185,12 +185,18 @@ def walkway_line(prefs):
         return ("Path: a 3 ft wide path the full length of the side yard to the gate, in gravel, decomposed granite "
                 "or stepping stones, with clean edging. Keep it clear of plants, boulders and turf.")
     if kind != "front":
-        return ("Path: a 3 to 4 ft wide path from the back door or patio out into the garden, in a material that "
-                "suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Keep it clear "
-                "of plants, boulders and turf.")
+        return ("Path: a 3 to 4 ft wide path from the back door or patio out into the garden, to the focal point or the place "
+                "to sit, in a material that suits the style (decomposed granite, flagstone or concrete pavers), with clean "
+                "edging. Keep it clear of plants, boulders and turf.")
+    if prefs.get("walk_there"):          # v28: a second walk was drawn beside the first one, and then over it
+        return ("Path: a walk already runs from the sidewalk to the front door. It stays as it is, in the same material and width, with all "
+                "its steps, and there is no second walk beside it. The new path is a 3 ft wide one that branches off it, along "
+                "the front beds to the driveway or a side gate, in a material that suits the style (decomposed granite, flagstone or "
+                "concrete pavers), with clean edging. Keep it clear of plants, boulders and turf.")
     return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
             "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
-            "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. It splits the "
+            "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Its upper end is centered on the "
+            "front door and no wider than the porch opening, never off to one side. It splits the "
             "planting into beds on each side and stays clear of plants, boulders and turf.")
 
 
@@ -199,6 +205,11 @@ ENTRY_RULE = ("Keep the way to the front door clear and inviting: never put boul
               "existing walk, landing and step stays exactly as it is, in the same material, and still connects "
               "the front door to the driveway and the sidewalk as it does now; a new path may be added beside "
               "them, never on top of them.")
+# v28: Grant saw new beds in front of the house next door, twice.
+NEIGHBOR_RULE = ("Nothing changes on the neighbors' ground: no new plant, tree, bed, rock, mulch or paving there. Where no fence marks the lot "
+                 "line, this lot ends about 4 feet past the outer corner of this house or garage, also when the lawn runs on toward the "
+                 "next house. The narrow piece between the driveway and that line stays as it is in the photo, unless it is clearly wide "
+                 "ground of this home.")
 # v23.1: a bare gravel strip or a path to nowhere in the curb strip reads as unfinished.
 CURB_RULE = ("If the planting strip between the sidewalk and the curb changes, keep it at its current width and "
              "fill it with low plants in mulch; never a path, bare gravel or an empty strip there. Nothing in it is "
@@ -207,18 +218,69 @@ CURB_RULE = ("If the planting strip between the sidewalk and the curb changes, k
 PLANT_THE_STRIP = ("The planting strip between the sidewalk and the curb, on both sides of the driveway: repeat two of the "
                    "low plants from the beds in drifts along its whole length, under 18 inches tall, in the same mulch.")
 # v26: four backyards came out as front yards, with a path to the door and a bed on each side of it.
-BACK_RULE = ("This is a private backyard, seen from the yard toward the back of the house. Arrange it as a place to be "
+BACK_RULE = ("This is a private backyard. Arrange it as a place to be "
              "outside, around an open middle, with the planting along the fences and edges. The open middle is finished ground "
              "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
              "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
              "leading from the camera to the door, and no matching flower beds on both sides of a path. Keep the way out "
-             "of every door and any side passage open. The patio, steps and every other paved surface that is already there stay "
-             "bare, at their full size: no bed, plant or rock on them. Only low plants near an AC unit or electrical box, never "
-             "a tree or shrub in front of one.")
+             "of every door open, and the ground between the side of the house and the fence open to walk through: no bed or "
+             "shrub across it. The patio, steps and every other paved surface that is already there stay "
+             "bare, at their full size and in full view: no bed, plant or rock on them, and beside or in front of them only "
+             "plants under 12 inches tall. Taller plants stand along the fences, where they hide no paving. The two sides are "
+             "not mirror images. Only low plants near an AC unit or electrical box, never a tree or shrub in front of one.")
+# v28 (ADR-0043): what garden designers and extension services say about living space. The everyday table belongs by the door;
+# something farther out gives people a reason to walk into the yard. A second place to sit needs room and is only drawn (and
+# priced) when it was asked for. ROOMY is our own number: 10 by 10 ft for four chairs is a third of it.
+ROOMY = 300
+# The site asks for a photo from the back door, and those show no house: both views have to work.
+BACK_VIEWS = {
+    "to_house": "The photo looks from the yard toward the back of the house, so the far end of the yard is the front of the picture.",
+    "from_house": "The photo looks out from the house, so the far end of the yard is at the back of the picture. No house of this "
+                  "home is visible, or only its edge: draw none.",
+}
+BACK_REACH = ("Give people a reason to walk out into the yard instead of stopping at the door: the focal point stands well away from "
+              "the house, to one side along a fence or in a corner, seen from the back door, and the open middle leads to it. Which "
+              "end is far depends on the photo. When it shows the back wall of the house, that wall is the near end, and the ground "
+              "beside it or beside the patio is not far: the far end is the front of the picture, at its left or right edge, and the back "
+              "fence is behind the camera, so never name it. Keep things low there, so the house and the patio are seen behind them. When "
+              "it shows no house, the far end is at the back of the picture.")
+BACK_SEAT_FAR = ("Seating was asked for. A patio or deck by the back door that is big enough for a table is the everyday dining spot and "
+                 "stays as it is; the new seating is then a second, smaller spot farther out, about 10 by 10 ft, beside the focal "
+                 "point and along a fence, reached over the open middle or by the path if one was asked for. At least 6 ft "
+                 "of lawn or open ground lies between it and the patio, so the two never touch: say so in the zone and in the picture. With no such patio, or only a small landing, the new patio goes right outside the back "
+                 "door. Draw one new seating area, never two.")
+BACK_SEAT_NEAR = ("Seating was asked for. This yard is small, so it gets one good place to sit, not two: use the patio that is there, or "
+                  "put the new one right outside the back door.")
+BACK_FIRE = "The fire pit is the place to walk to, out in the yard, away from the house, the fences and any tree."
+BACK_SHADE = ("Summers here are very hot. If the plan has a new tree that loses its leaves in winter, stand it where it shades the place "
+              "to sit, but not over a fire pit.")
+BACK_PLAY = "The open play area is flat, soft ground in plain view of the back door and windows, with nothing tall in between."
 BACK_LIVING = {
-    "patio_seating": "The patio by the house is the outdoor dining room: a simple table and chairs, empty of people.",
+    "patio_seating": "The place to sit has a simple table and chairs, empty of people, and stands where the design above puts it.",
     "fire_pit": "The fire pit has its own sitting area with a few simple chairs, away from the house and the fences.",
 }
+
+
+def back_lines(prefs):
+    """How a back yard's living space is laid out, for the planner."""
+    if path_kind(prefs) != "back":
+        return []
+    features = prefs.get("features") or []
+    lines = [BACK_REACH]
+    if "patio_seating" in features:
+        lines.append(BACK_SEAT_FAR if int(prefs.get("sqft") or 0) >= ROOMY else BACK_SEAT_NEAR)
+    if "fire_pit" in features:
+        lines.append(BACK_FIRE)
+    if {"patio_seating", "fire_pit"} & set(features):
+        lines.append(BACK_SHADE)
+    else:
+        lines.append("Add no furniture, patio or new path for it" + (" beyond the path that was asked for" if "path_walkway" in features else "")
+                     + ": the homeowner didn't ask for seating.")
+    if "kids_play" in (prefs.get("uses") or []):
+        lines.append(BACK_PLAY)
+    return lines
+
+
 # v26.1: the reviewer failed a back yard for the table and chairs that come with a patio. It is told what each
 # feature looks like, not only its name on the form.
 FEATURE_OBJECTS = {
@@ -245,7 +307,7 @@ FEATURE_WORDS = {
     "vegetable_beds": r"raised beds?|vegetable beds?|garden beds?|planters?|planter box(?:es)?",
     "synthetic_turf": r"turf",
 }
-LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
+LANDSCAPING = re.compile(r"\b(?:plants?|planting|perennials?|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
                          r"pebbles?|gravel|granite|mulch|edging|pavers?|paving|paths?|pathways?|walks?|walkways?|lawn|turf|succulents?|agaves?|"
                          r"(?:planting|garden|flower|mulch|mulched|creek) beds?|dry creeks?|(?:stone|rock) slabs?)"
                          r"(?:\s+(?:strips?|surfaces?|borders?|hardscape))?$", re.IGNORECASE)
@@ -254,7 +316,7 @@ LANDSCAPING = re.compile(r"\b(?:plants?|planting|shrubs?|trees?|grass(?:es)?|flo
 # "path light by the lawn" is a light: what comes after these words is only where it stands. v26.7: "granite path from the
 # sidewalk to the porch" counted as an object, and the second drawing took the path out.
 PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front|from|to|toward|"
-                   r"leading|running|through|connecting|with (?:\w+ ){0,2}edging)\b.*$",
+                   r"leading|running|through|throughout|connecting|with (?:\w+ ){0,2}edging)\b.*$",
                    re.IGNORECASE)
 
 
@@ -294,8 +356,8 @@ def may_add_paving(prefs, plan=None):
 # half of it (estimate.LAWN_SHARE), so the planner, the picture and the checks now say the same.
 LAWN_STAYS = {
     "replace_part": "About half of today's lawn stays: healthy, green, mowed grass in one simple shape with a clean edge. The new "
-                    "beds take the other half. The lawn that stays is clearly visible in the picture.",
-    "keep": "Today's lawn stays at its full size, healthy, green and mowed, with a clean edge. Only the beds beside it change.",
+                    "beds take the other half. The lawn that stays is clearly visible in the picture, without brown, bare or patchy spots.",
+    "keep": "Today's lawn stays at its full size, healthy, green and mowed, without brown, bare or patchy spots, with a clean edge. Only the beds beside it change.",
 }
 # "Established lawn" and "Front lawn (green)", not "Oak tree on the lawn".
 LAWN_NAME = re.compile(r"^(?:(?!on\b|in\b|by\b|near\b|beside\b|around\b)[\w'-]+\s+){0,4}(?:lawn|turf)(?: areas?)?\s*(?:\(.*\))?$",

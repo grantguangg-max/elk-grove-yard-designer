@@ -81,7 +81,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "obstruction": short phrase if something big blocks the view (a car, a trash bin, a person), else "".
 "garage_open": true if a garage door is open.
 "sun_guess": "full_sun", "part_shade", "shade" or "unsure", judged from shadows, trees and structures.
-"yard_width_ft", "yard_depth_ft": numbers, the ground you could landscape measured as one rectangle: how wide it is, left to right, on this lot only, and how deep, from the house wall to the sidewalk (or to the curb if there is no sidewalk). Measure against things of known size: a two-car garage door is 16 ft wide, a one-car door 8 to 9 ft, a front door 3 ft wide and 7 ft tall, a sidewalk 4 to 5 ft. Photos stretch depth: a front yard that looks deep is usually 15 to 25 ft.
+"yard_width_ft", "yard_depth_ft": numbers, the ground you could landscape measured as one rectangle: how wide it is, left to right, on this lot only, and how deep, from the house wall to the sidewalk (or to the curb if there is no sidewalk). In a back yard: how deep from the house or patio to the back fence; if the photo looks toward the house, from the house to where the photo was taken. Measure against things of known size: a two-car garage door is 16 ft wide, a one-car door 8 to 9 ft, a front door 3 ft wide and 7 ft tall, a sidewalk 4 to 5 ft. Photos stretch depth: a front yard that looks deep is usually 15 to 25 ft.
 "yard_share": number 0-1, how much of that rectangle is lawn, beds or bare soil, leaving out the driveway, walks, patio and porch.
 "strip_sqft": whole number, the planting strip between the sidewalk and the curb if there is one, else 0.
 "sqft_confidence": "low", "medium" or "high".
@@ -89,6 +89,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "has_lawn": true if there is grass lawn.
 "shows_side_yard": true if a front or back yard photo also clearly shows a side yard (as on a corner lot).
 "entry_walk": for a front yard with the front door visible: "none" if no paved walk leads to the front door (people would cross the driveway, lawn or beds), "narrow" if the only walk is under about 3 ft wide or a small landing off the driveway, "good" if a clear walk at least 3 ft wide leads from the sidewalk or driveway to the door; "not_visible" if no front door is visible or this is a back yard. A paved walk from the driveway along the front of the house to the door counts as a walk, even if shrubs hide part of it.
+"walk_from_sidewalk": true if a paved walk, with or without steps, already runs from the public sidewalk all the way to the front door, narrow or not; else false.
 "keep_candidates": up to 5 short names (2-4 words) of existing features a homeowner might want to keep, such as "Large oak tree" or "Brick walkway". Include the walk to the front door if there is one (for example "Front walk"). Never the lawn: that is asked separately. Only things clearly visible.
 "built_things": up to 6 built things that stand in the yard and would stay, each in 2 to 6 words with where it is, such as "wooden raised bed by the fence", "AC unit beside the house", "storage shed at the end". Only raised beds, planter boxes, sheds, gates, AC units, electrical boxes and meters. Not the house, fences, paving, plants or loose things such as pots, bins, hoses, bikes and grills. [] if none.
 "people_visible": true if any person is visible.
@@ -157,7 +158,9 @@ def decide(answer):
     elif answer.get("lighting") == "harsh":
         warnings.append("Strong shadows can confuse the design. Morning or late-afternoon light works best.")
     if answer.get("framing") in ("partial", "poor"):
-        warnings.append("Part of the yard looks cut off. Stand farther back to fit the whole area.")
+        warnings.append("Part of the yard looks cut off. Stand by the back door, off to one side, and aim at the far corner."
+                        if answer.get("area_guess") == "back" else
+                        "Part of the yard looks cut off. Stand farther back to fit the whole area.")
     if answer.get("garage_open"):
         warnings.append("Your garage door is open. Close it and retake the photo: designs come out better, "
                         "and your photo won't show what's inside.")
@@ -194,7 +197,9 @@ def decide(answer):
             "has_lawn": bool(answer.get("has_lawn")),
             "keep_candidates": keep,
             # ADR-0019 addendum: suggest a path to the front door when there's none.
-            "entry_walk": answer.get("entry_walk") if answer.get("entry_walk") in ("none", "narrow", "good") else None,
+            # v28: "narrow" for a whole walk with steps got a second walk suggested, and the drawing replaced the first one.
+            "entry_walk": ("good" if answer.get("walk_from_sidewalk") is True else answer["entry_walk"])
+            if answer.get("entry_walk") in ("none", "narrow", "good") else None,
             # ADR-0020: counted only, to learn how often one photo shows two areas.
             "shows_side_yard": bool(answer.get("shows_side_yard")),
         },
