@@ -164,3 +164,21 @@ def for_palette(palette):
             lines.append(f"{best['name']}: {plant_list.flower_text(best['bloom']['what'])}" + ("" if native(best) is not False else ", not a California native"))
     return ("Checked facts about these plants: " + "; ".join(dict.fromkeys(lines)) + ". Never give a plant another flower color, and call a plant a "
             "California native only when you are certain.") if lines else ""
+
+LEAF = (("gray", ("silver", "gray", "woolly", "white")), ("blue", ("blue", "steel")), ("red", ("burgundy", "purple", "red ", "bronze")), ("dark", ("dark", "glossy")))
+SPIKES = ("spike", "whorl", "candle", "torch", "trumpet", "brush", "plume")
+
+
+def drawing(name):
+    """How the printable plan draws a plant (ADR-0060): kind, leaf and flower color and flowering months from our list. {} when it isn't on it."""
+    plant = listed(name)
+    if not plant:
+        return {}
+    foliage, bloom = (plant.get("foliage") or "").lower(), plant.get("bloom") if plant.get("type") != "lawn" else None
+    look = {"kind": plant["type"], "leaf": next((key for key, words in LEAF if any(w in foliage + " " for w in words)), "green")}
+    if bloom:
+        named = [COLOURS[w] for w in re.findall(r"[a-z]+", bloom["what"].lower()) if w in COLOURS]
+        a, b = MONTHS[bloom["from"] - 1], MONTHS[bloom["to"] - 1]
+        look.update({"flower": named[0] if named else "tan" if plant["type"] == "grass" else "pink" if "many" in bloom["what"] else "white",
+                     "spike": any(w in bloom["what"].lower() for w in SPIKES), "months": a if a == b else f"{a} to {b}"})
+    return look
