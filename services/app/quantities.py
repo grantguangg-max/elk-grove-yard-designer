@@ -9,6 +9,7 @@ import math
 import re
 
 import estimate
+import plant_facts
 import plants as plant_list
 from options import CHANGE
 
@@ -46,9 +47,20 @@ def bed_sqft(prefs, features_out=()):
 
 
 def listed(plant):
-    """This plant on our own list, only when its name or botanical name is exactly that one. "Manzanita" could be several."""
+    """This plant on our own list, by its name, botanical name or a nickname that only one plant has. "Manzanita" could be several."""
     keys = {plant_list._key(plant.get("name")), plant_list._key(plant.get("botanical_name"))} - {""}
-    return next((p for p in plant_list.catalog() if keys & {plant_list._key(p["name"]), plant_list._key(p["botanical"])}), None)
+    exact = next((p for p in plant_list.catalog() if keys & {plant_list._key(p["name"]), plant_list._key(p["botanical"])}), None)
+    return exact or plant_facts.listed(plant.get("name")) or plant_facts.listed(plant.get("botanical_name"))
+
+
+def full_width(plant, ours):
+    """Feet across when full grown. The model gave a dwarf olive 1.5 ft and a westringia 2 ft, the spacing of a clipped hedge, and the list
+    then asked for 27 of each (ADR-0064). For a plant that isn't on our list, half the narrowest one of the same genus is the least."""
+    if ours and ours.get("width"):
+        return ours["width"]
+    width, genus = _num(plant.get("mature_width_ft")), plant_list._key(plant.get("botanical_name")).split(" ")[0]
+    kin = [p["width"] for p in plant_list.catalog() if genus and p["width"] and p["type"] not in BY_HAND and plant_list._key(p["botanical"]).split(" ")[0] == genus]
+    return max(width, min(kin) / 2) if width and kin else width
 
 
 PREVIEW_TYPES = {"shrub", "perennial", "grass", "groundcover"}
@@ -78,6 +90,9 @@ def sized(shop, prefs, features_out=(), beds=None):
     """The saved list with the quantities that fill this yard's beds. Worked out each time it is shown, so it always follows the
     design's own size, and lists saved before this get it too without asking the model again. beds: measured with a tape (ADR-0062)."""
     usual = bed_sqft(prefs or {}, features_out)
+    if beds:                                    # the tape measured the ground; a fountain or a patio still takes its part of it
+        taken = sum(FEATURE_SQFT.get(f, 0) for f in (prefs or {}).get("features") or [] if f != "path_walkway" and f not in (features_out or ()))
+        beds = int(round(beds - min(taken, beds * MAX_FEATURE_SHARE)))
     beds = beds or usual
     if not beds:
         return shop
@@ -85,7 +100,7 @@ def sized(shop, prefs, features_out=(), beds=None):
     for p in shop.get("plants") or []:
         ours = listed(p)
         row = {**p, "quantity": max(1, int(_num(p.get("quantity"))))}
-        width = (ours or {}).get("width") or _num(p.get("mature_width_ft"))
+        width = full_width(p, ours)
         if width:
             row["mature_width_ft"] = width
         rows.append(row)
@@ -113,7 +128,8 @@ def sized(shop, prefs, features_out=(), beds=None):
         scale = max(0, target - _cover(accents)) / _cover(fill)
     for r in fill:
         r["quantity"] = min(MOST, max(1, int(round(r["quantity"] * scale))))
-    return {**shop, "plants": rows, "materials": [_mulch(m, beds) for m in shop.get("materials") or []], "bed_sqft": beds}
+    return {**shop, "plants": rows, "materials": materials(shop.get("materials") or [], prefs or {}, features_out, beds), "tips": tips(shop.get("tips") or [], rows),
+            "bed_sqft": beds, "photo_bed_sqft": usual}
 
 
 def _cover(rows):
@@ -121,20 +137,97 @@ def _cover(rows):
     return sum(r["quantity"] * math.pi * (r["mature_width_ft"] / 2) ** 2 for r in rows)
 
 
-def _mulch(material, beds):
-    """Mulch for the same beds: 1 cubic yard covers 324 sq ft one inch deep."""
-    if not MULCH.search(str(material.get("item"))) or "yard" not in str(material.get("unit")).lower():
-        return material
-    deep = DEPTH.search(str(material["item"]))
-    inches = min(6.0, max(1.0, float(deep[1]))) if deep else 3.0
-    return {**material, "quantity": math.ceil(beds * inches / 324 * 2) / 2}
+# Loose materials by the cubic yard. The model asked for 1.5 cubic yards of gravel for a fountain that takes 0.1 (ADR-0064).
+GRAVEL = re.compile(r"\b(?:gravel|pebbles?|river ?rock|cobbles?|crushed (?:rock|stone)|decomposed granite|dg|sand|road ?base|aggregate)\b", re.IGNORECASE)
+STRIP = re.compile(r"\b(?:parkway|curb|street|sidewalk|hell ?strip|strip)\b", re.IGNORECASE)
+SPARE = 1.10                     # 10% more than the sum: some is lost, and the ground is never flat
+FOR = (("fountain", r"fountain|water feature|basin"), ("fire_pit", r"fire ?pit"), ("patio_seating", r"patio|seating|terrace"),
+       ("path_walkway", r"path|walk|walkway|stepping"), ("vegetable_beds", r"raised bed|vegetable"))
+ACROSS = re.compile(r"(\d+(?:\.\d+)?)\s*-?\s*(?:ft|foot|feet)\.?(?:[- ]wide)?[- ](?:diameter|circle|round|across)", re.IGNORECASE)
+SQFT = re.compile(r"(\d[\d,]*)\s*(?:sq\.? ?ft|square feet)", re.IGNORECASE)
+
+
+def cubic_yards(sqft, inches):
+    """What to order: up to the next tenth under 1 cubic yard, else the next half."""
+    need, step = sqft * inches / 324, 0.1 if sqft * inches < 324 else 0.5
+    return round(math.ceil(need / step - 1e-9) * step, 1)
+
+
+def _ground(item, features, beds, covered):
+    """(sq ft, words) of the ground a loose material is for, or None when its name doesn't say and mulch already covers the beds."""
+    m = SQFT.search(item)
+    if m:
+        return int(m[1].replace(",", "")), ""
+    m = ACROSS.search(item)
+    if m:
+        return math.pi * float(m[1]) ** 2 / 4, ""
+    for feature, words in FOR:
+        if re.search(rf"\b(?:{words})s?\b", item, re.IGNORECASE) and feature in features:
+            return FEATURE_SQFT[feature], {"path_walkway": "the walk", "patio_seating": "the patio"}.get(feature, "the " + feature.replace("_", " "))
+    return None if covered else (beds, "the beds")
+
+
+def materials(rows, prefs, features_out, beds):
+    """The materials with amounts worked out from an area and a depth. What can't be worked out keeps the plan's guess and says so."""
+    out, features = [], [f for f in prefs.get("features") or [] if f not in (features_out or ())]
+    loose = [str(m.get("item")) for m in rows if GRAVEL.search(str(m.get("item"))) and not MULCH.search(str(m.get("item")))]
+    # Mulch, or a second gravel, and nobody can say which of them covers the beds.
+    covered = any(MULCH.search(str(m.get("item"))) for m in rows) or sum(_ground(i, features, beds, True) is None for i in loose) > 1
+    mulches, main = [str(m.get("item")) for m in rows if MULCH.search(str(m.get("item"))) and "yard" in str(m.get("unit")).lower()], None
+    if len(mulches) > 1:         # two mulches never both cover all the beds: the first without a place of its own does
+        main = next((i for i in mulches if not STRIP.search(i) and _ground(i, features, beds, True) is None), mulches[0])
+    for m in rows:
+        item, unit = str(m.get("item")), str(m.get("unit")).lower()
+        deep = DEPTH.search(item)
+        if MULCH.search(item) and "yard" in unit:
+            inches = min(6.0, max(1.0, float(deep[1]))) if deep else 3.0
+            if main and item != main:
+                ground = None if STRIP.search(item) else _ground(item, features, beds, True)
+                sqft = max(1, int(round(ground[0]))) if ground else 100
+                out.append({**m, "quantity": cubic_yards(sqft, inches), "note": f"for about {sqft:,} sq ft{' of ' + ground[1] if ground and ground[1] else ''}, {inches:g} in deep"
+                            + ("" if ground else ": measure your own and order to match")})
+                continue
+            out.append({**m, "quantity": math.ceil(beds * inches / 324 * 2) / 2, "note": f"for about {beds:,} sq ft, {inches:g} in deep"})
+            continue
+        ground = _ground(item, features, beds, covered) if GRAVEL.search(item) and ("yard" in unit or "ton" in unit) else None
+        if ground:
+            inches = min(8.0, max(1.0, float(deep[1]))) if deep else 3.0 if re.search(r"granite|\bdg\b|base", item, re.IGNORECASE) else 2.0
+            sqft = max(1, int(round(ground[0])))
+            out.append({**m, "quantity": cubic_yards(sqft * SPARE, inches), "unit": "cubic yards",
+                        "note": f"for about {sqft:,} sq ft{' of ' + ground[1] if ground[1] and ground[1] != 'the beds' else ''}, {inches:g} in deep, with 10% spare"})
+        elif re.search(r"\bkit|controller|timer|\beach\b|piece|roll", item + " " + unit, re.IGNORECASE):
+            out.append(m)
+        else:
+            out.append({**m, "note": "a first guess: measure before you buy"})
+    return out
+
+
+EXTRA = re.compile(r"\b(?:extra|additional|spares?|more than)\b", re.IGNORECASE)
+COUNTED = re.compile(rf"\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|dozen)\b", re.IGNORECASE)
+
+
+def tips(texts, rows):
+    """The buying tips, with a tip about extra plants worked out from the list itself: "about 3 extra" was a tenth of another number."""
+    out, small = [], [r for r in rows if r.get("spacing_ft") and r["spacing_ft"] <= 4 and r["quantity"] >= 5]
+    most = max(small, key=lambda r: r["quantity"], default=None)
+    for text in texts:
+        if not (EXTRA.search(str(text)) and COUNTED.search(str(text))):
+            out.append(text)
+        elif most:
+            n = math.ceil(most["quantity"] / 10)
+            out.append(f"Buy about 10% extra of the smaller plants, for the ones that don't make it: {n} more {most['name']}, for example.")
+            most = None
+    return out
 
 
 # ---------- the plan's own words ----------
 
 _ONE = r"(?:\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a dozen)"
 _MANY = rf"(?<![\w$.\-–])(?!1\s){_ONE}(?:\s*(?:-|–|to|or)\s*{_ONE})?\s*(?:x\s+|×\s*)?\s+"
-_SIZE = r"(?:(?:new|small|young|\d+[- ]gal(?:lon)?|one-gallon|five-gallon|4-inch)\s+){0,2}"
+_POT = r"(?:\d+|one|two|three|five|fifteen)[- ]gal(?:lon)?|(?:4|four)[- ]inch"
+_SIZE = rf"(?:(?:new|small|young|clipped|dwarf|low|matching|evenly spaced|{_POT})\s+){{0,2}}"
+# The size of the pot is on the shopping list too.
+_POTS = re.compile(rf",?\s*\((?:{_POT})(?:\s+(?:pots?|containers?|cans?|size))?\)|,?\s+(?:in|from)\s+(?:{_POT})\s+(?:pots?|containers?|cans?)\b", re.IGNORECASE)
 
 
 _FEET = r"\d+(?:\.\d+)?(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*(?:in\.?|inch(?:es)?|ft\.?|feet|foot)"
@@ -148,13 +241,13 @@ def without_counts(text, patterns):
     """The text without "7" in "7 Cleveland sage" and "Cleveland sage (7, 2 ft)", and without distances between plants. The shopping
     list has both. patterns: the plants' names as regular expressions."""
     text = str(text or "")
-    for pattern in (_BRACKETED, _FIRST, _LOOSE):
+    for pattern in (_POTS, _BRACKETED, _FIRST, _LOOSE):
         text = pattern.sub("", text)
     for name in patterns:
         def gone(m):
             before = m.string[:m.start()]           # "18 in. tall" doesn't end a sentence
             return m[1].upper() if not before.strip() or re.search(r"[a-z)]{3,}[.!?]\s+$", before) else m[1]
-        text = re.sub(rf"(?i){_MANY}(?={_SIZE}{name}\b)(\w)", gone, text)
+        text = re.sub(rf"(?i){_MANY}(?={_SIZE}{name}\b)(['’‘]?\w)", gone, text)
         text = re.sub(rf"(?i)(\b{name}['’]?)\s*\({_ONE}\)", r"\1", text)
         text = re.sub(rf"(?i)(\b{name}['’]?\s*\(){_ONE},\s*", r"\1", text)
     return text

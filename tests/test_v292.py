@@ -59,7 +59,7 @@ def test_beds_leave_out_the_lawn_that_stays_and_the_features():
 def test_mulch_covers_the_same_beds():
     mulch = [{"item": "Shredded bark mulch, 3 inches deep", "quantity": 99, "unit": "cubic yards"}, {"item": "Flagstone", "quantity": 1, "unit": "ton"}]
     out = quantities.sized(shop(("Deer grass", 7, "1 gallon", 4), materials=mulch), {**PREFS, "sqft": 648})["materials"]
-    assert out[0]["quantity"] == 6.0 and out[1] == mulch[1]
+    assert out[0]["quantity"] == 6.0 and out[1]["quantity"] == 1 and "measure" in out[1]["note"]
 
 
 def design():
