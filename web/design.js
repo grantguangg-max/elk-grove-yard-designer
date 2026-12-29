@@ -1381,7 +1381,8 @@
   // The suggestion (areas and plants) is fetched once per photo; the server keeps it too.
   // One request per photo, shared by everyone who asks while it's on its way (v23).
   function loadSuggestion(photoId) {
-    if (state.suggestion && state.suggestionFor === photoId) { return Promise.resolve(state.suggestion); }
+    // An answer without any area isn't kept: after one failure the button never asked again.
+    if (state.suggestion && state.suggestionFor === photoId && state.suggestion.areas.length) { return Promise.resolve(state.suggestion); }
     if (state.suggestionPending && state.pendingFor === photoId) { return state.suggestionPending; }
     state.pendingFor = photoId;
     state.suggestionPending = api("/api/photos/" + photoId + "/area", { method: "POST", body: {} }).then(function (result) {
@@ -2208,7 +2209,9 @@
     var p = d.prefs, lab = p.labels, a = d.analysis || {}, e = d.estimate || {}, q = d.quality || {};
     $("#result-title").textContent = lab.area + ": " + lab.style;
     var meta = ["About " + Number(p.sqft).toLocaleString() + " sq ft", "Budget: " + lab.budget];
-    if (lab.features.length) { meta.push(lab.features.join(", ")); }
+    var out = e.features_out || [];  // asked for, but not in the picture or the cost (ADR-0047)
+    var shown = lab.features.filter(function (_name, i) { return out.indexOf((p.features || [])[i]) < 0; });
+    if (shown.length) { meta.push(shown.join(", ")); }
     $("#result-meta").textContent = meta.join(" · ");
 
     // Both images are the same size (the worker lines them up), so the

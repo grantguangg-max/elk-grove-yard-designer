@@ -39,9 +39,9 @@ import plants as plant_list
 import trees
 from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE, NO_STRIP,
-                     PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
+                     PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, SEEN_FEATURES, STYLES, all_new_ground, asked_objects, describe, lawn_line, left_out_words, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
-                     without_lawn)
+                     without_features, without_lawn)
 
 TRANSIENT = {
     "ThrottlingException", "ServiceUnavailableException", "ModelNotReadyException",
@@ -124,6 +124,11 @@ def process(design_id):
                                             reference=match, yard=None if marked is not None else yard)
         if quality.get("tree_left_out"):
             plan = trees.optional(plan)          # v27.2: nobody is told to buy a tree that the picture doesn't have
+        missing = list(quality.get("features_missing") or [])
+        if missing:                              # v28.3: nor is anything priced that the picture doesn't show
+            if "shade_tree" in missing:
+                plan = trees.optional(plan)
+            plan, cost = without_features(plan, missing), estimate.without(prefs, missing)
         before_key = f"designs/{design_id}-before.jpg"
         design_key = f"designs/{design_id}.jpg"
         cache = "private, max-age=86400"
@@ -1170,6 +1175,23 @@ BUILT = re.compile(r"\b(?:raised|planter|garden) ?(?:beds?|box(?:es)?)\b|\b(?:pl
 NOT_A_PATH = re.compile(r"\b(?:creek|stream|river ?rock|drainage|swale|lawn|bed)\b", re.IGNORECASE)
 
 
+def asked_to_see(prefs):
+    return [f for f in prefs.get("features") or [] if f in SEEN_FEATURES]
+
+
+def features_missing(seen, prefs):
+    """The features that were asked for and that the picture doesn't show (v28.3). No answer counts as seen."""
+    things = seen.get("things") if isinstance(seen.get("things"), dict) else {}
+    words = {str(k).lower().strip(): str(v or "").lower().strip(" .") for k, v in things.items()}
+
+    def absent(word):
+        return words.get(word) in ("", "none", "no", "false", "not visible", "n/a", "null")
+    out = [f for f in asked_to_see(prefs) if all(absent(w) for w in SEEN_FEATURES[f])]
+    if "shade_tree" in (prefs.get("features") or []) and seen.get("new_tree") is False:
+        out.append("shade_tree")
+    return out
+
+
 def look(photo, image, prefs, plants=None):
     """A second, open question (v27). Told about the path that was asked for, the reviewer described it from the request in a
     picture that had none, twice. This one isn't told: it says which paths and which of the plants it sees."""
@@ -1189,6 +1211,10 @@ def look(photo, image, prefs, plants=None):
            '"next_door": the ground in front of and beside the neighboring houses in image 2, compared with image 1: "same", "changed" (new '
            'plants, a new tree, bed, rocks or paving there; without a fence, the lot of the home in the middle ends about 4 feet past the '
            'outer corner of its house or garage, on the left and on the right), or "none" if no neighbor\'s ground is visible.\n' if (path_kind(prefs) or "front") in ("front", "other") else "") +
+        # v28.3: always the same list, so that it doesn't tell what was asked for.
+        ('"things": a JSON object with exactly these keys, for what is in the yard in image 2: "' + '", "'.join(
+            w for words in SEEN_FEATURES.values() for w in words) + '". The value says where it is, in 2 to 6 words, or is "" if you see '
+           "none. Most yards have few of them. What stands on the porch of the house doesn't count.\n" if asked_to_see(prefs) else "") +
         '"new_tree": true if image 2 has a tree that is not in image 1, also a young or multi-trunk one.\n'
         '"lawn": true if image 2 has mowed lawn of at least a few square feet in the yard, also when it lies in the shade of a tree.\n'
         + ('"built": a JSON object with each of these things of image 1 as a key, in exactly these words: ' + "; ".join(built)
@@ -1199,7 +1225,7 @@ def look(photo, image, prefs, plants=None):
            'another shape), "partly replaced" (part of it is now another plant), "replaced", "hidden" (behind a new tree or shrub), "gone".\n'
            if names else ""))
     try:
-        seen = ai.ask_json([photo, image], LOOK_SYSTEM, question, max_tokens=500, temperature=0.0, label="look",
+        seen = ai.ask_json([photo, image], LOOK_SYSTEM, question, max_tokens=650, temperature=0.0, label="look",
                            model_id=os.environ.get("REVIEW_MODEL_ID") or None)
     except (ValueError, KeyError, ClientError) as err:
         log("look_failed", error=type(err).__name__)          # the review and the measurements still stand
@@ -1218,6 +1244,8 @@ def with_look(r, seen, prefs):
         r["walk_replaced"] = True
     if str(seen.get("next_door")).lower().strip() == "changed":
         r["next_door_changed"] = True
+    if features_missing(seen, prefs):
+        r["features_missing"] = features_missing(seen, prefs)
     if isinstance(seen.get("new_tree"), bool):
         r["new_tree_seen"] = seen["new_tree"]
     built = [str(x)[:60] for x in as_list(seen.get("missing")) if BUILT.search(str(x))]
@@ -1302,13 +1330,13 @@ def _ok(r, key):
 
 # v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
 MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
-        "built_missing": 2, "path_missing": 2, "walk_replaced": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
+        "built_missing": 2, "path_missing": 2, "features_missing": 2, "walk_replaced": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
 # Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
 # only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
 POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
           "ground_finished": 11, "new_paving": 11}
 STYLE_POINTS, PASS_POINTS = 15, 92
-BAD_WHEN_TRUE = {"built_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+BAD_WHEN_TRUE = {"built_missing", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
 
 
 def _fails(r, key):
@@ -1441,7 +1469,7 @@ def all_problems(reviews):
         for k in (*MUST, *POINTS):
             if _fails(r, k):
                 out[k] = r[k] if k in BAD_WHEN_TRUE else False
-        for k in ("gone", "hidden", "altered", "added_names", "built_missing"):
+        for k in ("gone", "hidden", "altered", "added_names", "built_missing", "features_missing"):
             out[k] = list(dict.fromkeys([*(out.get(k) or []), *(r.get(k) or [])]))
     return out
 
@@ -1470,6 +1498,8 @@ def friendly_note(r):
         return "The picture leaves out the lawn you wanted to keep."
     if r.get("built_missing"):
         return "Something that stands in your yard is missing or covered in the picture."
+    if r.get("features_missing"):
+        return f"The picture leaves out the {left_out_words(r['features_missing'])} you asked for, so the cost and the plan do too."
     if r.get("next_door_changed"):
         return "The picture may show new plants on the neighbor's side."
     if r.get("walk_replaced"):
@@ -1526,6 +1556,8 @@ def retry_emphasis(r, prefs, edit=False):
         fixes.append("It took out the whole lawn. " + (lawn_line(prefs) or "Part of the lawn stays."))
     if r.get("built_missing"):
         fixes.append("It took out things that stay: " + ", ".join(r["built_missing"]) + ". Keep each one where it is, at the same size.")
+    if r.get("features_missing"):
+        fixes.append("It left out what the homeowner asked for. Draw it clearly, at real size: " + feature_prompts(r["features_missing"]) + ".")
     if r.get("next_door_changed"):
         fixes.append("It changed the yard next door. " + NEIGHBOR_RULE)
     if r.get("walk_replaced"):
@@ -1570,11 +1602,15 @@ OLD_WALK = ("The walk that is in the photo stays: the same material and color, t
 FIXABLE = ("entry_clear", "kept_items_present", "paving_preserved", "outside_preserved", "ground_finished")
 
 
+def feature_prompts(features):
+    return "; ".join(FEATURES[f]["prompt"] for f in features)
+
+
 def can_touch_up(r):
     """True when the house and the style are right, and what is wrong can be taken away or put back."""
     if not r or r.get("scene_moved"):
         return False
-    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, "walk_replaced": False, "next_door_changed": False, "built_missing": [], **{k: True for k in FIXABLE}}
+    good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, "walk_replaced": False, "next_door_changed": False, "built_missing": [], "features_missing": [], **{k: True for k in FIXABLE}}
     if r.get("garage_fixable"):
         good["garage_preserved"] = True
     return passed(good) and not passed(r)
@@ -1602,6 +1638,10 @@ def touch_up_instruction(r, prefs):
     if r.get("built_missing"):
         lines.append("- Put these back exactly as they are in the second image, in the same place and at the same size: "
                      + ", ".join(r["built_missing"]) + ".")
+    if r.get("features_missing"):
+        lines.append("- The homeowner asked for this and the first image doesn't show it. Add it in the new planting area, at real size and "
+                     "clearly visible, and take out new plants to make room: " + feature_prompts(r["features_missing"]) + ". Keep it off the "
+                     "driveway and the walks, and away from the house, the doors and the neighbors' ground.")
     if r.get("next_door_changed"):
         lines.append("- There are new plants on the neighbors' ground. Take them all away and show that ground exactly as in the second image. "
                      + NEIGHBOR_RULE)
@@ -1780,6 +1820,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "points": points(r) if r else 0,
         **({"tries": tries} if len(tries) > 1 else {}),
         **({"tree_left_out": True} if r and r.get("new_tree_seen") is False and not edit and not trees.asked(prefs) and trees.planned(plan or {}) else {}),
+        **({"features_missing": r["features_missing"]} if r and r.get("features_missing") else {}),
         **({"path_seen": str(r["new_path_seen"])[:200]} if r and r.get("new_path_seen") else {}),
         "issues": "" if not r else str(r.get("issues", ""))[:300],
         "settings": best["settings"],

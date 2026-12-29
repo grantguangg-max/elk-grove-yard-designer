@@ -111,6 +111,11 @@ def compute(prefs):
     }
 
 
+def without(prefs, features):
+    """The cost of a design whose picture never got these features (ADR-0047)."""
+    return {**compute({**prefs, "features": [f for f in prefs.get("features") or [] if f not in features]}), "features_out": list(features)}
+
+
 FEATURE_LABELS = {
     "patio_seating": "Patio or seating", "path_walkway": "Path or walkway", "shade_tree": "Shade tree",
     "vegetable_beds": "Vegetable beds", "lighting": "Lighting", "fire_pit": "Fire pit",
@@ -133,7 +138,7 @@ def parts(prefs, saved=None):
         out.append({"label": f"Lawn removal (about {int(sqft * share):,} sq ft of grass)",
                     "low": _round(sqft * share * LAWN_REMOVAL_RATE[0]), "high": _round(sqft * share * LAWN_REMOVAL_RATE[1])})
     for item in prefs.get("features") or []:
-        if item in FEATURE_ADDERS:
+        if item in FEATURE_ADDERS and item not in ((saved or {}).get("features_out") or []):
             out.append({"label": FEATURE_LABELS.get(item, item.replace("_", " ").capitalize()),
                         "low": FEATURE_ADDERS[item][0], "high": FEATURE_ADDERS[item][1]})
     return out

@@ -299,6 +299,42 @@ FEATURE_OBJECTS = {
 }
 
 
+# v28.3 (ADR-0047): a fire pit and a patio were in the plan and the cost, and not in the picture. These can be seen in one, so
+# they are looked for. Path lights are too small to rule out, artificial turf looks like lawn, drip lines are under the mulch.
+SEEN_FEATURES = {                    # the words of the open question (worker.look) that count as the feature
+    "fire_pit": ("fire pit",),
+    "patio_seating": ("patio or sitting area", "chairs, bench or table"),
+    "vegetable_beds": ("raised wooden beds",),
+}
+LEFT_OUT_WORDS = {
+    "fire_pit": ("fire pit", r"\bfire ?(?:pits?|bowls?|rings?)\b"),
+    "patio_seating": ("patio or seating", r"\b(?:patios?|seating|sitting (?:area|spot)s?)\b"),
+    "vegetable_beds": ("vegetable beds", r"\b(?:raised|vegetable|planter) (?:\w+ )?(?:beds?|box(?:es)?)\b"),
+    "shade_tree": ("shade tree", None),                                    # trees.optional marks it in the plan
+}
+
+
+def left_out_words(features):
+    names = [LEFT_OUT_WORDS[f][0] for f in features if f in LEFT_OUT_WORDS]
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def without_features(plan, features):
+    """The plan of a picture that never got these features: each place that names one says so, and nobody is told to buy it."""
+    words = [LEFT_OUT_WORDS[f][1] for f in features if LEFT_OUT_WORDS.get(f, (0, None))[1]]
+    names = left_out_words(features)
+    if not names:
+        return plan
+    out = {**plan, "design_summary": f"The picture and the cost leave out the {names}. " + str(plan.get("design_summary") or "")}
+    if words:
+        has = re.compile("|".join(words), re.IGNORECASE)
+        out["materials"] = [m for m in plan.get("materials") or [] if not has.search(str(m))] \
+            if isinstance(plan.get("materials"), list) else plan.get("materials")
+        out["zones"] = [{**z, "design": f"The picture shows this area without the {names}. " + str(z["design"])}
+                        if isinstance(z, dict) and has.search(str(z.get("design"))) else z for z in plan.get("zones") or []]
+    return out
+
+
 def asked_objects(prefs):
     """What the homeowner asked for that the review would otherwise call an added object."""
     return [FEATURE_OBJECTS.get(f, FEATURES[f]["label"]) for f in prefs.get("features") or [] if f in FEATURES] \
