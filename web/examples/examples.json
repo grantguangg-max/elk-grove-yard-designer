@@ -1,11 +1,12 @@
 {
-  "before": "examples/before.jpg",
+  "before": "examples/home-before.jpg",
   "after": {
-    "california_native": "examples/after-california_native.jpg",
-    "modern_low_maintenance": "examples/after-modern_low_maintenance.jpg",
-    "pollinator_cottage": "examples/after-pollinator_cottage.jpg",
-    "family_lawn_lite": "examples/after-family_lawn_lite.jpg"
+    "california_native": "examples/home-big-california_native.jpg",
+    "modern_low_maintenance": "examples/home-big-modern_low_maintenance.jpg",
+    "pollinator_cottage": "examples/home-big-pollinator_cottage.jpg",
+    "family_lawn_lite": "examples/home-big-family_lawn_lite.jpg"
   },
-  "focus": "62% 60%",
-  "start": 60
+  "caption": "An example home, redesigned in each style at the $15k–30k budget. Drag the line, or pick a style.",
+  "focus": "45% 60%",
+  "start": 28
 }

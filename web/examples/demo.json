@@ -1,404 +1,685 @@
 {
- "before": "examples/before.jpg",
- "focus": "62% 60%",
- "sqft": 550,
+ "before": "examples/home-before.jpg",
+ "focus": "45% 60%",
+ "sqft": 470,
  "check": [
-  "A two-story house with a wide driveway, a planted bed by the porch and a groundcover strip along the sidewalk.",
-  "About 450–650 sq ft, judged from the two-car driveway",
+  "A two-story home with a patchy lawn, a big shade tree and older shrubs by the porch",
+  "About 470 sq ft of lawn and beds",
   "Full sun",
-  "Kept as they are: young trees by the sidewalk, shrubs by the porch",
-  "A wider walk to the front door is suggested"
+  "Kept as they are: the shade tree, the shrubs by the porch",
+  "A walk from the sidewalk to the front door is suggested"
  ],
  "styles": {
   "california_native": {
    "label": "California native",
-   "after": "examples/after-california_native.jpg",
-   "summary": "Native shrubs, grasses and wildflowers in drifts, with natural boulders: very low water and spring color.",
-   "estimate": {
-    "low": 7000,
-    "high": 15500
-   },
-   "plants": [
-    {
-     "name": "Cleveland sage",
-     "water": "low",
-     "why": "Fragrant purple flowers in spring, silver leaves all year"
+   "budgets": {
+    "under_5k": {
+     "after": "examples/home-light-california_native.jpg",
+     "sqft": 320,
+     "what": "First phase: one new flower bed, and the rest of the lawn stays. The picture shows the lawn green again. Reviving it isn't in this price.",
+     "summary": "Poppies, sage and native grasses in one curved bed by the driveway.",
+     "estimate": {
+      "low": 3000,
+      "high": 5000
+     },
+     "plants": [
+      {
+       "name": "California poppy",
+       "water": "very low",
+       "why": "Bright orange spring color that reseeds itself"
+      },
+      {
+       "name": "Cleveland sage",
+       "water": "low",
+       "why": "Fragrant purple flowers in spring, silver leaves all year"
+      },
+      {
+       "name": "Deer grass",
+       "water": "low",
+       "why": "Fine fountains of grass that move in the wind"
+      },
+      {
+       "name": "California fuchsia",
+       "water": "low",
+       "why": "Orange-red flowers for hummingbirds in late summer"
+      },
+      {
+       "name": "Blue-eyed grass",
+       "water": "low",
+       "why": "Small blue flowers in spring at the front of the bed"
+      }
+     ]
     },
-    {
-     "name": "Deer grass",
-     "water": "low",
-     "why": "Fine fountains of grass that move in the wind"
+    "5k_15k": {
+     "after": "examples/home-mid-california_native.jpg",
+     "sqft": 470,
+     "what": "New plants instead of the lawn. The tree and the old shrubs stay, and there is no new walk or patio.",
+     "summary": "Sage, poppies and red fuchsia around natural boulders, where the lawn was.",
+     "estimate": {
+      "low": 6000,
+      "high": 12500
+     },
+     "plants": [
+      {
+       "name": "California poppy",
+       "water": "very low",
+       "why": "Bright orange spring color that reseeds itself"
+      },
+      {
+       "name": "Cleveland sage",
+       "water": "low",
+       "why": "Fragrant purple flowers in spring, silver leaves all year"
+      },
+      {
+       "name": "Deer grass",
+       "water": "low",
+       "why": "Fine fountains of grass that move in the wind"
+      },
+      {
+       "name": "California fuchsia",
+       "water": "low",
+       "why": "Orange-red flowers for hummingbirds in late summer"
+      },
+      {
+       "name": "Blue-eyed grass",
+       "water": "low",
+       "why": "Small blue flowers in spring at the front of the bed"
+      },
+      {
+       "name": "Pacific Mist manzanita",
+       "water": "moderate",
+       "why": "A low, gray-green carpet"
+      }
+     ]
     },
-    {
-     "name": "California fuchsia",
-     "water": "low",
-     "why": "Orange-red flowers for hummingbirds in late summer"
+    "15k_30k": {
+     "after": "examples/home-big-california_native.jpg",
+     "sqft": 470,
+     "what": "New plants, a flagstone walk, a small patio with two chairs, a redbud and path lights. The boulders and the little table aren't in this price.",
+     "summary": "A stone walk through sage and poppies, and two chairs under the big tree.",
+     "estimate": {
+      "low": 11500,
+      "high": 30000
+     },
+     "plants": [
+      {
+       "name": "Western redbud",
+       "water": "low",
+       "why": "A small tree with pink flowers in early spring"
+      },
+      {
+       "name": "California poppy",
+       "water": "very low",
+       "why": "Bright orange spring color that reseeds itself"
+      },
+      {
+       "name": "Cleveland sage",
+       "water": "low",
+       "why": "Fragrant purple flowers in spring, silver leaves all year"
+      },
+      {
+       "name": "Deer grass",
+       "water": "low",
+       "why": "Fine fountains of grass that move in the wind"
+      },
+      {
+       "name": "California fuchsia",
+       "water": "low",
+       "why": "Orange-red flowers for hummingbirds in late summer"
+      },
+      {
+       "name": "Blue-eyed grass",
+       "water": "low",
+       "why": "Small blue flowers in spring at the front of the bed"
+      },
+      {
+       "name": "Pacific Mist manzanita",
+       "water": "moderate",
+       "why": "A low, gray-green carpet"
+      }
+     ]
     },
-    {
-     "name": "Western redbud",
-     "water": "low",
-     "why": "A small focal tree with magenta spring blooms"
-    },
-    {
-     "name": "California poppy",
-     "water": "very low",
-     "why": "Bright orange spring color that reseeds itself"
+    "over_30k": {
+     "after": "examples/home-luxe-california_native.jpg",
+     "sqft": 470,
+     "what": "Everything: stone seat walls, a rock fountain, a curved flagstone walk, a patio with two chairs, a redbud and warm lights. The little table isn't in this price. Your own design won't include stone walls or a fountain yet.",
+     "summary": "A native garden with stone walls to sit on and the sound of water by the walk.",
+     "estimate": {
+      "low": 17500,
+      "high": 48000
+     },
+     "plants": [
+      {
+       "name": "Western redbud",
+       "water": "low",
+       "why": "A small tree with pink flowers in early spring"
+      },
+      {
+       "name": "California poppy",
+       "water": "very low",
+       "why": "Bright orange spring color that reseeds itself"
+      },
+      {
+       "name": "Cleveland sage",
+       "water": "low",
+       "why": "Fragrant purple flowers in spring, silver leaves all year"
+      },
+      {
+       "name": "Deer grass",
+       "water": "low",
+       "why": "Fine fountains of grass that move in the wind"
+      },
+      {
+       "name": "California fuchsia",
+       "water": "low",
+       "why": "Orange-red flowers for hummingbirds in late summer"
+      },
+      {
+       "name": "Blue-eyed grass",
+       "water": "low",
+       "why": "Small blue flowers in spring at the front of the bed"
+      },
+      {
+       "name": "Pacific Mist manzanita",
+       "water": "moderate",
+       "why": "A low, gray-green carpet"
+      }
+     ]
     }
-   ],
-   "light": {
-    "after": "examples/light-california_native.jpg",
-    "sqft": 230,
-    "summary": "Sage, fuchsia and poppies in fresh mulch, in front of the shrubs that are already there.",
-    "estimate": {
-     "low": 3000,
-     "high": 5000
-    },
-    "plants": [
-     {
-      "name": "Cleveland sage",
-      "water": "low",
-      "why": "Fragrant purple flowers in spring, silver leaves all year"
-     },
-     {
-      "name": "Deer grass",
-      "water": "low",
-      "why": "Fine fountains of grass that move in the wind"
-     },
-     {
-      "name": "California fuchsia",
-      "water": "low",
-      "why": "Orange-red flowers for hummingbirds in late summer"
-     },
-     {
-      "name": "Pacific Mist manzanita",
-      "water": "moderate",
-      "why": "A low, gray-green carpet for the strip by the curb"
-     },
-     {
-      "name": "California poppy",
-      "water": "very low",
-      "why": "Bright orange spring color that reseeds itself"
-     }
-    ]
-   },
-   "big": {
-    "after": "examples/big-california_native.jpg",
-    "sqft": 550,
-    "what": "A bigger version: the new walk plus a small patio with two chairs and path lights",
-    "summary": "A walk through sage and poppies to the porch, and two chairs on a small stone patio.",
-    "estimate": {
-     "low": 12000,
-     "high": 30000
-    },
-    "plants": [
-     {
-      "name": "Cleveland sage",
-      "water": "low",
-      "why": "Fragrant purple flowers in spring, silver leaves all year"
-     },
-     {
-      "name": "Pacific Mist manzanita",
-      "water": "moderate",
-      "why": "A low, gray-green carpet beside the walk"
-     },
-     {
-      "name": "Deer grass",
-      "water": "low",
-      "why": "Fine fountains of grass that move in the wind"
-     },
-     {
-      "name": "California fuchsia",
-      "water": "low",
-      "why": "Orange-red flowers for hummingbirds in late summer"
-     },
-     {
-      "name": "California poppy",
-      "water": "very low",
-      "why": "Bright orange spring color that reseeds itself"
-     }
-    ]
    }
   },
   "modern_low_maintenance": {
    "label": "Modern low-maintenance",
-   "after": "examples/after-modern_low_maintenance.jpg",
-   "summary": "Clean lines, gravel and a few sculptural plants repeated in rows: almost no upkeep.",
-   "estimate": {
-    "low": 8000,
-    "high": 20500
-   },
-   "plants": [
-    {
-     "name": "Blue Glow agave",
-     "water": "very low",
-     "why": "A sculptural accent that almost never needs water"
+   "budgets": {
+    "under_5k": {
+     "after": "examples/home-light-modern_low_maintenance.jpg",
+     "sqft": 220,
+     "what": "First phase: one new flower bed, and the rest of the lawn stays. The picture shows the lawn green again. Reviving it isn't in this price.",
+     "summary": "Rows of blue agaves and fine grasses along the sidewalk.",
+     "estimate": {
+      "low": 3000,
+      "high": 5000
+     },
+     "plants": [
+      {
+       "name": "Blue Glow agave",
+       "water": "very low",
+       "why": "Sculptural blue rosettes, the accent of this style"
+      },
+      {
+       "name": "Blue grama",
+       "water": "low",
+       "why": "Fine tufts of grass in neat groups"
+      },
+      {
+       "name": "Red yucca",
+       "water": "low",
+       "why": "Tall coral flower spikes over grassy clumps"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      }
+     ]
     },
-    {
-     "name": "Red yucca",
-     "water": "low",
-     "why": "Tall coral flower spikes over neat grassy clumps"
+    "5k_15k": {
+     "after": "examples/home-mid-modern_low_maintenance.jpg",
+     "sqft": 470,
+     "what": "New plants and gravel instead of the lawn. The tree and the old shrubs stay, and there is no new walk or patio.",
+     "summary": "Blue agaves and fine grasses in clean groups, set in tan gravel.",
+     "estimate": {
+      "low": 6500,
+      "high": 15000
+     },
+     "plants": [
+      {
+       "name": "Blue Glow agave",
+       "water": "very low",
+       "why": "Sculptural blue rosettes, the accent of this style"
+      },
+      {
+       "name": "Blue grama",
+       "water": "low",
+       "why": "Fine tufts of grass in neat groups"
+      },
+      {
+       "name": "Red yucca",
+       "water": "low",
+       "why": "Tall coral flower spikes over grassy clumps"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      }
+     ]
     },
-    {
-     "name": "Coast rosemary",
-     "water": "low",
-     "why": "A soft gray shrub that clips into clean shapes"
+    "15k_30k": {
+     "after": "examples/home-big-modern_low_maintenance.jpg",
+     "sqft": 470,
+     "what": "New plants, a paver walk, a slim olive tree and path lights.",
+     "summary": "A straight paver walk between big blue agaves and soft grasses.",
+     "estimate": {
+      "low": 10500,
+      "high": 26500
+     },
+     "plants": [
+      {
+       "name": "Blue Glow agave",
+       "water": "very low",
+       "why": "Sculptural blue rosettes, the accent of this style"
+      },
+      {
+       "name": "Blue grama",
+       "water": "low",
+       "why": "Fine tufts of grass in neat groups"
+      },
+      {
+       "name": "Red yucca",
+       "water": "low",
+       "why": "Tall coral flower spikes over grassy clumps"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      }
+     ]
     },
-    {
-     "name": "Blue fescue",
-     "water": "low",
-     "why": "Tidy blue tufts for crisp, repeating rows"
+    "over_30k": {
+     "after": "examples/home-luxe-modern_low_maintenance.jpg",
+     "sqft": 470,
+     "what": "Everything: stone seat walls, a dark stone fountain, a wide paver walk, a patio with two chairs, an olive tree and warm lights. Your own design won't include stone walls or a fountain yet.",
+     "summary": "Clean stone walls, big agaves and water running over dark stone.",
+     "estimate": {
+      "low": 19000,
+      "high": 52500
+     },
+     "plants": [
+      {
+       "name": "Blue Glow agave",
+       "water": "very low",
+       "why": "Sculptural blue rosettes, the accent of this style"
+      },
+      {
+       "name": "Blue grama",
+       "water": "low",
+       "why": "Fine tufts of grass in neat groups"
+      },
+      {
+       "name": "Red yucca",
+       "water": "low",
+       "why": "Tall coral flower spikes over grassy clumps"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      }
+     ]
     }
-   ],
-   "light": {
-    "after": "examples/light-modern_low_maintenance.jpg",
-    "sqft": 230,
-    "summary": "A few repeated plants in dark mulch, with agaves as the one accent.",
-    "estimate": {
-     "low": 3000,
-     "high": 5000
-    },
-    "plants": [
-     {
-      "name": "Parry's agave",
-      "water": "very low",
-      "why": "Three blue-gray rosettes as the one accent"
-     },
-     {
-      "name": "Red yucca",
-      "water": "low",
-      "why": "Tall coral flower spikes over neat grassy clumps"
-     },
-     {
-      "name": "Coast rosemary",
-      "water": "low",
-      "why": "Soft, rounded shrubs along the front of the bed"
-     },
-     {
-      "name": "Blue grama",
-      "water": "low",
-      "why": "Fine tufts of grass for the strip by the curb"
-     }
-    ]
-   },
-   "big": {
-    "after": "examples/big-modern_low_maintenance.jpg",
-    "sqft": 550,
-    "what": "A bigger version: the new walk plus path lights and drip irrigation",
-    "summary": "A paver walk with low lights, agaves and boulders on one side and rows of grasses on the other.",
-    "estimate": {
-     "low": 12000,
-     "high": 30000
-    },
-    "plants": [
-     {
-      "name": "Blue Glow agave",
-      "water": "very low",
-      "why": "A cluster of sculptural accents by the porch"
-     },
-     {
-      "name": "Red yucca",
-      "water": "low",
-      "why": "Tall coral flower spikes over neat grassy clumps"
-     },
-     {
-      "name": "Coast rosemary",
-      "water": "low",
-      "why": "A row of soft gray shrubs behind the grasses"
-     },
-     {
-      "name": "Breeze dwarf mat rush",
-      "water": "moderate",
-      "why": "Tidy green tufts, repeated by the walk and the curb"
-     }
-    ]
    }
   },
   "pollinator_cottage": {
    "label": "Pollinator cottage",
-   "after": "examples/after-pollinator_cottage.jpg",
-   "summary": "Lavender, catmint and salvia in soft, flowering drifts for bees and butterflies, spring to fall.",
-   "estimate": {
-    "low": 6000,
-    "high": 14500
-   },
-   "plants": [
-    {
-     "name": "Grosso lavender",
-     "water": "low",
-     "why": "Purple summer spikes that bees love"
+   "budgets": {
+    "under_5k": {
+     "after": "examples/home-light-pollinator_cottage.jpg",
+     "sqft": 330,
+     "what": "First phase: one new flower bed, and the rest of the lawn stays. The picture shows the lawn green again. Reviving it isn't in this price.",
+     "summary": "A curved border of lavender, coneflowers and yarrow for bees and butterflies.",
+     "estimate": {
+      "low": 3000,
+      "high": 5000
+     },
+     "plants": [
+      {
+       "name": "Grosso lavender",
+       "water": "low",
+       "why": "Purple summer spikes that bees love"
+      },
+      {
+       "name": "May Night salvia",
+       "water": "moderate",
+       "why": "Deep purple spikes in late spring"
+      },
+      {
+       "name": "Purple coneflower",
+       "water": "moderate",
+       "why": "Pink summer flowers for bees and butterflies"
+      },
+      {
+       "name": "Moonshine yarrow",
+       "water": "low",
+       "why": "Flat yellow flower heads for butterflies"
+      },
+      {
+       "name": "Walker's Low catmint",
+       "water": "low",
+       "why": "Long-blooming lavender-blue mounds"
+      },
+      {
+       "name": "Blanket flower",
+       "water": "low",
+       "why": "Red and gold flowers all summer"
+      }
+     ]
     },
-    {
-     "name": "Walker's Low catmint",
-     "water": "low",
-     "why": "Long-blooming lavender-blue mounds"
+    "5k_15k": {
+     "after": "examples/home-mid-pollinator_cottage.jpg",
+     "sqft": 470,
+     "what": "New flowers instead of the lawn. The tree and the old shrubs stay, and there is no new walk or patio.",
+     "summary": "Coneflowers, lavender and blanket flowers from the porch to the sidewalk.",
+     "estimate": {
+      "low": 5000,
+      "high": 11500
+     },
+     "plants": [
+      {
+       "name": "Grosso lavender",
+       "water": "low",
+       "why": "Purple summer spikes that bees love"
+      },
+      {
+       "name": "May Night salvia",
+       "water": "moderate",
+       "why": "Deep purple spikes in late spring"
+      },
+      {
+       "name": "Purple coneflower",
+       "water": "moderate",
+       "why": "Pink summer flowers for bees and butterflies"
+      },
+      {
+       "name": "Moonshine yarrow",
+       "water": "low",
+       "why": "Flat yellow flower heads for butterflies"
+      },
+      {
+       "name": "Walker's Low catmint",
+       "water": "low",
+       "why": "Long-blooming lavender-blue mounds"
+      },
+      {
+       "name": "Blanket flower",
+       "water": "low",
+       "why": "Red and gold flowers all summer"
+      }
+     ]
     },
-    {
-     "name": "Russian sage",
-     "water": "low",
-     "why": "Airy blue haze from summer into fall"
+    "15k_30k": {
+     "after": "examples/home-big-pollinator_cottage.jpg",
+     "sqft": 470,
+     "what": "New flowers, a flagstone walk, a small patio with two chairs, a redbud and path lights.",
+     "summary": "A stone walk through lavender and coneflowers, and two chairs under the big tree.",
+     "estimate": {
+      "low": 10500,
+      "high": 28500
+     },
+     "plants": [
+      {
+       "name": "Western redbud",
+       "water": "low",
+       "why": "A small tree with pink flowers in early spring"
+      },
+      {
+       "name": "Grosso lavender",
+       "water": "low",
+       "why": "Purple summer spikes that bees love"
+      },
+      {
+       "name": "May Night salvia",
+       "water": "moderate",
+       "why": "Deep purple spikes in late spring"
+      },
+      {
+       "name": "Purple coneflower",
+       "water": "moderate",
+       "why": "Pink summer flowers for bees and butterflies"
+      },
+      {
+       "name": "Moonshine yarrow",
+       "water": "low",
+       "why": "Flat yellow flower heads for butterflies"
+      },
+      {
+       "name": "Walker's Low catmint",
+       "water": "low",
+       "why": "Long-blooming lavender-blue mounds"
+      },
+      {
+       "name": "Blanket flower",
+       "water": "low",
+       "why": "Red and gold flowers all summer"
+      }
+     ]
     },
-    {
-     "name": "Moonshine yarrow",
-     "water": "low",
-     "why": "Flat yellow flower heads for butterflies"
-    },
-    {
-     "name": "Hot Lips sage",
-     "water": "low",
-     "why": "Red-and-white flowers spring to frost"
+    "over_30k": {
+     "after": "examples/home-luxe-pollinator_cottage.jpg",
+     "sqft": 470,
+     "what": "Everything: curved stone seat walls, a stone fountain, a flagstone walk, a patio with two chairs, a redbud and warm lights. Your own design won't include stone walls or a fountain yet.",
+     "summary": "Stone walls full of flowers, with a fountain and a pink redbud by the door.",
+     "estimate": {
+      "low": 16500,
+      "high": 46500
+     },
+     "plants": [
+      {
+       "name": "Western redbud",
+       "water": "low",
+       "why": "A small tree with pink flowers in early spring"
+      },
+      {
+       "name": "Grosso lavender",
+       "water": "low",
+       "why": "Purple summer spikes that bees love"
+      },
+      {
+       "name": "May Night salvia",
+       "water": "moderate",
+       "why": "Deep purple spikes in late spring"
+      },
+      {
+       "name": "Purple coneflower",
+       "water": "moderate",
+       "why": "Pink summer flowers for bees and butterflies"
+      },
+      {
+       "name": "Moonshine yarrow",
+       "water": "low",
+       "why": "Flat yellow flower heads for butterflies"
+      },
+      {
+       "name": "Walker's Low catmint",
+       "water": "low",
+       "why": "Long-blooming lavender-blue mounds"
+      },
+      {
+       "name": "Blanket flower",
+       "water": "low",
+       "why": "Red and gold flowers all summer"
+      }
+     ]
     }
-   ],
-   "light": {
-    "after": "examples/light-pollinator_cottage.jpg",
-    "sqft": 230,
-    "summary": "Two drifts of flowers for bees and butterflies, in front of the shrubs that are already there.",
-    "estimate": {
-     "low": 3000,
-     "high": 5000
-    },
-    "plants": [
-     {
-      "name": "Walker's Low catmint",
-      "water": "low",
-      "why": "Long-blooming lavender-blue mounds along the curb"
-     },
-     {
-      "name": "May Night salvia",
-      "water": "moderate",
-      "why": "Deep purple spikes that bees love"
-     },
-     {
-      "name": "Blanket flower",
-      "water": "low",
-      "why": "Red and gold flowers all summer"
-     }
-    ]
-   },
-   "big": {
-    "after": "examples/big-pollinator_cottage.jpg",
-    "sqft": 550,
-    "what": "A bigger version: the new walk plus a small patio with two chairs and path lights",
-    "summary": "Lavender by the walk, flowers around a small paver patio, and a full border along the curb.",
-    "estimate": {
-     "low": 10500,
-     "high": 28000
-    },
-    "plants": [
-     {
-      "name": "Grosso lavender",
-      "water": "low",
-      "why": "Purple summer spikes that bees love"
-     },
-     {
-      "name": "May Night salvia",
-      "water": "moderate",
-      "why": "Deep purple spikes along the curb"
-     },
-     {
-      "name": "Blanket flower",
-      "water": "low",
-      "why": "Red and gold flowers all summer"
-     },
-     {
-      "name": "Moonshine yarrow",
-      "water": "low",
-      "why": "Flat yellow flower heads for butterflies"
-     },
-     {
-      "name": "Russian sage",
-      "water": "low",
-      "why": "Airy blue haze behind the chairs"
-     }
-    ]
    }
   },
   "family_lawn_lite": {
    "label": "Family lawn-lite",
-   "after": "examples/after-family_lawn_lite.jpg",
-   "summary": "A small, neat lawn for play, with water-wise borders and a tree for shade.",
-   "estimate": {
-    "low": 5500,
-    "high": 13500
-   },
-   "plants": [
-    {
-     "name": "Crape myrtle",
-     "water": "low",
-     "why": "Summer flowers and light shade for the play lawn"
+   "budgets": {
+    "under_5k": {
+     "after": "examples/home-light-family_lawn_lite.jpg",
+     "sqft": 330,
+     "what": "First phase: one new flower bed, and the rest of the lawn stays. The picture shows the lawn green again. Reviving it isn't in this price.",
+     "summary": "A bright bed by the driveway, and plenty of lawn left to play on.",
+     "estimate": {
+      "low": 3000,
+      "high": 5000
+     },
+     "plants": [
+      {
+       "name": "Coreopsis",
+       "water": "moderate",
+       "why": "Cheerful yellow flowers through summer"
+      },
+      {
+       "name": "Glossy abelia",
+       "water": "moderate",
+       "why": "Colorful leaves and small flowers by the porch"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      },
+      {
+       "name": "Dymondia",
+       "water": "low",
+       "why": "A walkable silver groundcover"
+      }
+     ]
     },
-    {
-     "name": "Dymondia",
-     "water": "low",
-     "why": "A walkable silver groundcover between stepping stones"
+    "5k_15k": {
+     "after": "examples/home-mid-family_lawn_lite.jpg",
+     "sqft": 330,
+     "what": "New beds and a small flowering tree around a lawn that stays. The picture shows the lawn green again. Reviving it isn't in this price.",
+     "summary": "A neat lawn to play on, with flowers and soft shrubs around it.",
+     "estimate": {
+      "low": 3500,
+      "high": 8500
+     },
+     "plants": [
+      {
+       "name": "Crape myrtle",
+       "water": "low",
+       "why": "A small tree with white summer flowers"
+      },
+      {
+       "name": "Coreopsis",
+       "water": "moderate",
+       "why": "Cheerful yellow flowers through summer"
+      },
+      {
+       "name": "Glossy abelia",
+       "water": "moderate",
+       "why": "Colorful leaves and small flowers by the porch"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      }
+     ]
     },
-    {
-     "name": "Coast rosemary",
-     "water": "low",
-     "why": "A tough, soft border that kids can brush past"
+    "15k_30k": {
+     "after": "examples/home-big-family_lawn_lite.jpg",
+     "sqft": 330,
+     "what": "New plants, a flagstone walk, a small patio with two chairs, a redbud and path lights. The picture shows the lawn green again. Reviving it isn't in this price.",
+     "summary": "A stone walk to the door, a place to sit, and a small lawn to play on.",
+     "estimate": {
+      "low": 9000,
+      "high": 24500
+     },
+     "plants": [
+      {
+       "name": "Western redbud",
+       "water": "low",
+       "why": "A small tree with pink flowers in early spring"
+      },
+      {
+       "name": "Coreopsis",
+       "water": "moderate",
+       "why": "Cheerful yellow flowers through summer"
+      },
+      {
+       "name": "Glossy abelia",
+       "water": "moderate",
+       "why": "Colorful leaves and small flowers by the porch"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      },
+      {
+       "name": "Dymondia",
+       "water": "low",
+       "why": "A walkable silver groundcover"
+      }
+     ]
     },
-    {
-     "name": "Coreopsis",
-     "water": "moderate",
-     "why": "Cheerful yellow flowers through summer"
+    "over_30k": {
+     "after": "examples/home-luxe-family_lawn_lite.jpg",
+     "sqft": 330,
+     "what": "Everything: stone seat walls, a stone fountain, a flagstone walk, a patio with two chairs, a redbud and warm lights. The picture shows the lawn green again. Reviving it isn't in this price. Your own design won't include stone walls or a fountain yet.",
+     "summary": "Stone walls and a fountain, with a small lawn and a place to sit and watch.",
+     "estimate": {
+      "low": 15000,
+      "high": 42500
+     },
+     "plants": [
+      {
+       "name": "Western redbud",
+       "water": "low",
+       "why": "A small tree with pink flowers in early spring"
+      },
+      {
+       "name": "Coreopsis",
+       "water": "moderate",
+       "why": "Cheerful yellow flowers through summer"
+      },
+      {
+       "name": "Glossy abelia",
+       "water": "moderate",
+       "why": "Colorful leaves and small flowers by the porch"
+      },
+      {
+       "name": "Coast rosemary",
+       "water": "low",
+       "why": "Soft, gray-green shrubs that need little care"
+      },
+      {
+       "name": "Breeze dwarf mat rush",
+       "water": "moderate",
+       "why": "Tidy green tufts all year"
+      },
+      {
+       "name": "Dymondia",
+       "water": "low",
+       "why": "A walkable silver groundcover"
+      }
+     ]
     }
-   ],
-   "light": {
-    "after": "examples/light-family_lawn_lite.jpg",
-    "sqft": 230,
-    "summary": "A flowering front bed, and a walkable groundcover filling in around the plants by the curb.",
-    "estimate": {
-     "low": 3000,
-     "high": 5000
-    },
-    "plants": [
-     {
-      "name": "Dymondia",
-      "water": "low",
-      "why": "A walkable groundcover that fills in the strip by the curb"
-     },
-     {
-      "name": "Coreopsis",
-      "water": "moderate",
-      "why": "Cheerful yellow flowers through summer"
-     },
-     {
-      "name": "Coast rosemary",
-      "water": "low",
-      "why": "A tough, soft border that kids can brush past"
-     }
-    ]
-   },
-   "big": {
-    "after": "examples/big-family_lawn_lite.jpg",
-    "sqft": 550,
-    "what": "A bigger version: the new walk plus a small patio with two chairs and path lights",
-    "summary": "A place to sit out front, an easy walk to the door, and soft, low plants all around.",
-    "estimate": {
-     "low": 10000,
-     "high": 27000
-    },
-    "plants": [
-     {
-      "name": "Coreopsis",
-      "water": "moderate",
-      "why": "Cheerful yellow flowers beside the walk"
-     },
-     {
-      "name": "Walker's Low catmint",
-      "water": "low",
-      "why": "Long-blooming lavender-blue mounds along the curb"
-     },
-     {
-      "name": "Dymondia",
-      "water": "low",
-      "why": "A walkable silver groundcover beside the path"
-     },
-     {
-      "name": "Moonshine yarrow",
-      "water": "low",
-      "why": "Flat yellow flower heads around the patio"
-     }
-    ]
    }
   }
  }
