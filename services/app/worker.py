@@ -605,10 +605,22 @@ def without_invented_paths(plan):
     return out
 
 
+def with_true_colours(plan):
+    """The plan without flower colors our list contradicts, before it is drawn (v29.1)."""
+    plants = plan.get("plants") or []
+    out = {**plan, "zones": [{**z, "design": plant_facts.without_wrong_colours(z.get("design"), plants)} if isinstance(z, dict) else z
+                             for z in plan.get("zones") or []]}
+    for key in ("picture", "design_summary", "visual_details", "focal_point"):
+        if isinstance(plan.get(key), str):
+            out[key] = plant_facts.without_wrong_colours(plan[key], plants)
+    return out
+
+
 def clean_plan(plan, prefs, yard=None):
     """v25: take out objects the homeowner didn't ask for (arbors, birdbaths, benches, lights). The
     picture may not add them and the review fails a design that has them, so a plan that asked for
     one used to cost a second render and still fail."""
+    plan = with_true_colours(plan)
     dropped = 0
     for key in ("preserve", "screening_plants", "materials"):
         plan[key] = as_list(plan.get(key))
@@ -665,7 +677,7 @@ def clean_plan(plan, prefs, yard=None):
             plan["materials"] = [m for m in plan["materials"] if not STEPPING.search(m)]
     if dropped:
         log("plan_objects_dropped", count=dropped)
-    return placed(with_true_colours(plan), prefs)
+    return placed(plan, prefs)
 
 
 OWN_HOUSE = re.compile(r"\b(?:house|home|stucco|sliding (?:glass )?doors?|back door|french doors?)\b", re.IGNORECASE)
@@ -696,17 +708,6 @@ def placed(plan, prefs):
         if plan.get(key):
             plan[key] = plan_extras.without_names(plan[key], lost)
     return plan
-
-
-def with_true_colours(plan):
-    """The plan without flower colors our list contradicts, before it is drawn (v29.1)."""
-    plants = plan.get("plants") or []
-    out = {**plan, "zones": [{**z, "design": plant_facts.without_wrong_colours(z.get("design"), plants)} if isinstance(z, dict) else z
-                             for z in plan.get("zones") or []]}
-    for key in ("picture", "design_summary", "visual_details", "focal_point"):
-        if isinstance(plan.get(key), str):
-            out[key] = plant_facts.without_wrong_colours(plan[key], plants)
-    return out
 
 
 def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
