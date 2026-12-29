@@ -196,7 +196,12 @@ def walkway_line(prefs):
     return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
             "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
             "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Its upper end is centered on the "
-            "front door and no wider than the porch opening, never off to one side. It splits the "
+            "front door and no wider than the porch opening, never off to one side. "
+            # v28.1: on a yard with a short walk from the door to the driveway, the new one ended in front of the window beside the door.
+            + (f"The front door is about {prefs['door_at']}% of the way across the photo from its left edge, and the walk ends right below it. "
+               if prefs.get("door_at") else "")
+            + ("A short walk already leads from the door to the driveway. It stays, and the new walk joins it right below the door, with no "
+               "plants between them. " if prefs.get("short_walk") else "") + "It splits the "
             "planting into beds on each side and stays clear of plants, boulders and turf.")
 
 
@@ -207,9 +212,12 @@ ENTRY_RULE = ("Keep the way to the front door clear and inviting: never put boul
               "them, never on top of them.")
 # v28: Grant saw new beds in front of the house next door, twice.
 NEIGHBOR_RULE = ("Nothing changes on the neighbors' ground: no new plant, tree, bed, rock, mulch or paving there. Where no fence marks the lot "
-                 "line, this lot ends about 4 feet past the outer corner of this house or garage, also when the lawn runs on toward the "
-                 "next house. The narrow piece between the driveway and that line stays as it is in the photo, unless it is clearly wide "
+                 "line, this lot ends about 4 feet past the outer corner of this house or garage, on the left and on the right, also when the "
+                 "lawn runs on toward the next house. The narrow piece between the driveway and that line stays as it is in the photo, unless it is clearly wide "
                  "ground of this home.")
+# v28.1: a thin concrete strip along a new bed, twice on one yard. Nobody asked for it, and it isn't in the cost.
+NO_STRIP = ("Where a bed meets the lawn there is only a clean cut edge: no strip, curb, border or walkway of concrete, stone or pavers "
+            "along the bed.")
 # v23.1: a bare gravel strip or a path to nowhere in the curb strip reads as unfinished.
 CURB_RULE = ("If the planting strip between the sidewalk and the curb changes, keep it at its current width and "
              "fill it with low plants in mulch; never a path, bare gravel or an empty strip there. Nothing in it is "

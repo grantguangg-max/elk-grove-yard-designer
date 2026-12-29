@@ -769,7 +769,7 @@ def _store_mask(photo, data, add=(), remove=None):
             "mask_coverage": Decimal(str(round(covered, 4)))}
 
 
-AREA_VERSION = 3  # 2: outlines include the walks (v23.1); 3: and the doors the yard is measured from (v25.3)
+AREA_VERSION = 4  # 2: outlines include the walks (v23.1); 3: and the doors the yard is measured from (v25.3); 4: cut at the lot line (v28.1)
 
 
 def suggest_area(event):
@@ -791,7 +791,7 @@ def suggest_area(event):
         import area
         import gemini
         jpeg = client("s3").get_object(Bucket=os.environ["MEDIA_BUCKET"], Key=photo["clean_key"])["Body"].read()
-        areas = area.clean_polygons(gemini.segment_yard(_shrink(jpeg)))
+        areas = area.trim_to_lot(area.clean_polygons(gemini.segment_yard(_shrink(jpeg))), *_photo_size(photo))
     except Exception as err:  # noqa: BLE001 - any failure falls back to painting by hand
         log("area_suggest_error", error=type(err).__name__, detail=str(err)[:200])
         return json_response(200, {"areas": [], "plants": [],

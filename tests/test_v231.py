@@ -192,4 +192,4 @@ def test_outlines_saved_before_walks_are_asked_for_again_once(sent, monkeypatch)
         assert [a["label"] for a in got["areas"]] == ["lawn"]          # walks never reach the paint tool
     assert len(asked) == 1
     photo = table().get_item(Key={"pk": f"PHOTO#{photo_id}"})["Item"]
-    assert photo["area_v"] == 3 and [w["label"] for w in area.walks(photo["area"])] == ["walk to the door"]
+    assert photo["area_v"] == 4 and [w["label"] for w in area.walks(photo["area"])] == ["walk to the door"]
