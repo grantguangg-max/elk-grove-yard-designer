@@ -2460,8 +2460,14 @@
       }
       if (plant.why) { li.appendChild(document.createTextNode(" — " + plant.why)); }
       if (lockQty && !plant.existing) {
-        var lock = document.createElement("span");
+        var lock = document.createElement("span"), free = d.plant_preview;
         lock.className = "plant-lock";
+        if (free && free.name === plant.name) {        // one plant's row, free (ADR-0059)
+          lock.className = "plant-lock plant-free";
+          lock.textContent = free.quantity + " \u00d7 " + free.container;
+          li.appendChild(lock);
+          return;
+        }
         lock.setAttribute("role", "img");
         lock.setAttribute("aria-label", "How many and pot size: with the Project Pass");
         lock.innerHTML = LOCK_SVG + '<span class="rp-bar"></span>';
@@ -2473,6 +2479,9 @@
     var hasPassNow = !!(state.me && state.me.pass && state.me.pass.active_until);
     qtyNote.hidden = !(lockQty || hasPassNow);
     qtyNote.textContent = hasPassNow ? "How many of each, pot sizes and materials are in your project plan."
+      : d.plant_preview ? "For about " + Number(d.plant_preview.bed_sqft).toLocaleString("en-US") + " sq ft of beds, plan on about " +
+          d.plant_preview.quantity + " " + d.plant_preview.name + " in " + d.plant_preview.container + " pots, planted " + d.plant_preview.spacing_ft +
+          " ft apart. The Project Pass has this for every plant."
       : "How many of each and pot sizes come with the Project Pass.";
     $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
     $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";

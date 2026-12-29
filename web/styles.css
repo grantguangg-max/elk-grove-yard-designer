@@ -1060,6 +1060,7 @@ button.danger:hover { background: #963A21; border-color: #963A21; }
 .plan-plants .plants li { position: relative; padding: 0 74px 10px 0; margin-bottom: 10px; border-bottom: 1px solid var(--line); line-height: 1.45; }
 .plan-plants .plants li:not(:has(.plant-lock)) { padding-right: 0; }
 .plant-lock { position: absolute; right: 0; top: 2px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.plant-free { color: var(--green); font-weight: 700; font-size: 0.9rem; }
 .plant-lock svg { width: 14px; height: 14px; }
 .plant-lock .rp-bar { width: 44px; }
 .plants-qty-note { margin: 0 0 12px; }
