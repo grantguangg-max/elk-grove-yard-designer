@@ -1475,30 +1475,37 @@ def yard_crop(data, yard, side=1024, margin=100):
 
 
 def seen_closer(photo, image, yard, features):
-    """Which of these walls and fountains a closer look finds. Only asked before one is called missing, and it never fails a picture."""
+    """What a closer look says about these walls and fountains: (found, unsure). Only asked before one is called missing, and it never
+    fails a picture. Two clear fountains were only "boulder" to it, so a fountain is missing for sure only when nothing stands there at all."""
     wanted = [f for f in features if f in ("seat_walls", "fountain")]
     if not wanted:
-        return []
+        return [], []
     try:
         answer = ai.ask_json([yard_crop(photo, yard), yard_crop(image, yard)], "You look at photos of gardens and answer only with one JSON object.",
                              CLOSER, max_tokens=600, temperature=0.0, label="closer", model_id=os.environ.get("REVIEW_MODEL_ID") or None)
-    except (ValueError, KeyError, OSError, ClientError) as err:
+        things = answer["objects"]
+        if not isinstance(things, list):
+            raise ValueError("no list")
+    except (ValueError, KeyError, TypeError, OSError, ClientError) as err:
         log("closer_look_failed", error=type(err).__name__)
-        return []
-    things = [o for o in (answer.get("objects") if isinstance(answer, dict) else None) or [] if isinstance(o, dict)]
+        return [], wanted
+    things = [o for o in things if isinstance(o, dict)]
     low = [o for o in things if o.get("long_and_low") is True]
-    upright = [o for o in things if o.get("water") is True or (o not in low and UPRIGHT.search(str(o.get("what"))))]
+    rest = [o for o in things if o not in low]
+    upright = [o for o in things if o.get("water") is True or (o in rest and UPRIGHT.search(str(o.get("what"))))]
     found = [f for f in wanted if (low if f == "seat_walls" else upright)]
-    log("closer_look", found=found, objects="; ".join(str(o.get("what")) for o in things)[:200])
-    return found
+    unsure = [f for f in wanted if f == "fountain" and f not in found and rest]
+    log("closer_look", found=found, unsure=unsure, objects="; ".join(str(o.get("what")) for o in things)[:200])
+    return found, unsure
 
 
 def judge(photo, image, prefs, plan, plants, yard, facts):
     """Everything that is asked and measured about one drawing (also used by scripts/score_saved.py)."""
     r = with_look(review(photo, image, prefs, plan, plants), look(photo, image, prefs, plants), prefs)
     if r and r.get("features_missing"):
-        found = seen_closer(photo, image, yard, r["features_missing"])
-        r["features_missing"] = [f for f in r["features_missing"] if f not in found]
+        found, unsure = seen_closer(photo, image, yard, r["features_missing"])
+        r["features_missing"] = [f for f in r["features_missing"] if f not in [*found, *unsure]]
+        r["features_unsure"] = unsure
     if r:
         suspects = altered_plants(r, facts)
         cleared = {p["label"] for p in (yard or {}).get("plants") or []
@@ -1522,13 +1529,13 @@ def _ok(r, key):
 
 # v27 (ADR-0034): what must be right before points count, and how heavily each one weighs when no picture has all of them.
 MUST = {"scene_moved": 4, "house_preserved": 3, "garage_preserved": 3, "kept_items_present": 3, "hidden_revealed": 2,
-        "built_missing": 2, "path_missing": 2, "features_missing": 2, "walk_replaced": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
+        "built_missing": 2, "path_missing": 2, "features_missing": 2, "walk_replaced": 2, "walk_buried": 2, "next_door_changed": 2, "wrong_path": 1, "lawn_missing": 1}
 # Points out of 100 for everything else. Each is worth more than the 8 a picture may lose, except a style that came through
 # only halfway (3 of 5 costs 6), so a picture passes with one doubt about its style and with nothing else.
 POINTS = {"entry_clear": 14, "paving_preserved": 13, "realistic": 13, "added_objects": 12, "outside_preserved": 11,
           "ground_finished": 11, "new_paving": 11}
 STYLE_POINTS, PASS_POINTS = 15, 92
-BAD_WHEN_TRUE = {"built_missing", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
+BAD_WHEN_TRUE = {"built_missing", "features_missing", "scene_moved", "hidden_revealed", "path_missing", "walk_replaced", "walk_buried", "next_door_changed", "wrong_path", "lawn_missing", "added_objects", "new_paving"}
 
 
 def _fails(r, key):
@@ -1628,8 +1635,9 @@ def measured(r, facts, walks):
         r.update({"wrong_path": facts["path"]} if facts.get("path") else {"new_paving": True})
     if r.get("new_path_seen") is not None and not str(r["new_path_seen"]).strip():
         r["path_missing"] = True
-    if facts.get("walk_lost") is not None or facts.get("old_ground") is not None:
-        r["left_undone"] = round((facts.get("walk_lost") or 0) + (facts.get("old_ground") or 0), 3)
+    undone = [facts[k] for k in ("walk_lost", "old_ground", "front_walk") if facts.get(k) is not None]
+    if undone:
+        r["left_undone"] = round(sum(undone), 3)
     if (facts.get("walk_lost") or 0) > compose.WALK_LOST:
         r["paving_preserved"] = False
     if facts.get("lawn_stays") and facts.get("lawn") is not None and facts["lawn"] < compose.LAWN_GONE \
@@ -1659,8 +1667,6 @@ def failed_checks(r):
 def all_problems(reviews):
     """Everything that went wrong in the drawings so far, for a fresh start that shouldn't repeat any of it."""
     out = dict(reviews[-1])
-    if any(r.get("walk_buried") for r in reviews):
-        out["walk_buried"] = True
     for r in reviews[:-1]:
         for k in (*MUST, *POINTS):
             if _fails(r, k):
@@ -2029,6 +2035,8 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         **({"tries": tries} if len(tries) > 1 else {}),
         **({"tree_left_out": True} if r and r.get("new_tree_seen") is False and not edit and not trees.asked(prefs) and trees.planned(plan or {}) else {}),
         **({"features_missing": r["features_missing"]} if r and r.get("features_missing") else {}),
+        **({"look_for": f"Please check that you see the {left_out_words(r['features_unsure'])} in the picture. The cost and the plan include it."}
+           if r and r.get("features_unsure") else {}),
         **({"path_seen": str(r["new_path_seen"])[:200]} if r and r.get("new_path_seen") else {}),
         "issues": "" if not r else str(r.get("issues", ""))[:300],
         "settings": best["settings"],

@@ -402,6 +402,9 @@ def _list_without(text, has):
     return kept if len(kept) > 1 and not re.match(r"(?:which|that|with|where|while|so)\b", kept[0], re.IGNORECASE) else []
 
 
+COUNTED = re.compile(r"\b\d+ (?!(?:feet|foot|ft|inch|inches|in|sq|gallon|gallons|to|or|by)\b)[A-Za-z][A-Za-z' -]*?(?=\s*\(|[,;.]|\s+(?:and|in|with|around|at|on|for|spaced|as|to|along|near|beside)\b|$)")
+
+
 def without_features(plan, features):
     """The plan of a picture that never got these features: each place that names one says so, and nobody is told to buy it."""
     words = [LEFT_OUT_WORDS[f][1] for f in features if LEFT_OUT_WORDS.get(f, (0, None))[1]]
@@ -418,9 +421,13 @@ def without_features(plan, features):
             out = []
             for sentence in re.split(r"(?<=[.!])\s+", str(text or "")):
                 if has.search(sentence):
+                    planted = [p for p in COUNTED.findall(sentence) if not has.search(p)]
                     parts = [p for p in re.split(r"(?<=;)\s+", sentence)]
                     parts = [p if not has.search(p) else ", ".join(_list_without(p, has)) for p in parts]
                     sentence = " ".join(p for p in parts if p).strip(" ;,")
+                    sentence = re.sub(r"^then\s+", "", sentence, flags=re.IGNORECASE)
+                    if not sentence and planted:           # the plants around it stay: the shopping list has them
+                        sentence = "Plant " + (", ".join(planted[:-1]) + " and " + planted[-1] if len(planted) > 1 else planted[0])
                     sentence = sentence[:1].upper() + sentence[1:] + ("" if not sentence or sentence[-1] in ".!" else ".")
                 out.append(sentence)
             return " ".join(s for s in out if s).strip()

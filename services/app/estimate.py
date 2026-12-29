@@ -154,6 +154,10 @@ def parts(prefs, saved=None):
             # An older small design was priced with the long walls, and its parts have to add up to that.
             low, high = adder(item, saved.get("small_wall") if saved else small_yard(prefs))
             out.append({"label": FEATURE_LABELS.get(item, item.replace("_", " ").capitalize()), "low": low, "high": high})
+    # A very small job costs a landscaper's minimum, and the parts add up to it.
+    short = [max(0, least - sum(p[k] for p in out)) for k, least in zip(("low", "high"), MINIMUM_JOB)]
+    if any(short):
+        out.append({"label": "Up to the least a small job costs", "low": short[0], "high": short[1]})
     return out
 
 
