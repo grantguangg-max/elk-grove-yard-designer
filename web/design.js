@@ -44,7 +44,12 @@
     }
     return fetch(path, init).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
-        if (response.status === 401) { showView("signin"); throw new Error(body.error || "Please sign in again."); }
+        if (response.status === 401) {
+          showView("signin");
+          var signedOut = new Error(body.error || "Please sign in again.");
+          signedOut.signedOut = true;      // v28.8: the sign-in view is showing, so nobody should replace it
+          throw signedOut;
+        }
         if (response.status === 429) { throw new Error("Lots of requests right now. Please try again in a minute."); }
         if (!response.ok) { throw new Error(body.error || "Something went wrong. Please try again."); }
         return body;
@@ -2079,6 +2084,7 @@
       state.editPrefs = null;
       state.editMaskUrl = null;
     }).catch(function (err) {
+      if (err.signedOut) { return; }
       showNew(true);
       setStatus($("#photo-status"), err.message, "error");
     });
@@ -2210,6 +2216,7 @@
       }
       state.pollTimer = setTimeout(function () { loadDesign(id, startedAt); }, POLL_MS);
     }).catch(function (err) {
+      if (err.signedOut) { return; }
       $("#problem-text").textContent = err.message;
       $("#problem-delete").hidden = true;
       showView("problem");

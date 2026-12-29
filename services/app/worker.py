@@ -558,6 +558,44 @@ def untrimmed(text):
 STEPPING = re.compile(r"\bstepping[- ]?stones?\b", re.IGNORECASE)
 
 
+# v28.8: "Decomposed granite or pea gravel pathways through focal drift", in a front yard where nobody asked for a path or was given
+# its price. Not "gravel mulch beside the front path", and not the path that is in the photo.
+INVENTED_PATH = re.compile(r"\b(?:decomposed granite|granite|dg|gravel|crushed \w+|bark|mulch|mulched|flagstone|stone|paver|new|winding|curved|curving|"
+                           r"meandering|informal)\s+(?:(?!(?:along|beside|by|near|to|from|on|at|around|and|between|next|behind)\b)[\w-]+\s+){0,2}"
+                           r"(?:garden |foot)?(?:paths?|pathways?|walks?|walkways?)\b", re.IGNORECASE)
+OLD_PATH = re.compile(r"\b(?:existing|current|today's|stays?|remains?|kept|keep|in the photo)\b", re.IGNORECASE)
+
+
+def no_path_asked(prefs):
+    """True in a front yard whose homeowner asked for no path or patio, also not in the note."""
+    return path_kind(prefs) == "front" and not {"path_walkway", "patio_seating"} & set(prefs.get("features") or []) \
+        and not re.search(r"\b(?:path|pathway|walk|walkway|stepping)", str(prefs.get("notes") or ""), re.IGNORECASE)
+
+
+def without_invented_paths(plan):
+    """The plan without the sentences and materials that add a path (v28.8). An area that was only a path goes, unless it's the last."""
+    old = [set(re.findall(r"[a-z]+", str(x).lower())) for x in as_list(plan.get("preserve")) if re.search(r"\b(?:path|walk)", str(x), re.IGNORECASE)]
+
+    def invented(text):
+        found = INVENTED_PATH.search(str(text))
+        # "The flagstone walk leads to the porch", with that walk on the list of what stays, is the one in the photo.
+        return bool(found and not OLD_PATH.search(str(text)) and not any(found.group(0).lower().split()[0] in words for words in old))
+
+    def rest(text):
+        return " ".join(x for x in re.split(r"(?<=[.;])\s+", str(text or "")) if not invented(x)).strip(" ;")
+    out = {**plan, "materials": [m for m in as_list(plan.get("materials")) if not invented(m)]}
+    for key in ("picture", "focal_point", "design_summary", "visual_details"):
+        if plan.get(key):
+            out[key] = rest(plan[key]) or (plan[key] if key == "picture" else "")
+    zones = [{**z, "design": rest(z.get("design"))} if isinstance(z, dict) else z for z in plan.get("zones") or []]
+    zones = [z for z in zones if not isinstance(z, dict) or len(z["design"]) >= 15]
+    if zones:
+        out["zones"] = zones
+    if out != {**plan, "materials": as_list(plan.get("materials"))}:
+        log("plan_paths_dropped")
+    return out
+
+
 def clean_plan(plan, prefs, yard=None):
     """v25: take out objects the homeowner didn't ask for (arbors, birdbaths, benches, lights). The
     picture may not add them and the review fails a design that has them, so a plan that asked for
@@ -583,6 +621,8 @@ def clean_plan(plan, prefs, yard=None):
                 plan[key] = untrimmed(plan[key])
     if prefs.get("side_walk"):
         plan = off_the_paving(plan, yard)
+    if no_path_asked(prefs):
+        plan = without_invented_paths(plan)
     zones = []
     no_strip = curb_strip(prefs, yard) is False
     for z in plan.get("zones") or []:
