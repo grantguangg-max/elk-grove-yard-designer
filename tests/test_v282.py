@@ -53,11 +53,12 @@ def test_features_the_photo_already_shows_or_has_no_room_for_are_left_out():
         ("path_walkway", "front", walk, None), ("path_walkway", "back", walk, None),
         ("path_walkway", "front", {"prefill": {"entry_walk": "narrow"}}, None),
         ("shade_tree", "front", tree, None), ("shade_tree", "front", small_tree, None),
+        ("shade_tree", "back", {"prefill": {"keep_candidates": ["Mature trees beyond fence"]}}, None),
         ("vegetable_beds", "back", beds, None), ("patio_seating", "back", small, None), ("fire_pit", "back", small, None),
         ("shade_tree", "front", tree, None, True),                            # "Show them anyway"
         ("fire_pit", "front", {}, None, True),                                # not for the wrong kind of yard
         ("fire_pit", "front", {}, {"features": ["fire_pit"]}),                # changing a design that has one
-    ]) == ["photo", "", "", "photo", "", "photo", "photo", "photo", "", "yard", ""]
+    ]) == ["photo", "", "", "photo", "", "", "photo", "photo", "photo", "", "yard", ""]
 
 
 def test_the_list_follows_the_area_and_says_what_it_left_out():
