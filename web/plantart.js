@@ -1,4 +1,4 @@
-// Small drawings for the printable plan (ADR-0060): a plant drawn from what our list knows (kind, leaf and flower color), material icons,
+// Small drawings for the printable plan (ADR-0061): a plant drawn from what our list knows (kind, leaf and flower color), material icons,
 // and cross-sections. Drawn in code: no picture files, no model call. Text never comes from a design, so nothing needs escaping.
 (function () {
   "use strict";

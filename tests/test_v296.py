@@ -1,4 +1,4 @@
-"""v29.6 (ADR-0060): the shopping list and guide as cards and drawings."""
+"""v29.6 (ADR-0061): the shopping list and guide as cards and drawings."""
 import json
 import re
 import shutil

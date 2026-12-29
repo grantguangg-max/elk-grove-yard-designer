@@ -170,7 +170,7 @@ SPIKES = ("spike", "whorl", "candle", "torch", "trumpet", "brush", "plume")
 
 
 def drawing(name):
-    """How the printable plan draws a plant (ADR-0060): kind, leaf and flower color and flowering months from our list. {} when it isn't on it."""
+    """How the printable plan draws a plant (ADR-0061): kind, leaf and flower color and flowering months from our list. {} when it isn't on it."""
     plant = listed(name)
     if not plant:
         return {}

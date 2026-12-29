@@ -1262,7 +1262,7 @@ body.pros .nav .pill { background: var(--green); }
 @media (min-width: 721px) and (max-width: 1040px) { .nav .nav-more { display: none; } .nav { gap: 20px; } }
 .quote-shares { margin: 4px 0 0; }
 
-/* v29.6: the shopping list and guide as cards and drawings (ADR-0060) */
+/* v29.6: the shopping list and guide as cards and drawings (ADR-0061) */
 .pg-plants, .pg-mats, .pg-steps, .pg-facts, .pg-buy { list-style: none; margin: 0; padding: 0; }
 .pg-progress { margin: 0 0 14px; color: var(--muted); font-size: 0.92rem; }
 #pl-doc input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: var(--green); flex: none; cursor: pointer; }
