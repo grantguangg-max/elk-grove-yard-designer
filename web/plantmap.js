@@ -175,7 +175,7 @@
   // The illustrated map: the ground seen from above and to scale, the house and the plants standing on it as you see them from the street.
   function picture(y, plants, placed, p, more) {
     var Pics = window.YardVizPics, id = "pm" + (serial += 1), t = says(p), S = 760 / y.W, X = 74, Y = 158, H = Y + y.D * S, w = X + 760 + 26, h = H + 134;
-    var svg = sv("svg", { viewBox: "0 0 " + ft(w) + " " + ft(h), role: "img", "aria-label": "Illustrated planting map to scale: the house at the top, the sidewalk at the bottom, and every plant at its spot" });
+    var svg = sv("svg", { viewBox: "0 0 " + ft(w) + " " + ft(h), role: "img", "aria-label": "Illustrated planting map to scale: the house at the top, the sidewalk at the bottom, and every plant at its spot" }); svg.at = { x: X, s: S };
     var bed = bedGround(t), walk = walkGround(t, has(p, "path_walkway")), defs = '<clipPath id="' + id + 'yard"><rect x="' + X + '" y="' + Y + '" width="760" height="' + ft(y.D * S) + '"/></clipPath>', rings = "", under = "", over = "", drawn = plants.map(art), tags = [];
     function fill(kind) { return "url(#" + id + kind + ")"; }
     ["lawn", "concrete", bed, walk].filter(function (k, i, all) { return all.indexOf(k) === i && ["stone", "paver", "stepping"].indexOf(k) < 0; }).forEach(function (k) { defs += Pics.ground(k, id + k); });
@@ -259,7 +259,7 @@
 
   function draw(y, plants, placed, color) {
     var S = Math.min(24, 780 / y.W), X = 14, Y = 44, H = Y + y.D * S, w = X + y.W * S + 62, h = H + 124;
-    var svg = sv("svg", { viewBox: "0 0 " + ft(w) + " " + ft(h), role: "img", "aria-label": "Planting map to scale, seen from above with the house at the top" });
+    var svg = sv("svg", { viewBox: "0 0 " + ft(w) + " " + ft(h), role: "img", "aria-label": "Planting map to scale, seen from above with the house at the top" }); svg.at = { x: X, s: S };
     function add(tag, at, text) { svg.appendChild(sv(tag, at, text)); }
     function rect(x, yy, ww, hh, fill, stroke) { add("rect", { x: X + x * S, y: Y + yy * S, width: ww * S, height: hh * S, fill: fill, stroke: stroke || "none" }); }
     function words(x, yy, text, size, bold, turn) {
@@ -304,6 +304,27 @@
     return svg;
   }
 
+  // Where a map wider than the screen opens: the stretch with the most plants, centered on them. xs: the plants' places, seen: the width in view.
+  function start(xs, seen, whole) {
+    var best = [];
+    xs.forEach(function (from) { var inside = xs.filter(function (x) { return x >= from && x <= from + seen * 0.88; }); if (inside.length > best.length) { best = inside; } });
+    if (!best.length) { return 0; }
+    return Math.max(0, Math.min(whole - seen, (Math.min.apply(null, best) + Math.max.apply(null, best) - seen) / 2));
+  }
+  function openOnPlants(scroll, svg, placed) {
+    var hint = el("p", "Swipe sideways to see the rest of the yard.", "pg-progress pm-swipe"), g = svg.at, wide = svg.viewBox.baseVal.width;
+    hint.hidden = true; scroll.parentNode.insertBefore(hint, scroll);
+    if (!window.ResizeObserver) { return; }
+    var done = false, watch = new ResizeObserver(function () {      // the dig plan has no size until it is opened
+      var seen = scroll.clientWidth, whole = scroll.scrollWidth, k = svg.getBoundingClientRect().width / wide;
+      if (!seen || !k) { return; }
+      hint.hidden = whole <= seen + 1;
+      if (done || hint.hidden) { return; }
+      done = true; scroll.scrollLeft = start(placed.map(function (q) { return (g.x + q.x * g.s) * k; }), seen, whole);
+    });
+    watch.observe(scroll);
+  }
+
   function panel(title) { var b = el("section", null, "pm-panel"); b.appendChild(el("h3", title)); return b; }
   // The map with its legends, then the dig plan: the same spots as plain circles with their distances.
   function show(box, m, p) {
@@ -336,9 +357,9 @@
       "Set the pots out and look from the street before you dig."].forEach(function (t2) { checks.appendChild(el("li", t2)); });
     notes.appendChild(checks);
     left.appendChild(el("p", (lab.area || "Front yard") + " planting map" + (lab.style ? " (" + lab.style + ")" : ""), "pm-title"));
-    left.appendChild(scroll); left.appendChild(notes); sheet.appendChild(left); sheet.appendChild(side); box.appendChild(sheet);
+    left.appendChild(scroll); left.appendChild(notes); openOnPlants(scroll, pic.svg, out.placed); sheet.appendChild(left); sheet.appendChild(side); box.appendChild(sheet);
     dig.appendChild(el("summary", "Dig plan: exact spot for every plant")); table.appendChild(body);
-    var circles = el("div", null, "pm-scroll"); circles.appendChild(draw(y, plants, out.placed, color)); dig.appendChild(circles);
+    var circles = el("div", null, "pm-scroll"); var plain = draw(y, plants, out.placed, color); circles.appendChild(plain); dig.appendChild(circles); openOnPlants(circles, plain, out.placed);
     var head = el("tr"), th = el("thead");
     ["Plant", "From the left edge", "From the house"].forEach(function (t) { head.appendChild(el("th", t)); });
     th.appendChild(head); table.insertBefore(th, body);
@@ -415,5 +436,5 @@
     try { if (sessionStorage.getItem("yv_to_map")) { sessionStorage.removeItem("yv_to_map"); setTimeout(function () { box.parentNode.scrollIntoView(); }, 0); } } catch (e) { /* stay at the top */ }
   }
 
-  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, show: show, mount: mount, beds: beds };
+  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, show: show, mount: mount, beds: beds, start: start };
 })();

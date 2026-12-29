@@ -22,6 +22,7 @@ photo's outlines into a map with two tape measurements put things about 2 ft fro
 - If some plants don't fit, they move closer, down to 85% of the full spacing, and may lean over the edge of a bed. Then fitting them in comes before tall and low. If they still don't fit, the legend says how many to buy instead.
 - The size of the measured beds goes to the plan API (`?beds=`), so the shopping list, the mulch and the coverage worksheet use the same quantities.
   The measurements themselves stay in the visitor's browser.
+- On a screen narrower than the map, both views open on the stretch with the most plants, not on the driveway, and a line says to swipe for the rest.
 - No model call and no cost.
 
 ## Limits

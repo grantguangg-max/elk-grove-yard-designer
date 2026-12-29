@@ -1384,4 +1384,4 @@ body.pros .nav .pill { background: var(--green); }
 .pm-form .primary { display: block; margin-top: 14px; }
 .pm-form .form-status:empty { display: none; }
 @media (max-width: 700px) { .pm-side { grid-template-columns: 1fr; } .pm-spot { grid-template-columns: 1fr 1fr; } }
-@media print { .pm-form, .pm-change { display: none !important; } .pm-scroll { overflow: visible; } .pm-scroll svg { min-width: 0; max-height: 5.4in; } .pm-sheet { display: block; width: auto; margin: 0; padding: 0; border: 0; } .pm-side { grid-template-columns: 1.3fr 1fr; } }
+@media print { .pm-form, .pm-change, .pm-swipe { display: none !important; } .pm-scroll { overflow: visible; } .pm-scroll svg { min-width: 0; max-height: 5.4in; } .pm-sheet { display: block; width: auto; margin: 0; padding: 0; border: 0; } .pm-side { grid-template-columns: 1.3fr 1fr; } }
