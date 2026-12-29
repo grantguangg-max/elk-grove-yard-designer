@@ -71,7 +71,7 @@ Sago palm|Cycas revoluta|sago|P|shrub|sun-part|4x5|E|stiff glossy fronds|-|-|-|T
 # --- water-wise shrubs ---
 Howard McMinn manzanita|Arctostaphylos densiflora 'Howard McMinn'|manzanita|W|shrub|sun|6x7|E|small glossy green|1-3 pale pink bells|-|1-12 red-brown bark|?|-|LO|Arctostaphylos densiflora and ssp. and cvs.
 Sunset manzanita|Arctostaphylos 'Sunset'|manzanita|W|shrub|sun|5x6|E|green, coppery new growth|1-3 white-pink bells|-|1-12 red-brown bark|?|-|LO|Arctostaphylos 'Sunset'
-John Dourley manzanita|Arctostaphylos 'John Dourley'|manzanita|W|shrub|sun-part|3x6|E|blue-green, coppery new growth|1-3 pink bells|-|4-5 reddish berries|?|-|LO|Arctostaphylos 'John Dourley'
+John Dourley manzanita|Arctostaphylos 'John Dourley'|manzanita,manzanita john dourley|W|shrub|sun-part|3x6|E|blue-green, coppery new growth|1-3 pink bells|-|4-5 reddish berries|?|-|LO|Arctostaphylos 'John Dourley'
 Pacific Mist manzanita|Arctostaphylos 'Pacific Mist'|manzanita|W|groundcover|sun|2x8|E|gray-green|2-3 few white bells|-|1-12 red-brown stems|?|-|M|Arctostaphylos 'Pacific Mist'
 Emerald Carpet manzanita|Arctostaphylos 'Emerald Carpet'|manzanita|W|groundcover|sun-part|1x6|E|bright green|2-3 small pink bells|-|-|?|-|M|Arctostaphylos 'Emerald Carpet'
 Ray Hartman ceanothus|Ceanothus 'Ray Hartman'|California lilac,ceanothus|W|shrub|sun|15x15|E|large glossy green|3-4 blue|-|-|?|-|LO|Ceanothus 'Ray Hartman'
@@ -84,7 +84,7 @@ Toyon|Heteromeles arbutifolia|Christmas berry,California holly|W|shrub|sun-part|
 Coffeeberry|Frangula californica 'Eve Case'|Eve Case coffeeberry|W|shrub|sun-part|6x6|E|glossy dark green|-|-|8-10 red-to-black berries|?|-|LO|Frangula californica ssp. and cvs.
 Cleveland sage|Salvia clevelandii|Allen Chickering sage,Winnifred Gilman sage|W|shrub|sun|4x5|E|gray-green aromatic|5-6 lavender-blue whorls|-|7-10 dry seed whorls on stems|?|-|LO|Salvia clevelandii ssp., cvs. and hybrids
 Autumn sage|Salvia greggii|Texas sage,salvia greggii|W|shrub|sun|3x3|E|small green|4-11 red, pink or white|-|-|?|-|LO|Salvia greggii ssp., cvs. and hybrids
-Hot Lips sage|Salvia microphylla 'Hot Lips'|hot lips salvia|W|shrub|sun-part|3x4|E|small green|4-11 red and white|-|-|?|-|LO|Salvia microphylla ssp. and cvs.
+Hot Lips sage|Salvia microphylla 'Hot Lips'|hot lips salvia,salvia hot lips|W|shrub|sun-part|3x4|E|small green|4-11 red and white|-|-|?|-|LO|Salvia microphylla ssp. and cvs.
 Mexican bush sage|Salvia leucantha|Mexican sage|W|shrub|sun|4x5|WD|gray-green|8-12 purple velvet spikes|-|-|?|-|LO|Salvia leucantha ssp. and cvs.
 Black sage|Salvia mellifera|-|W|shrub|sun|4x5|E|dark green|4-5 pale blue|-|6-10 dry seed whorls|?|-|VL|Salvia mellifera ssp. and cvs.
 White sage|Salvia apiana|-|W|shrub|sun|4x5|E|silvery white|4-6 white spikes|-|-|?|-|LO|Salvia apiana
@@ -107,7 +107,7 @@ Bush germander|Teucrium fruticans|germander|W|shrub|sun|5x6|E|silver-gray|3-6 pa
 Wall germander|Teucrium chamaedrys|germander|W|perennial|sun|1x2|E|glossy green|6-8 rose-purple|-|-|?|-|LO|Teucrium chamaedrys ssp. and cvs.
 Texas ranger|Leucophyllum frutescens|Texas sage,cenizo|W|shrub|sun|6x6|E|silver-gray|7-9 lavender-pink|-|-|?|-|LO|Leucophyllum spp. and cvs.
 Jerusalem sage|Phlomis fruticosa|phlomis|W|shrub|sun|4x4|E|woolly gray-green|5-7 yellow whorls|-|8-12 brown seed whorls|?|-|LO|Phlomis fruticosa
-Little John bottlebrush|Callistemon 'Little John'|bottlebrush|W|shrub|sun|3x5|E|blue-green|3-6 red brushes|-|-|S|-|LO|Callistemon 'Little John'
+Little John bottlebrush|Callistemon 'Little John'|bottlebrush,bottlebrush little john|W|shrub|sun|3x5|E|blue-green|3-6 red brushes|-|-|S|-|LO|Callistemon 'Little John'
 Grevillea|Grevillea 'Noellii'|-|W|shrub|sun|4x5|E|needle-like green|2-5 pink-red|-|-|?|-|LO|Grevillea spp. and cvs.
 Coast rosemary|Westringia fruticosa|westringia|W|shrub|sun|5x6|E|gray-green|3-9 small white|-|-|?|-|LO|Westringia fruticosa and hybrids and cvs.
 New Zealand flax|Phormium tenax|phormium|W|perennial|sun|5x4|E|bronze, red or striped blades|-|-|-|?|-|LO|Phormium tenax
@@ -149,13 +149,14 @@ Yucca|Yucca filamentosa|Adam's needle|W|succulent|sun|3x3|E|green sword leaves|6
 # --- perennials ---
 California fuchsia|Epilobium canum|zauschneria,hummingbird trumpet|W|perennial|sun|2x3|WD|gray-green|8-10 scarlet trumpets|-|-|?|-|LO|Epilobium (Zauschneria) spp. and cvs.
 Common yarrow|Achillea millefolium|yarrow|W|perennial|sun|2x2|E|ferny green|4-7 white or pink flat heads|-|8-10 brown dry flower heads|T|-|LO|Achillea millefolium
-Moonshine yarrow|Achillea 'Moonshine'|yarrow|W|perennial|sun|2x2|E|ferny silver|5-8 yellow flat heads|-|-|T|-|LO|Achillea 'Moonshine'
-Margarita BOP penstemon|Penstemon heterophyllus 'Margarita BOP'|penstemon,beardtongue|W|perennial|sun|2x2|E|narrow green|4-6 blue-purple|-|-|?|-|LO|Penstemon heterophyllus 'Margarita BOP'
+Moonshine yarrow|Achillea 'Moonshine'|yarrow,yarrow moonshine|W|perennial|sun|2x2|E|ferny silver|5-8 yellow flat heads|-|-|T|-|LO|Achillea 'Moonshine'
+Margarita BOP penstemon|Penstemon heterophyllus 'Margarita BOP'|penstemon,beardtongue,penstemon margarita bop|W|perennial|sun|2x2|E|narrow green|4-6 blue-purple|-|-|?|-|LO|Penstemon heterophyllus 'Margarita BOP'
 Red Rocks penstemon|Penstemon x mexicali 'Red Rocks'|penstemon,beardtongue|W|perennial|sun|2x2|E|green|5-10 rose-pink|-|-|?|-|LO|Penstemon x mexicali and cvs.
-Gaura|Oenothera lindheimeri|whirling butterflies|W|perennial|sun|3x3|WD|green|5-10 white or pink|-|-|?|-|LO|Gaura lindheimeri ssp. and cvs.
+Gaura|Oenothera lindheimeri|whirling butterflies,white gaura|W|perennial|sun|3x3|WD|green|5-10 white or pink|-|-|?|-|LO|Gaura lindheimeri ssp. and cvs.
 Blanket flower|Gaillardia x grandiflora|gaillardia|W|perennial|sun|2x2|WD|gray-green|5-10 red and yellow daisies|-|-|?|-|LO|Gaillardia x grandiflora ssp. and cvs.
 Coreopsis|Coreopsis grandiflora|tickseed|W|perennial|sun|2x2|WD|green|5-8 golden yellow|-|-|S|-|M|Coreopsis grandiflora
-Walker's Low catmint|Nepeta x faassenii 'Walker's Low'|catmint,nepeta|W|perennial|sun|2x3|WD|gray-green|4-9 lavender-blue|-|-|T|-|LO|Nepeta x faassenii
+Lanceleaf coreopsis|Coreopsis lanceolata|lanceleaf tickseed|W|perennial|sun|2x2|WD|green|4-6 golden yellow|-|-|S|-|LO|Coreopsis lanceolata
+Walker's Low catmint|Nepeta x faassenii 'Walker's Low'|catmint,nepeta,catmint walker's low|W|perennial|sun|2x3|WD|gray-green|4-9 lavender-blue|-|-|T|-|LO|Nepeta x faassenii
 Kangaroo paw|Anigozanthos flavidus|-|W|perennial|sun|3x2|E|strappy green|4-8 red, orange or yellow|-|-|?|-|LO|Anigozanthos flavidus
 Society garlic|Tulbaghia violacea|-|W|perennial|sun|2x2|E|gray-green grassy|4-10 lavender clusters|-|-|?|-|LO|Tulbaghia violacea
 Lamb's ear|Stachys byzantina|-|W|perennial|sun|1x2|E|woolly silver|5-6 purple spikes|-|-|?|-|LO|Stachys byzantina
@@ -189,8 +190,9 @@ Mexican evening primrose|Oenothera speciosa|pink evening primrose|W|groundcover|
 # --- grasses ---
 Deer grass|Muhlenbergia rigens|deergrass|W|grass|sun|4x4|E|fine gray-green|8-10 tan flower spikes|-|9-2 tan spikes|?|-|LO|Muhlenbergia rigens
 California fescue|Festuca californica|-|W|grass|part|2x2|E|blue-green|5-6 tan|-|-|?|-|LO|Festuca californica ssp. and cvs.
-Blue grama|Bouteloua gracilis 'Blonde Ambition'|blonde ambition|W|grass|sun|2x2|WD|blue-green|7-9 chartreuse eyelash flags|-|10-2 blonde seed flags|?|-|LO|Bouteloua gracilis and ssp. and cvs.
+Blue grama|Bouteloua gracilis 'Blonde Ambition'|blonde ambition,blonde ambition blue grama grass|W|grass|sun|2x2|WD|blue-green|7-9 chartreuse eyelash flags|-|10-2 blonde seed flags|?|-|LO|Bouteloua gracilis and ssp. and cvs.
 Breeze dwarf mat rush|Lomandra longifolia 'Breeze'|lomandra|W|grass|sun-part|3x3|E|fine green|3-4 small yellow|-|-|?|-|M|Lomandra longifolia 'LM300' (Breeze)
+Katrinus Deluxe mat rush|Lomandra longifolia 'Katrinus Deluxe'|katrinus lomandra,lomandra katrinus deluxe|W|grass|sun-part|3.5x3.5|E|fine bright green|4-10 golden yellow|-|-|?|-|LO|Lomandra longifolia 'Katrinus Deluxe'
 Purple needlegrass|Stipa pulchra|nassella|W|grass|sun|2x2|SD|green|3-5 purple awns|-|-|?|-|VL|Stipa pulchra (Nassella pulchra)
 Blue fescue|Festuca glauca|-|W|grass|sun|1x1|E|icy blue|5-6 tan spikes|-|-|?|-|LO|Festuca glauca ssp. and cvs.
 Blue oat grass|Helictotrichon sempervirens|-|W|grass|sun|2x2|E|steel blue|6-7 tan spikes|-|-|?|-|LO|Helictotrichon sempervirens and cvs.
@@ -247,6 +249,7 @@ Podocarpus|Podocarpus macrophyllus|yew pine|K|shrub|sun-part|15x6|E|narrow dark 
 Holly|Ilex aquifolium|-|K|shrub|sun-part|15x10|E|spiny glossy green|-|-|11-2 red berries|T|limited|M|Ilex aquifolium
 Loropetalum|Loropetalum chinense var. rubrum|fringe flower|P|shrub|sun-part|5x5|E|burgundy|2-4 hot pink fringe|-|-|?|-|M|Loropetalum chinense and cvs.
 Glossy abelia|Abelia x grandiflora|abelia|P|shrub|sun-part|5x5|E|glossy green, bronze in winter|6-10 white-pink|-|-|?|-|M|Abelia x grandiflora ssp. and cvs.
+Sunshine Daydream abelia|Abelia x grandiflora 'Abelops'|variegated abelia,abelia sunshine daydream|W|shrub|sun-part|4x4|E|variegated green, cream and pink|7-10 pale pink|-|-|?|-|LO|Abelia x grandiflora 'Abelops' Sunshine Daydream
 Escallonia|Escallonia x exoniensis|-|P|shrub|sun|6x6|E|glossy green|5-9 pink|-|-|?|-|M|Escallonia spp. and cvs.
 Euonymus|Euonymus japonicus|-|P|shrub|sun-part|8x5|E|glossy green or variegated|-|-|-|T|-|LO|Euonymus japonicus
 Laurustinus|Viburnum tinus|viburnum|P|shrub|sun-part|8x6|E|dark green|12-3 white clusters|-|3-5 metallic blue berries|?|-|M|Viburnum tinus
