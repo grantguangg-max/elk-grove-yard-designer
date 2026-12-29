@@ -178,6 +178,27 @@ def test_designs_without_an_area_work_as_before(design):  # noqa: F811
     assert design["calls"]["renders"][0]["extra"] == []
 
 
+@pytest.mark.parametrize("low,high", [(100, 120), (4000, 5000)])
+def test_a_front_yard_with_a_garage_and_a_saved_size_gets_its_outline(sent, monkeypatch, low, high):  # noqa: F811
+    """v28.2.1: the database returns the photo check's numbers as Decimal, and the answer broke for most front yards."""
+    upload = guest_call("POST /api/uploads", {"agree": True})
+    cookies, key = [upload["cookies"][0].split(";")[0]], body_of(upload)["key"]
+    boto3.client("s3", region_name=REGION).put_object(Bucket=BUCKET, Key=key, Body=make_jpeg(), ContentType="image/jpeg")
+    photo_id = body_of(guest_call("POST /api/photos/check", {"key": key}, cookies=cookies))["photoId"]
+    table().update_item(Key={"pk": f"PHOTO#{photo_id}"}, UpdateExpression="SET #c.prefill = :p, #s = :s",
+                        ExpressionAttributeNames={"#c": "check", "#s": "size"},
+                        ExpressionAttributeValues={":p": {"area": "front", "sqft_low": low, "sqft_high": high}, ":s": "1536x1152"})
+    monkeypatch.setattr(gemini, "segment_yard", lambda photo, timeout=22: [
+        {"box_2d": [609, 21, 696, 651], "mask": [[609, 21], [609, 401], [616, 560], [696, 651], [696, 31]], "label": "front bed", "kind": "area"},
+        {"box_2d": [712, 0, 748, 653], "mask": [[714, 0], [712, 334], [717, 653], [748, 626], [748, 0]], "label": "parkway strip", "kind": "area"},
+        {"box_2d": [471, 587, 617, 831], "mask": [], "label": "garage door", "kind": "garage_door"}])
+    for _ in ("fresh", "saved"):
+        got = guest_call("POST /api/photos/{id}/area", {}, cookies=cookies, path={"id": photo_id})
+        assert got["statusCode"] == 200 and len(body_of(got)["areas"]) == 2
+        size = body_of(got)["sqft"]
+        assert size == [low, high] if low == 100 else 300 < size[0] < size[1] < 1500
+
+
 def test_segment_yard_parses_the_json_answer(monkeypatch):
     sent_body = {}
 
