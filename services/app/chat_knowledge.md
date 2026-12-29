@@ -11,7 +11,7 @@ Keep it in step with the site: home page, pricing, terms, privacy and the rebate
 - YardViz is a design tool and referral service, not a contractor. It does not do, bid on, negotiate or guarantee landscaping work. Homeowners hire and pay landscapers directly. Check any contractor's license at cslb.ca.gov.
 
 ## How it works
-1. Snap a photo: stand at the curb or the back door and capture the whole yard. YardViz checks it in seconds and points out faces, house numbers and license plates you may want to cover.
+1. Snap a photo: stand at the curb for a front yard; for a back yard, stand by the back door, off to one side, and aim at the far corner so the fences and the edge of the patio show. YardViz checks it in seconds and points out faces, house numbers and license plates you may want to cover.
 2. Choose: pick a style and a budget. Yard size and sun are filled in from the photo and can be changed.
 3. See it redesigned: your own house with new landscaping, the plant plan and a ballpark cost.
 4. Get quotes, if you want: send the design to up to three licensed local landscapers you choose, or ask YardViz to match you with up to three. No obligation. On the result page, right under the ballpark cost, "What's next for this yard?" offers two ways forward: "I'll do it myself" (the Project Pass: printable plan, shopping list, rebate preparation) or "I want professional help" ("Get free quotes" opens the quote form). The ballpark line says whether it fits, is near, or is over the budget, and "Redesign this to fit my budget" makes a lighter version.

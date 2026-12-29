@@ -83,7 +83,7 @@ def test_every_back_yard_has_a_reason_to_walk_out_without_unpriced_furniture(mon
 
 def test_a_second_place_to_sit_needs_room_and_a_request():
     assert options.BACK_SEAT_FAR in options.back_lines(back(800, features=["patio_seating"]))
-    small = options.back_lines(back(300, features=["patio_seating"]))
+    small = options.back_lines(back(200, features=["patio_seating"]))
     assert options.BACK_SEAT_NEAR in small and options.BACK_SEAT_FAR not in small
     fire = options.back_lines(back(800, features=["fire_pit"]))
     assert options.BACK_FIRE in fire and options.BACK_SHADE in fire and not any("Add no furniture" in x for x in fire)
@@ -92,3 +92,13 @@ def test_a_second_place_to_sit_needs_room_and_a_request():
 
 def test_play_stays_in_view_of_the_house():
     assert options.BACK_PLAY in options.back_lines(back(uses=["kids_play"])) and options.BACK_PLAY not in options.back_lines(back())
+
+
+def test_a_photo_taken_from_the_back_door_gets_no_house(monkeypatch):
+    out = worker.gemini_instruction(back(), {"photo_view": "from_house"})
+    assert options.BACK_VIEWS["from_house"] in out and "the garage and its door" not in out and "the fences, gates and walls" in out
+    assert "toward the back of the house" not in out
+    assert options.BACK_VIEWS["to_house"] in worker.gemini_instruction(back(), {"photo_view": "to_house"})
+    assert not any(v in worker.gemini_instruction(back(), {}) for v in options.BACK_VIEWS.values())
+    assert '"photo_view"' in plan_question(monkeypatch, back())
+    assert '"photo_view"' not in plan_question(monkeypatch, options.validate_prefs({"area": "front", "style": "california_native", "sqft": 800}))

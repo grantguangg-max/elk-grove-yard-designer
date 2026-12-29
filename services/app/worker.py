@@ -38,7 +38,7 @@ import plan as plan_extras
 import plants as plant_list
 import trees
 from common import client, log, now, table
-from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
+from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
                      without_lawn)
@@ -699,6 +699,9 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         'front door to the driveway and never reach the sidewalk. Never the lawn or bare ground that will change. Then the sidewalk, curb and '
         'street, fences, vehicles and neighboring houses, and the homeowner\'s keep items. Only what you can clearly '
         'see: leave out counts and details you are not sure of (e.g. "the narrow concrete path along the house from the front walk to the driveway").\n'
+        + ('"photo_view": "from_house" if this photo was taken at the house looking out over the yard, "to_house" if it looks toward the '
+           'back of the house. For "from_house", "preserve" starts with the fences and the patio instead of the house.\n'
+           if path_kind(prefs) == "back" else "") +
         '"change_area": one phrase that starts with "only" and names the ground to redo by landmarks (e.g. "only the '
         'two dry lawn areas on each side of the front walk, and the strip in front of the sidewalk").\n'
         '"picture": 70 to 130 words for the artist who draws the finished yard. Go area by area with the same places '
@@ -848,6 +851,9 @@ STANDARD_KEEP = [
     "the driveway, and every walk, landing and step to the front door, at their full width",
     "the full width of the public sidewalk, the curb and the street",
 ]
+# v28: a back yard photographed from the back door. Naming a house, a garage and a street there invites drawing them.
+BACK_KEEP = ["the fences, gates and walls", "the patio, deck, steps and every walk, at their full size", "every existing tree and its shade",
+             "everything beyond the fences"]
 # Always last: what a plan most often forgets.
 ALSO_KEEP = ("every other fixed thing in the photo, such as an open garage and what is in it, paving, fences, walls, "
              "vehicles, utility boxes, meters, and neighboring houses and yards")
@@ -913,7 +919,8 @@ def kept_things(prefs, plan, plants):
     screening = [_phrase(x, 120) for x in as_list(plan.get("screening_plants")) if _phrase(x)][:4]
     keep = [_phrase(x, 60) for x in (plants or {}).get("keep") or []][:8]
     walks = [_phrase(x, 60) for x in (plants or {}).get("walks") or []][:4]
-    out = named if len(named) >= 3 else named + STANDARD_KEEP
+    standard = STANDARD_KEEP if plan.get("photo_view") != "from_house" else BACK_KEEP
+    out = named if len(named) >= 3 else named + standard
     if keep:
         out.append("these plants, the same ones even where they look dry or untidy (at the same size and shape: not trimmed, removed, "
                    "replaced or moved): " + ", ".join(keep))
@@ -953,7 +960,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         ground.append(lawn_line(prefs))
     ground += side_lines(prefs) + [line.lstrip("- ") for line in plant_lines({"replace": (plants or {}).get("replace")})]
     if area == "back" or path_kind(prefs) == "back":
-        ground.append(BACK_RULE)
+        ground += [BACK_RULE] + ([BACK_VIEWS[plan["photo_view"]]] if plan.get("photo_view") in BACK_VIEWS else [])
     if prefs.get("curb_strip") is False:
         ground.append(NO_CURB_STRIP)
     elif prefs.get("curb_strip"):
@@ -1074,7 +1081,9 @@ def review(photo, image, prefs, plan=None, plants=None):
         '"redesign_house": the same inventory for the redesign.\n'
         '"house_preserved": true only if the two inventories match and every window and door has the same '
         'size, position and number of panes, and the roofline, walls, porch, columns, trim and colors match. '
-        'Added shutters, a changed floor or a moved window means false.\n'
+        'Added shutters, a changed floor or a moved window means false.'
+        + (' If the original shows no house of this home, true when the redesign shows none either.' if path_kind(prefs) == "back" else "")
+        + '\n'
         '"garage_preserved": true if the garage (its door, or the open doorway and what is inside it) is in the '
         'same place and size, and the driveway still runs into it with nothing planted, built or placed in front '
         'of it. True if there is no garage in the original.\n'

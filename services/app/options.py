@@ -207,7 +207,7 @@ CURB_RULE = ("If the planting strip between the sidewalk and the curb changes, k
 PLANT_THE_STRIP = ("The planting strip between the sidewalk and the curb, on both sides of the driveway: repeat two of the "
                    "low plants from the beds in drifts along its whole length, under 18 inches tall, in the same mulch.")
 # v26: four backyards came out as front yards, with a path to the door and a bed on each side of it.
-BACK_RULE = ("This is a private backyard, seen from the yard toward the back of the house. Arrange it as a place to be "
+BACK_RULE = ("This is a private backyard. Arrange it as a place to be "
              "outside, around an open middle, with the planting along the fences and edges. The open middle is finished ground "
              "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
              "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
@@ -219,12 +219,19 @@ BACK_RULE = ("This is a private backyard, seen from the yard toward the back of 
              "not mirror images. Only low plants near an AC unit or electrical box, never a tree or shrub in front of one.")
 # v28 (ADR-0043): what garden designers and extension services say about living space. The everyday table belongs by the door;
 # something farther out gives people a reason to walk into the yard. A second place to sit needs room and is only drawn (and
-# priced) when it was asked for. ROOMY is our own number: 10 by 10 ft for four chairs and a short path are a third of it.
-ROOMY = 500
+# priced) when it was asked for. ROOMY is our own number: 10 by 10 ft for four chairs is a third of it.
+ROOMY = 300
+# The site asks for a photo from the back door, and those show no house: both views have to work.
+BACK_VIEWS = {
+    "to_house": "The photo looks from the yard toward the back of the house, so the far end of the yard is the front of the picture.",
+    "from_house": "The photo looks out from the house, so the far end of the yard is at the back of the picture. No house of this "
+                  "home is visible, or only its edge: draw none.",
+}
 BACK_REACH = ("Give people a reason to walk out into the yard instead of stopping at the door: the focal point stands well away from "
-              "the house, to one side along a fence or in a corner, seen from the back door, and the open middle leads to it. In a "
-              "photo that shows the house, the far part of the yard is the front of the picture, so keep it low enough to see the "
-              "house and the patio behind it.")
+              "the house, to one side along a fence or in a corner, seen from the back door, and the open middle leads to it. First "
+              "see where the photo was taken. If it looks out from the house, the far end is at the back of the picture. If it looks "
+              "toward the house, the far end is the front of the picture: keep it low and to one side there, so the house and the patio "
+              "are seen behind it.")
 BACK_SEAT_FAR = ("Seating was asked for. A patio or deck by the back door that is big enough for a table is the everyday dining spot and "
                  "stays as it is; the new seating is then a second, smaller spot farther out, about 10 by 10 ft, beside the focal "
                  "point and along a fence, reached over the open middle or by the path if one was asked for. With no such patio, or only a small landing, the new patio goes right outside the back "

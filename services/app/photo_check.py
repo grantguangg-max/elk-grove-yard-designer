@@ -81,7 +81,7 @@ QUESTION = """Look at this photo and return one JSON object with exactly these k
 "obstruction": short phrase if something big blocks the view (a car, a trash bin, a person), else "".
 "garage_open": true if a garage door is open.
 "sun_guess": "full_sun", "part_shade", "shade" or "unsure", judged from shadows, trees and structures.
-"yard_width_ft", "yard_depth_ft": numbers, the ground you could landscape measured as one rectangle: how wide it is, left to right, on this lot only, and how deep, from the house wall to the sidewalk (or to the curb if there is no sidewalk). Measure against things of known size: a two-car garage door is 16 ft wide, a one-car door 8 to 9 ft, a front door 3 ft wide and 7 ft tall, a sidewalk 4 to 5 ft. Photos stretch depth: a front yard that looks deep is usually 15 to 25 ft.
+"yard_width_ft", "yard_depth_ft": numbers, the ground you could landscape measured as one rectangle: how wide it is, left to right, on this lot only, and how deep, from the house wall to the sidewalk (or to the curb if there is no sidewalk). In a back yard: how deep from the house or patio to the back fence; if the photo looks toward the house, from the house to where the photo was taken. Measure against things of known size: a two-car garage door is 16 ft wide, a one-car door 8 to 9 ft, a front door 3 ft wide and 7 ft tall, a sidewalk 4 to 5 ft. Photos stretch depth: a front yard that looks deep is usually 15 to 25 ft.
 "yard_share": number 0-1, how much of that rectangle is lawn, beds or bare soil, leaving out the driveway, walks, patio and porch.
 "strip_sqft": whole number, the planting strip between the sidewalk and the curb if there is one, else 0.
 "sqft_confidence": "low", "medium" or "high".
@@ -157,7 +157,9 @@ def decide(answer):
     elif answer.get("lighting") == "harsh":
         warnings.append("Strong shadows can confuse the design. Morning or late-afternoon light works best.")
     if answer.get("framing") in ("partial", "poor"):
-        warnings.append("Part of the yard looks cut off. Stand farther back to fit the whole area.")
+        warnings.append("Part of the yard looks cut off. Stand by the back door, off to one side, and aim at the far corner."
+                        if answer.get("area_guess") == "back" else
+                        "Part of the yard looks cut off. Stand farther back to fit the whole area.")
     if answer.get("garage_open"):
         warnings.append("Your garage door is open. Close it and retake the photo: designs come out better, "
                         "and your photo won't show what's inside.")
