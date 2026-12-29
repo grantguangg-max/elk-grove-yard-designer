@@ -12,4 +12,8 @@ in the picture, and it scored 97.
 - Lights, artificial turf and drip lines are not checked: too small, too much like lawn, or under the mulch.
 - No answer about a feature counts as seen.
 
+Also changed: the size. Since ADR-0043 the photo check's size wins when the outline measures more than 1.5 times as much, because outlines ran on
+next door. Outlines that were cut at the lot line (ADR-0045) now keep their measured size: the same live yard measured 790 sq ft, the founder
+typed 800, and the page offered 270 to 360. One yard only.
+
 Not tried on a real picture yet. A picture that would have passed can now take a second or third drawing.
