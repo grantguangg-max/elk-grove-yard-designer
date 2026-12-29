@@ -1381,7 +1381,8 @@
   // The suggestion (areas and plants) is fetched once per photo; the server keeps it too.
   // One request per photo, shared by everyone who asks while it's on its way (v23).
   function loadSuggestion(photoId) {
-    if (state.suggestion && state.suggestionFor === photoId) { return Promise.resolve(state.suggestion); }
+    // An answer without any area isn't kept: after one failure the button never asked again.
+    if (state.suggestion && state.suggestionFor === photoId && state.suggestion.areas.length) { return Promise.resolve(state.suggestion); }
     if (state.suggestionPending && state.pendingFor === photoId) { return state.suggestionPending; }
     state.pendingFor = photoId;
     state.suggestionPending = api("/api/photos/" + photoId + "/area", { method: "POST", body: {} }).then(function (result) {
