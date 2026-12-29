@@ -99,6 +99,12 @@
     function away(row, x) { var end = near(x); row = clamp(row, foot, end); return y.D * (1 / (foot - eye) - 1 / (row - eye)) / (1 / (foot - eye) - 1 / (end - eye)); }
     var path = y.paving.filter(function (v) { return v.name === "Walk"; })[0], drive = y.paving.filter(function (v) { return v.name === "Driveway"; })[0];
     // Left and right are counted from the walk, else from the garage: both are in the picture and in the measurements.
+    // A walk box much wider than the measured walk has a branch to the driveway in it. Then only its edge away from the driveway counts.
+    if (path && walk) {
+      var px = scale(Math.max(walk.bottom, foot)) * path.w, over = walk.wide / px;
+      if (over > 1.6 && !drive) { walk = null; }
+      else if (over > 1.6) { walk = { bottom: walk.bottom, x: walk.x + (drive.x ? -1 : 1) * (walk.wide - px) / 2 }; }
+    }
     var shift = path && walk ? path.x + path.w / 2 - across(walk.x, clamp(walk.bottom, foot, edge)) : path && door ? path.x + path.w / 2 - across(door.x, Math.max(door.bottom, eye + (foot - eye) / 2))
       : drive && garage ? drive.x + drive.w / 2 - across(garage.x, garage.bottom) : y.W / 2;
     function spot(x, bottom, w) {
@@ -110,8 +116,8 @@
     var spots = plants.map(function (pl) {
       var tree = pl.look && pl.look.kind === "tree", w = pl.container === "seed" ? 2.5 : Number(pl.mature_width_ft) || 2, out = [];
       things.filter(function (t) { return t.kind === "plant" && t.name === pl.name; }).forEach(function (t) {
-        // Much taller than this plant gets: an old shrub that was taken for it.
-        var tall = pl.look && pl.look.height; if (tall && (t.bottom - t.top) / scale(Math.max(t.bottom, foot)) > tall * 1.8 + 1) { return; }
+        // Much taller than this plant gets: an old shrub that was taken for it. A low drift looks tall because it runs back, so low plants aren't checked.
+        var tall = pl.look && pl.look.height; if (tall >= 3 && (t.bottom - t.top) / scale(Math.max(t.bottom, foot)) > tall * 1.8 + 1) { return; }
         // A drift of the same plant is one box: a spot for every plant that would stand in it.
         var n = tree ? 1 : clamp(Math.round(t.wide / scale(Math.max(t.bottom, foot)) / w), 1, 6);
         for (var i = 0; i < n; i += 1) { out.push(spot(t.x + t.wide * ((i + 0.5) / n - 0.5), t.bottom, tree ? 0 : w)); }
@@ -119,11 +125,18 @@
       // Next door, or on the other side of the driveway, where the form has no bed.
       return out.filter(function (o) { var on = drive && o.x > drive.x + (drive.x ? 2 : -1) && o.x < drive.x + drive.w - (drive.x ? -1 : 2); return o.x > -2 && o.x < y.W + 2 && !on; }).map(function (o) { o.x = clamp(o.x, 0, y.W); return o; });
     });
-    // What gets built takes ground too. Walls are drawn along the sidewalk, 1.5 ft deep.
+    // What gets built takes ground too. Walls are drawn along the sidewalk, 1.5 ft deep. Nothing is built across the walk or the driveway: it moves into the nearest bed and gets shorter if it has to.
+    function settle(o) {
+      var bed = y.beds.filter(function (b) { return !b.strip && b.w >= 2.5; }).sort(function (a, b) { return gap(o, a) - gap(o, b); })[0]; if (!bed || gap(o, bed) > 4) { return null; }
+      if (o.half) { o.half = Math.min(o.half, bed.w / 2 - 0.75); } else { o.w = Math.min(o.w, bed.w, bed.h); }
+      var half = o.w / 2 + (o.half || 0); o.x = clamp(o.x, bed.x + half, bed.x + bed.w - half); o.y = clamp(o.y, bed.y + o.w / 2, bed.y + bed.h - o.w / 2);
+      return y.spots.some(function (s) { return dist(o, s) < (s.w + o.w) / 2 - 0.5 && s.kind === "flat"; }) ? null : o;      // typed in as something that stays: drawn once
+    }
+    function gap(o, b) { return Math.max(0, b.x - o.x, o.x - b.x - b.w) + Math.max(0, b.y - o.y, o.y - b.y - b.h); }
     var built = things.filter(function (t) { return BUILT[t.kind]; }).map(function (t) {
       var most = BUILT[t.kind].most, wide = clamp(t.wide / scale(Math.max(t.bottom, foot)), 2, most), o = spot(t.x, t.bottom, t.kind === "seat_wall" ? 1.5 : wide);
       return t.kind === "seat_wall" ? { kind: t.kind, x: o.x, y: o.y, w: 1.5, half: Math.max(0, wide / 2 - 0.75) } : { kind: t.kind, x: o.x, y: o.y, w: wide };
-    }).filter(function (o) { return o.y <= y.D && y.beds.some(function (b) { return !b.strip && o.x >= b.x - 1 && o.x <= b.x + b.w + 1; }); }).slice(0, 6);
+    }).filter(function (o) { return o.y <= y.D; }).map(settle).filter(Boolean).slice(0, 6);
     return { spots: spots, built: built, rocks: things.filter(function (t) { return t.kind === "boulder"; }).map(function (t) { return spot(t.x, t.bottom, 1); }), found: spots.filter(function (l) { return l.length; }).length };
   }
 
@@ -152,7 +165,7 @@
       for (var i = 0; b.x + i * GRID <= b.x + b.w; i += 1) { for (var j = 0; j * GRID <= b.h; j += 1) { points.push({ x: b.x + i * GRID, y: b.y + j * GRID, bed: k }); } }
     });
     function free(p, r, edge, apart) {
-      var b = y.beds[p.bed], keep = r.tree ? Math.min(3, b.w / 2 - 0.25) : r.w * edge;
+      var b = y.beds[p.bed], keep = r.tree ? Math.min(3, b.w / 2 - 0.25) : Math.max(r.w * edge, b.w > r.w ? r.w / 2 - 1 : 0);       // never more than a foot over the walk
       if (p.x - b.x < keep - 1e-6 || b.x + b.w - p.x < keep - 1e-6 || b.y + b.h - p.y < Math.min(keep, b.h / 2) - (b.strip ? GRID / 2 : 0) - 1e-6) { return false; }
       if (b.strip && (r.tree || r.h > 3 || p.y - b.y < Math.min(keep, b.h / 2) - GRID / 2 - 1e-6)) { return false; }      // low plants only: drivers have to see over them
       if (!b.strip && p.y < (r.tree ? Math.min(r.w / 2, y.D / 2) : Math.max(r.w / 2, HOUSE_GAP)) - 1e-6) { return false; }
@@ -182,10 +195,14 @@
         });
       }); }
     }
+    // What the picture shows gets its room before what it doesn't.
+    if (shown) { var unseen = function (r) { return !r.tree && !(shown.spots[r.key] || []).length ? 1 : 0; }; rows.sort(function (a, b) { return (unseen(a) - unseen(b)) || (b.tree - a.tree) || (b.w - a.w) || (a.key - b.key); }); }
     // First at full spacing inside the beds. What's left may lean over an edge or touch a neighbor early, down to 85% of the spacing.
     [[0.5, 1], [0.4, 0.92], [0.3, 0.85]].forEach(function (pass) {
       rows.forEach(function (r) {
         var goal = wish(r.pl, r.tree ? 0.4 : 0.8 - 0.6 * r.h / most), near = y.paving.filter(function (p) { return p.name === goal.by; })[0];
+        // The picture shows other plants but not this one: it goes to the back, out of the way of what the picture shows.
+        if (shown && shown.found > 1 && !(shown.spots[r.key] || []).length && !goal.strip) { goal.y = 0.1; near = null; }
         var trees = placed.filter(function (q) { return q.tree; }), open = points, group = [], mine = shown && shown.spots[r.key] && shown.spots[r.key].length ? shown.spots[r.key] : null, size = r.w >= 5 ? 3 : r.w >= 3 ? 5 : 7;
         while (placed.filter(function (q) { return q.key === r.key; }).length < r.n) {
           open = open.filter(function (p) { return free(p, r, pass[0], pass[1]); });
@@ -232,7 +249,11 @@
 
   // What the plan says is on the ground, for the texture. Only a picture: nothing is worked out from it.
   function says(p) { var a = p.analysis || {}; return (a.materials || []).concat(((p.shopping || {}).materials || []).map(function (m) { return m.item; }), (a.zones || []).map(function (z) { return z.design; })).join(". ").toLowerCase(); }
-  function bedGround(t) { t = t.replace(/(gravel|granite|rock|stone) mulch/g, "$1"); return /mulch|wood chip|bark/.test(t) ? "mulch" : /(dark|black|charcoal|gray|grey)[^.,]{0,20}(gravel|rock|stone)/.test(t) ? "dark" : /gravel|pebble|river rock/.test(t) ? "gravel" : /decomposed granite/.test(t) ? "granite" : "mulch"; }
+  function bedGround(t) {
+    if (/granite mulch/.test(t) && !/bark|wood chip/.test(t)) { return "granite"; }
+    t = t.split(/[.;] /).filter(function (s) { return !/fountain|basin|water feature/.test(s); }).join(". ").replace(/(gravel|granite|rock|stone) mulch/g, "$1");       // the rock in a fountain isn't the bed's ground
+    return /mulch|wood chip|bark/.test(t) ? "mulch" : /(dark|black|charcoal|gray|grey)[^.,]{0,20}(gravel|rock|stone)/.test(t) ? "dark" : /gravel|pebble|river rock/.test(t) ? "gravel" : /decomposed granite/.test(t) ? "granite" : "mulch";
+  }
   function walkGround(t, asked) { return !asked ? "concrete" : /flagstone|natural stone/.test(t) ? "stone" : /stepping|stepper/.test(t) ? "stepping" : /paver/.test(t) ? "paver" : /decomposed granite/.test(t) ? "granite" : /gravel/.test(t) ? "gravel" : "concrete"; }
   var GROUND_NAMES = { mulch: "Bark mulch", dark: "Dark gravel", gravel: "Gravel", granite: "Decomposed granite", concrete: "Concrete", stone: "Flagstone", paver: "Pavers", stepping: "Stepping stones" };
   function has(p, feature) { return ((p.prefs || {}).features || []).indexOf(feature) >= 0 && ((p.estimate || {}).features_out || []).indexOf(feature) < 0; }
@@ -471,6 +492,7 @@
       txt.appendChild(el("span", !mapped(pl) ? (pl.container === "seed" ? (shown && shown.spots[i].length ? "Seed: scatter it around these spots" : "Seed: scatter it in the gaps") : "Not on the map. Plant it " + (pl.where || "where the plan says") + ".")
         : tree ? "Tree, " + ft(pl.mature_width_ft) + " ft wide full grown" + (pl.mature_width_ft > TREE_FT ? " (dotted ring)" : "") : ft(pl.spacing_ft || pl.mature_width_ft) + " ft apart"));
       if (out.short[i] > 0) { txt.appendChild(el("span", "Room for " + n + " of the " + pl.quantity + " on your list, so buy " + n + ".", "pl-warn")); }
+      if (n && shown && shown.found > 1 && !shown.spots[i].length) { txt.appendChild(el("span", "We didn't find it in the picture, so it's where there is room.")); }
       list.appendChild(li);
     });
     a.appendChild(list);

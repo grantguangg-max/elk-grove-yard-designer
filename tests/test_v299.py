@@ -96,7 +96,7 @@ def test_the_strip_by_the_street_counts_as_bed_without_the_driveway():
 def _map(things, plants, measured=None, extra=""):
     m = measured or {"width": 48, "depth": 26, "drive": {"side": "right", "width": 17}, "walk": {"on": True, "left": 20, "width": 4}, "lawn": {"width": 0}, "strip": {"depth": 0}, "spots": []}
     doors = [["garage_door", [389, 594, 574, 878]], ["walk", [555, 396, 629, 508]]]
-    seen = {"size": [1126, 844], "things": [{"kind": t[0], "box": t[1], **(t[2] if len(t) > 2 else {})} for t in doors + things]}
+    seen = {"size": [1126, 844], "things": [{"kind": t[0], "box": t[1], **(t[2] if len(t) > 2 else {})} for t in (doors[:1] if any(t[0] == "walk" for t in things) else doors) + things]}
     return node(f"var y = M.yard({json.dumps(m)}), plants = {json.dumps(plants)}, s = M.fromPicture(y, plants, {json.dumps(seen)}); {extra}"
                 "y.spots = y.spots.concat(s.built); console.log(JSON.stringify({ s: s, out: M.place(y, plants, s) }));")
 
@@ -128,6 +128,30 @@ def test_a_fountain_and_a_wall_take_ground():
         for b in built.values():
             half = b.get("half", 0)
             assert ((q["x"] - min(max(q["x"], b["x"] - half), b["x"] + half)) ** 2 + (q["y"] - b["y"]) ** 2) ** 0.5 >= b["w"] / 2
+
+
+@needs_node
+def test_nothing_is_built_across_the_walk_and_a_side_branch_moves_nothing():
+    """From the second test on real designs: the walk's box had the branch to the driveway in it, and a wall stood across the walk."""
+    things = [["sidewalk", [805, 0, 999, 992], {"ends": [880, 802]}], ["seat_wall", [669, 463, 792, 802]], ["fountain", [519, 307, 673, 392]]]
+    plain = _map(things, [SHRUB])["s"]["built"]
+    branch = _map([["walk", [556, 396, 629, 642]], *things], [SHRUB])["s"]["built"]
+    for built in (plain, branch):
+        assert len(built) == 2
+        for b in built:
+            half = b["w"] / 2 + b.get("half", 0)
+            assert b["x"] + half <= 20.01 or 23.99 <= b["x"] - half and b["x"] + half <= 31.01
+    assert all(abs(a["x"] - b["x"]) < 1 for a, b in zip(plain, branch))
+    assert next(b for b in plain if b["kind"] == "fountain")["x"] < 20
+
+
+@needs_node
+def test_a_low_drift_that_runs_back_is_kept_and_an_unseen_plant_goes_to_the_back():
+    poppy = {**SHRUB, "name": "Poppy", "quantity": 6, "mature_width_ft": 1, "look": {"kind": "perennial", "height": 1}}
+    got = _map([["sidewalk", [807, 0, 999, 1000]], ["plant", [560, 100, 680, 240], {"name": "Poppy"}], ["plant", [640, 260, 740, 340], {"name": "Sage"}]],
+               [poppy, SHRUB, {**SHRUB, "name": "Unseen", "quantity": 1}])
+    assert got["s"]["spots"][0] and got["s"]["spots"][2] == []
+    assert next(q for q in got["out"]["placed"] if q["key"] == 2)["y"] < 8
 
 
 def test_the_question_says_how_a_plant_looks_and_answers_may_repeat_it():

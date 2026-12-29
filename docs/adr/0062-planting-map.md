@@ -40,7 +40,7 @@ front"), the sample's made-up measurements put the walk 9 ft from the driveway i
 sage is, wasn't on the map at all.
 
 - When a Pass holder has typed measurements, the small model that outlines yards looks at the finished picture once and boxes each plant, the doors, the
-  walk, the sidewalk, the curb and boulders (`services/app/map_spots.py`). The boxes are saved with the design. It costs under a cent; at most
+  walk, the sidewalk, the curb and boulders (`services/app/map_spots.py`). The boxes are saved with the design. It costs about half a cent, about a cent from January 2027; at most
   10 a day for a person and 100 a day in total. If it fails or the quota is used, the map goes by the plan's words, as before.
 - `fromPicture()` in `web/plantmap.js` turns a box into a place: a door is about 7 ft high, which gives the scale and the eye's height; the ground between
   the house and the sidewalk is stretched to the measured depth; left and right are counted from the walk or the garage. The typed measurements still set every distance.
@@ -65,4 +65,8 @@ and 2 unclear, and some kinds in the picture were missed. One yard didn't use it
 - Boxes much taller than the plant gets, and boxes on or past the driveway, are left out. A plant without room at its spot stays on its side of the walk.
 - A fountain, seat walls, a patio and a fire pit that the design has are drawn where the picture has them and take ground from the plants. If one can't be
   placed, or the list has a second ground such as decomposed granite, the legend says so.
+- A second round on the same four yards, 1.94 cents: 47 boxes, 41 right, 1 wrong, 5 unclear, and no old shrub was taken for a new plant. All four sidewalks, the fountain and
+  both walls were found. Four kinds were still missed. It showed two faults that are fixed: low poppies were left out as "too tall", and a walk box with a side branch
+  moved everything 2.4 ft, so a wall stood across the walk. Now a wide walk box counts only with its edge away from the driveway, and nothing is built across a walk.
+- A plant that wasn't found in the picture goes to the back, and the legend says that it wasn't found.
 - Number tags look for a free spot in any direction and don't slide onto the sidewalk.
