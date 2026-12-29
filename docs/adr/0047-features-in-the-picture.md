@@ -17,5 +17,6 @@ next door. Outlines that were cut at the lot line (ADR-0045) now keep their meas
 typed 800, and the page offered 270 to 360. One yard only.
 
 Tried on 17 saved pictures, twice each, with the same answers both times. It was right about the live design (both missing). It took a fountain
-and a curved seat wall for a fire pit in two $30k+ samples, so the question now says what a fire pit is. An empty old concrete slab doesn't count as
+and a curved seat wall for a fire pit in two $30k+ samples, and saying what a fire pit is didn't help (4 of 4 answers), so that is left out again:
+next to a curved stone seat wall a missing fire pit can still go unnoticed. An empty old concrete slab doesn't count as
 somewhere to sit, which is what is wanted when seating was asked for. No saved picture has a real fire pit, and only one yard has raised beds. A picture that would have passed can now take a second or third drawing.
