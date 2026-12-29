@@ -278,16 +278,16 @@ def save_list(design, result):
     return result
 
 
-def shopping(design):
+def shopping(design, beds=None):
     """The design's shopping list, made on first use and saved. Lists saved before v24.3
     may name a plant the design keeps: it's left off here, not bought."""
     if _current(design):
         buy = set(_names(design))
         saved = design["shopping"]
-        return _sized(design, {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]})
+        return _sized(design, {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]}, beds)
     if not _names(design):
         return {"plants": [], "materials": [], "tips": []}
-    return _sized(design, save_list(design, make_list(design)))
+    return _sized(design, save_list(design, make_list(design)), beds)
 
 
 def preview(design):
@@ -308,9 +308,9 @@ def _features_out(design):
     return (design.get("estimate") or {}).get("features_out") or ()
 
 
-def _sized(design, shop):
+def _sized(design, shop, beds=None):
     """The quantities for this yard. Only the model's own answer is saved; this is worked out each time (ADR-0057)."""
-    return quantities.sized(shop, design.get("prefs") or {}, _features_out(design))
+    return quantities.sized(shop, design.get("prefs") or {}, _features_out(design), beds)
 
 
 def _num(v):
@@ -421,8 +421,14 @@ def _presign(key, filename=None):
     return client("s3").generate_presigned_url("get_object", Params=params, ExpiresIn=3600)
 
 
-def full_plan(design):
-    shop = shopping(design)
+def measured_beds(text):
+    """Square feet of beds the homeowner measured for the planting map (ADR-0062), or None when it isn't a sensible number."""
+    text = str(text or "")
+    return int(text) if text.isascii() and text.isdigit() and len(text) <= 5 and 20 <= int(text) <= 20000 else None
+
+
+def full_plan(design, beds=None):
+    shop = shopping(design, beds)
     prefs = design.get("prefs") or {}
     before = design.get("before_key") or design.get("clean_key")
     stamp = design["pk"][7:15]
