@@ -40,7 +40,7 @@ import trees
 from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE, NO_STRIP,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, SEEN_FEATURES, STYLES, all_new_ground, asked_objects, describe, lawn_line, left_out_words, loose_path, may_add_paving,
-                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line, with_feature_zones,
+                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line, with_feature_zones, feature_sizes, features_named,
                      on_this_lot, tree_seen, without_features, without_lawn, TREE_NAME)
 
 TRANSIENT = {
@@ -755,6 +755,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + chosen_block(chosen)
         + match_block(match)
         + "".join(line + "\n" for line in side_lines(prefs))
+        + "".join(line + "\n" for line in feature_sizes(prefs))
         + (f"The lawn: {lawn_line(prefs)} Say in the picture where it stays.\n" if lawn_line(prefs) else "")
         + (BACK_RULE + "\n" + "".join(line + "\n" for line in back_lines(prefs)) if path_kind(prefs) == "back" else "")
         + yard_block(yard, path_kind(prefs) == "front", asked, prefs.get("side_walk"))
@@ -1188,9 +1189,8 @@ def review(photo, image, prefs, plan=None, plants=None):
         # v26.7: it wasn't told, and took the path that was asked for as a strange strip on the ground.
         + (f"The homeowner asked for a new path, so it is meant to be there: {path}. It is not a fault, not an added object and "
            "not a change to the paving.\n" if path else "") +
-        ("The homeowner asked for low stone seat walls. They are meant to be there, and one that stands in a bed beside a walk doesn't block it.\n"
+        ("If you see a low stone seat wall in a bed beside a walk: the homeowner asked for those, and it doesn't block the walk.\n"
          if "seat_walls" in (prefs.get("features") or []) else "") +
-        ("The homeowner asked for one fountain, so it is meant to be there.\n" if "fountain" in (prefs.get("features") or []) else "") +
         "First count what you see on the house in each image, then compare area by area. Return one JSON "
         "object with exactly these keys:\n"
         '"original_house": short inventory of the original: floors, windows per floor, doors, garage (door '
@@ -1310,8 +1310,10 @@ def with_look(r, seen, prefs):
         r["walk_replaced"] = True
     if str(seen.get("next_door")).lower().strip() == "changed":
         r["next_door_changed"] = True
-    if features_missing(seen, prefs):
-        r["features_missing"] = features_missing(seen, prefs)
+    # v29: the open question left out a wall or a fountain that was there in 6 of 6 drawings, and the reviewer named it each time.
+    missing = [f for f in features_missing(seen, prefs) if f not in (r.get("features_named") or [])]
+    if missing:
+        r["features_missing"] = missing
     if isinstance(seen.get("new_tree"), bool):
         r["new_tree_seen"] = seen["new_tree"]
     built = [str(x)[:60] for x in as_list(seen.get("missing")) if BUILT.search(str(x))]
@@ -1386,7 +1388,7 @@ def settle_objects(r, prefs, plan=None):
     if not isinstance(r, dict) or isinstance(r.get("added_objects"), (bool, type(None))):
         return r
     names = truly_added(as_list(r["added_objects"]), prefs, plan)
-    return {**r, "added_objects": bool(names), "added_names": names}
+    return {**r, "added_objects": bool(names), "added_names": names, "features_named": features_named(as_list(r["added_objects"]), prefs)}
 
 
 def _ok(r, key):
@@ -1781,6 +1783,8 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     # v29: the smooth cap of a stone wall and a fountain's basin measure like new concrete.
     if (may_add_paving(prefs, plan) or {"seat_walls", "fountain"} & set(prefs.get("features") or [])) and not facts["path"]:
         facts["new_paving"] = facts["strip"] = None
+    if "seat_walls" in (prefs.get("features") or []):
+        facts["strip"] = None                 # also with a gravel path: the cap is long and narrow. The path's own material is still measured.
     has_lawn = any(re.search(r"\b(?:lawn|grass|turf)\b", x, re.IGNORECASE) for x in yard.get("labels") or [])
     facts["lawn_stays"] = bool(lawn_line(prefs) and has_lawn and prefs.get("area") not in SIDE_AREAS)
     if not facts["lawn_stays"]:

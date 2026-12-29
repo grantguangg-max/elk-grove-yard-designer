@@ -60,3 +60,23 @@ def test_what_is_priced_has_a_place_in_the_plan():
 def test_a_second_fountain_is_not_added():
     text = worker.touch_up_instruction(worker.with_look(GOOD, {"things": {"fountain, or a rock or bowl with running water": ""}}, wants(BOTH)), wants(BOTH))
     assert "add no second" in text
+
+
+NOT_SEEN = {"things": {"low stone wall": "", "fountain, or a rock or bowl with running water": ""}}
+
+
+@pytest.mark.parametrize("named,missing", [
+    (["low stone wall by the driveway", "stone water feature near the door"], []), (["stone fountain in the left bed"], ["seat_walls"]),
+    ([], BOTH), (["bench by the fountain", "pot on the stone wall"], BOTH)])
+def test_left_out_only_when_neither_question_saw_it(named, missing):
+    r = worker.settle_objects({**GOOD, "added_objects": named}, wants(BOTH))
+    assert (worker.with_look(r, NOT_SEEN, wants(BOTH)).get("features_missing") or []) == missing
+
+
+def test_scattered_boulders_are_landscaping():
+    assert options.truly_added(["decorative boulders scattered", "decorative boulders multiple locations"], wants([])) == []
+    assert options.truly_added(["lanterns scattered in the bed"], wants([])) == ["lanterns scattered in the bed"]
+
+
+def test_the_planner_gets_the_sizes_that_are_priced():
+    assert [x.split(",")[0] for x in options.feature_sizes(wants(BOTH))] == ["Stone seat walls", "Fountain"] and options.feature_sizes(wants([])) == []

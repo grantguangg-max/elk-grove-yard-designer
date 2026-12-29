@@ -17,4 +17,10 @@ Grant asked whether the features list could have more items instead of drawing t
 - Low walls beside a walk were taken for something in the way twice. The reviewer now knows that they were asked for.
 - The walls came out nearer 20 ft than 45, so the price above is for 25.
 
-The last three changes are **not tried yet**.
+**Two of them again** (the same day, 30 cents): every plan had both features, no second fountain, no wall "in the way". But neither design passed:
+- The open question left out a wall or the fountain in all 6 drawings, though they were there. The reviewer named both among the objects each time, so a
+  feature now counts as left out only when neither saw it.
+- With a gravel path the measurement for long concrete strips was still on, and measured the wall caps. It is off with walls now.
+- "Decorative boulders scattered" counted as an object. What comes after "scattered" is a place now.
+- One plan had a single 8 ft wall and a 12 inch fountain, unlike the picture and the price. The planner now gets the sizes.
+- Not fixed: a drawing straightened the corner of a back fence, and no check saw it.

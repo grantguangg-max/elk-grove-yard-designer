@@ -333,6 +333,18 @@ FEATURE_ZONES = {
 }
 
 
+def feature_sizes(prefs):
+    """The planner's line for them: without it one plan had a single 8 ft wall and a 12 inch fountain, and the picture two walls and a big one."""
+    return [f"{where}, in one of the zones: {design}" for f, (where, design) in FEATURE_ZONES.items() if f in (prefs.get("features") or [])]
+
+
+def features_named(names, prefs):
+    """Those of them that the reviewer named among the objects it saw (v29)."""
+    said = [PLACE.sub("", str(n)) for n in names]
+    return [f for f in FEATURE_ZONES if f in (prefs.get("features") or [])
+            and any(re.search(rf"\b(?:{FEATURE_WORDS[f]})\b", n, re.IGNORECASE) for n in said)]
+
+
 def with_feature_zones(plan, prefs):
     """The plan with an area for each of these features that was asked for (v29)."""
     zones, said = list(plan.get("zones") or []), " ".join(str(z.get("design")) for z in plan.get("zones") or [] if isinstance(z, dict))
@@ -390,7 +402,7 @@ LANDSCAPING = re.compile(r"\b(?:plants?|planting|perennials?|shrubs?|trees?|gras
 # "path light by the lawn" is a light: what comes after these words is only where it stands. v26.7: "granite path from the
 # sidewalk to the porch" counted as an object, and the second drawing took the path out.
 PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front|from|to|toward|"
-                   r"leading|running|through|throughout|connecting|with (?:\w+ ){0,2}edging)\b.*$",
+                   r"leading|running|scattered|multiple|through|throughout|connecting|with (?:\w+ ){0,2}edging)\b.*$",
                    re.IGNORECASE)
 
 
