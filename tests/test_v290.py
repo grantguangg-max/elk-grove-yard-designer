@@ -67,6 +67,8 @@ NOT_SEEN = {"things": {"low stone wall": "", "fountain, or a rock or bowl with r
 
 @pytest.mark.parametrize("named,missing", [
     (["low stone wall by the driveway", "stone water feature near the door"], []), (["stone fountain in the left bed"], ["seat_walls"]),
+    (["no fountain visible", "missing stone wall"], BOTH), (["planter urn by door", "stone wall of the house"], BOTH),
+    (["bubbling rock near the door", "low stone seat wall"], []),
     ([], BOTH), (["bench by the fountain", "pot on the stone wall"], BOTH)])
 def test_left_out_only_when_neither_question_saw_it(named, missing):
     r = worker.settle_objects({**GOOD, "added_objects": named}, wants(BOTH))

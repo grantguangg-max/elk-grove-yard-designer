@@ -105,7 +105,7 @@ FEATURES = {
     "seat_walls": {"label": "Stone seat walls", "prompt": "two low stone walls to sit on, each about 12 feet long and 18 inches high with a flat stone cap, fully inside "
                                                           "the beds and clear of the driveway and the walks, with only low plants in front of them"},
     "fountain": {"label": "Fountain", "prompt": "one stone garden fountain with running water as the focal point, 3 to 4 feet high, in a bed and "
-                                                "clear of every door, walk and the driveway"},
+                                                "clear of every door, walk, the driveway and the plants that stay"},
     "synthetic_turf": {"label": "Artificial turf", "prompt": "a neat artificial turf area"},
     "drip_irrigation": {"label": "Drip irrigation", "prompt": ""},
 }
@@ -328,7 +328,7 @@ LEFT_OUT_WORDS = {
 FEATURE_ZONES = {
     "seat_walls": ("Stone seat walls", "Two low stone walls to sit on, inside the beds and clear of the walks: each about 12 feet long and 18 inches high, "
                                        "with a flat stone cap and low plants in front."),
-    "fountain": ("Fountain", "One stone garden fountain, 3 to 4 feet high, as the focal point in a bed, clear of the doors, the walks and the driveway. It "
+    "fountain": ("Fountain", "One stone garden fountain, 3 to 4 feet high, as the focal point in a bed, clear of the doors, the walks, the driveway and the plants that stay. It "
                              "needs an outdoor outlet for the pump."),
 }
 
@@ -338,11 +338,18 @@ def feature_sizes(prefs):
     return [f"{where}, in one of the zones: {design}" for f, (where, design) in FEATURE_ZONES.items() if f in (prefs.get("features") or [])]
 
 
+NAMED = {
+    "seat_walls": r"(?:seat(?:ing)?|sitting|low|curved) (?:\w+ )?walls?|stone walls?(?! of)",
+    "fountain": r"fountains?|water ?falls?|water features?|bubbling (?:rocks?|boulders?)|(?:water|rock) (?:bowl|basin)s?",
+}
+NOT_THERE = re.compile(r"^\W*(?:no|not|missing|without)\b", re.IGNORECASE)
+
+
 def features_named(names, prefs):
     """Those of them that the reviewer named among the objects it saw (v29)."""
-    said = [PLACE.sub("", str(n)) for n in names]
+    said = [PLACE.sub("", str(n)) for n in names if not NOT_THERE.search(str(n))]
     return [f for f in FEATURE_ZONES if f in (prefs.get("features") or [])
-            and any(re.search(rf"\b(?:{FEATURE_WORDS[f]})\b", n, re.IGNORECASE) for n in said)]
+            and any(re.search(rf"\b(?:{NAMED[f]})\b", n, re.IGNORECASE) for n in said)]
 
 
 def with_feature_zones(plan, prefs):

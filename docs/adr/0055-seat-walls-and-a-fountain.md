@@ -24,3 +24,8 @@ Grant asked whether the features list could have more items instead of drawing t
 - "Decorative boulders scattered" counted as an object. What comes after "scattered" is a place now.
 - One plan had a single 8 ft wall and a 12 inch fountain, unlike the picture and the price. The planner now gets the sizes.
 - Not fixed: a drawing straightened the corner of a back fence, and no check saw it.
+- The fountain stood in front of a bush that stays. The planner and the drawing are now told not to put it there. **Not tried yet.**
+
+The 6 saved answers, run through the new code: no feature counts as left out, the backyard passes at its second drawing (97), the front yard still fails
+(the reviewer says the sidewalk changed, or the bush behind the fountain was replaced). Not known: whether the reviewer names a wall or fountain that was
+asked for and is not there. In 15 saved answers about yards without either, it named none.
