@@ -127,6 +127,7 @@ def test_a_fountain_and_a_wall_take_ground():
     for q in got["out"]["placed"]:
         for b in built.values():
             half = b.get("half", 0)
+            assert not (0 < q["y"] - b["y"] < 3 and abs(q["x"] - b["x"]) < half + b["w"] / 2)       # a 4 ft shrub in front would hide it
             assert ((q["x"] - min(max(q["x"], b["x"] - half), b["x"] + half)) ** 2 + (q["y"] - b["y"]) ** 2) ** 0.5 >= b["w"] / 2
 
 
