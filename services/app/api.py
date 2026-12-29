@@ -78,6 +78,7 @@ from botocore.exceptions import ClientError
 
 import emails
 import estimate
+import map_spots
 import passes
 import ai
 import chat
@@ -1162,6 +1163,20 @@ def _grass(design):
         return 0
 
 
+def _with_map_spots(design, user):
+    """The design with the places of its plants in the picture (ADR-0062), looked up once when the homeowner has typed measurements."""
+    names = plan._names(design)
+    if (design.get("prefs") or {}).get("area") != "front" or not names or map_spots.saved(design) or not design.get("image_size"):
+        return design
+    if not plan.has_list(design):
+        return design              # the list is made in this same request: one model at a time, the page waits
+    day = today()
+    if not _within(f"QUOTA#{day}#MAP#{user['pk']}", int(os.environ.get("DAILY_MAP_LOOKS_PER_USER", "10"))) \
+            or not _within(f"QUOTA#{day}#MAP#ALL", int(os.environ.get("DAILY_MAP_LOOKS_TOTAL", "100"))):
+        return design
+    return map_spots.look(design, names, _shrink)
+
+
 def design_plan(event):
     user = _require_actor(event)
     design = _owned(event, user, "DESIGN", "Design")
@@ -1171,7 +1186,8 @@ def design_plan(event):
         return json_response(402, {"error": "The printable plan, shopping list and rebate pack come with the Project Pass.",
                                    "needsPass": True})
     try:
-        return json_response(200, plan.full_plan(design, plan.measured_beds((event.get("queryStringParameters") or {}).get("beds"))))
+        beds = plan.measured_beds((event.get("queryStringParameters") or {}).get("beds"))
+        return json_response(200, plan.full_plan(_with_map_spots(design, user) if beds else design, beds))
     except Exception as err:  # noqa: BLE001 - model or data trouble: say so, don't 500
         log("plan_error", design=design["pk"][7:], error=type(err).__name__)
         raise BadRequest("We couldn't build the shopping list just now. Please try again in a minute.")

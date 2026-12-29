@@ -43,11 +43,11 @@
 
   // Each plant is 100 wide with its foot at 0,0 and grows up (negative y). [markup, height]
   var DRAW = {
-    tree: function (R, l, f) {
+    tree: function (R, l, f, spiky, early) {
       var out = "", wood = "#7A5539", i, a, x, y;
       [["M-3 0C-4 -18 -8 -30 -24 -48", 5], ["M0 0C-1 -20 2 -34 1 -58", 6], ["M3 0C5 -16 12 -30 27 -46", 5], ["M-8 -26C-14 -34 -12 -44 -10 -56", 3], ["M9 -24C14 -34 13 -42 14 -54", 3]].forEach(function (b) { out += limb(b[0], b[1], wood) + limb(b[0], b[1] * 0.35, "#B98D63"); });
       [[-27, -52, 22, 15], [28, -51, 22, 15], [0, -56, 26, 17], [-17, -70, 23, 15], [19, -70, 23, 15], [1, -83, 21, 13]].forEach(function (b) { out += dome(R, b[0], b[1], b[2], b[3], 105, 7.5, 1.9, l); });
-      if (f) { for (i = 0; i < 46; i += 1) { a = R(0, 6.28); x = 43 * Math.sqrt(R(0, 1)) * Math.cos(a); y = -66 + 24 * Math.sqrt(R(0, 1)) * Math.sin(a); out += flower(x, y, 2.3, f); } }
+      if (f) { for (i = 0; i < (early ? 230 : 46); i += 1) { a = R(0, 6.28); x = 43 * Math.sqrt(R(0, 1)) * Math.cos(a); y = -66 + 24 * Math.sqrt(R(0, 1)) * Math.sin(a); out += flower(x, y, early ? 3 : 2.3, f); } }      // early: a redbud blooms all over before its leaves are out
       return [out, 98];
     },
     shrub: function (R, l, f, spiky) {
@@ -93,7 +93,7 @@
   function plant(look, seed) {
     look = look || {};
     var kind = LONG[look.kind] === 1 && Object.prototype.hasOwnProperty.call(LONG, look.kind) ? look.kind : "shrub";
-    var out = DRAW[kind](dice(seed), LEAVES[look.leaf] || LEAVES.green, FLOWERS[look.flower] || "", !!look.spike);
+    var out = DRAW[kind](dice(seed), LEAVES[look.leaf] || LEAVES.green, FLOWERS[look.flower] || "", !!look.spike, /^(February|March)/.test(look.months));
     return { markup: out[0], height: out[1], kind: kind };
   }
 

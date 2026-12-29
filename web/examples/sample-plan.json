@@ -39,32 +39,32 @@
   }
  },
  "analysis": {
-  "design_summary": "The front lawn becomes a layered California native garden: a low border of creeping sage along the driveway, drifts of Cleveland sage and deer grass in the main bed, a western redbud for spring color near the porch, and a flagstone path from the driveway to the front walk. Shredded bark mulch ties the beds together.",
+  "design_summary": "The front lawn becomes a layered California native garden: Cleveland sage and deer grass beside the walk, a western redbud for spring color to the right of the porch with California fuchsia beside it, and creeping sage along the sidewalk and in the strip by the street. A flagstone walk leads from the sidewalk to the front door. Shredded bark mulch ties the beds together.",
   "zones": [
    {
-    "where": "strip along the driveway",
-    "design": "a low border of 'Bee's Bliss' creeping sage, with California poppies seeded between them for spring color"
+    "where": "beside the walk",
+    "design": "Cleveland sage and deer grass, kept below the window sills"
    },
    {
-    "where": "main bed in front of the windows",
-    "design": "drifts of Cleveland sage in front and deer grass behind, kept below the window sills"
+    "where": "right of the porch",
+    "design": "one western redbud as the focal tree, with California fuchsia and a few boulders around it; the large shrub by the window stays"
    },
    {
-    "where": "corner by the porch",
-    "design": "one western redbud as the focal tree, underplanted with California fuchsia"
+    "where": "along the sidewalk and in the strip by the street",
+    "design": "a low border of 'Bee's Bliss' creeping sage, with California poppies seeded between the plants for spring color; the young street tree stays"
    },
    {
-    "where": "across the old lawn",
-    "design": "a flagstone stepping path from the driveway to the front walk, set in bark mulch"
+    "where": "from the sidewalk to the front door",
+    "design": "a flagstone walk with a bed on each side"
    }
   ],
   "materials": [
-   "Flagstone stepping path",
+   "Flagstone walk",
    "Shredded bark mulch, 3 inches deep",
    "Drip irrigation with a smart controller"
   ],
   "care": "Water new plants deeply once a week for the first summer, then every two to three weeks. Cut back the sages and fuchsia lightly in late fall; leave the redbud unpruned except for dead wood.",
-  "phasing": "Phase 1, about $6,500–$13,500: remove the lawn, add drip irrigation, and plant the main bed in front of the windows and the redbud corner by the porch, with mulch throughout. Phase 2, about $3,500–$9,500, when the budget allows: the flagstone stepping path and the creeping sage border along the driveway; those areas stay mulched until then.",
+  "phasing": "Phase 1, about $6,500–$13,500: remove the lawn, add drip irrigation, and plant the main bed beside the walk and the redbud to the right of the porch, with mulch throughout. Phase 2, about $3,500–$9,500, when the budget allows: the flagstone walk and the creeping sage along the sidewalk and the street; those areas stay mulched until then.",
   "plants": [
    {
     "name": "Bee's Bliss sage",
@@ -145,7 +145,7 @@
     "quantity": 8,
     "container": "1 gallon",
     "mature_width_ft": 6.0,
-    "where": "driveway strip",
+    "where": "along the sidewalk and the street",
     "spacing_ft": 6.0,
     "look": {
      "kind": "groundcover",
@@ -162,7 +162,7 @@
     "quantity": 6,
     "container": "5 gallon",
     "mature_width_ft": 5.0,
-    "where": "main bed, front",
+    "where": "beside the walk",
     "spacing_ft": 5.0,
     "look": {
      "kind": "shrub",
@@ -179,7 +179,7 @@
     "quantity": 5,
     "container": "1 gallon",
     "mature_width_ft": 4.0,
-    "where": "main bed, back",
+    "where": "beside the walk",
     "spacing_ft": 4.0,
     "look": {
      "kind": "grass",
@@ -196,7 +196,7 @@
     "quantity": 1,
     "container": "15 gallon",
     "mature_width_ft": 12.0,
-    "where": "corner by the porch",
+    "where": "right of the porch",
     "look": {
      "kind": "tree",
      "height": 12.0,
@@ -212,7 +212,7 @@
     "quantity": 4,
     "container": "1 gallon",
     "mature_width_ft": 3.0,
-    "where": "under the redbud",
+    "where": "near the redbud",
     "spacing_ft": 3.0,
     "look": {
      "kind": "perennial",
@@ -229,7 +229,7 @@
     "quantity": 1,
     "container": "seed",
     "mature_width_ft": 1.0,
-    "where": "driveway strip, scattered",
+    "where": "front edges, scattered",
     "look": {
      "kind": "annual",
      "height": 1.0,
@@ -247,7 +247,7 @@
     "unit": "cubic yards"
    },
    {
-    "item": "Flagstone, 1.5-inch, for stepping stones",
+    "item": "Flagstone, 1.5-inch, for the walk",
     "quantity": 1,
     "unit": "ton"
    },
@@ -356,20 +356,266 @@
   "lawn_choice": "Replace all of the lawn"
  },
  "yard": {
-  "width": 46,
-  "depth": 24,
+  "width": 48,
+  "depth": 20,
   "drive": {
    "side": "left",
    "width": 18
   },
   "walk": {
    "on": true,
-   "left": 27,
-   "width": 3
+   "left": 20,
+   "width": 3.5
   },
   "lawn": {
    "width": 0
   },
-  "spots": []
+  "strip": {
+   "depth": 3
+  },
+  "spots": [
+   {
+    "x": 28.5,
+    "y": 2.5,
+    "w": 5,
+    "kind": "shrub"
+   },
+   {
+    "x": 41,
+    "y": 26.5,
+    "w": 1,
+    "kind": "tree"
+   }
+  ]
+ },
+ "seen": {
+  "size": [
+   1126,
+   844
+  ],
+  "things": [
+   {
+    "kind": "garage_door",
+    "box": [
+     417,
+     229,
+     559,
+     473
+    ]
+   },
+   {
+    "kind": "front_door",
+    "box": [
+     377,
+     524,
+     545,
+     573
+    ]
+   },
+   {
+    "kind": "walk",
+    "box": [
+     578,
+     537,
+     690,
+     666
+    ]
+   },
+   {
+    "kind": "sidewalk",
+    "box": [
+     690,
+     0,
+     736,
+     1000
+    ]
+   },
+   {
+    "kind": "curb",
+    "box": [
+     838,
+     444,
+     883,
+     1000
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Western redbud",
+    "box": [
+     243,
+     710,
+     602,
+     897
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Cleveland sage",
+    "box": [
+     527,
+     608,
+     634,
+     706
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Deer grass",
+    "box": [
+     578,
+     662,
+     640,
+     742
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California fuchsia",
+    "box": [
+     547,
+     875,
+     630,
+     981
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     732,
+     457,
+     835,
+     710
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     737,
+     746,
+     806,
+     924
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     634,
+     626,
+     688,
+     702
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     640,
+     782,
+     688,
+     870
+    ]
+   },
+   {
+    "kind": "boulder",
+    "box": [
+     581,
+     768,
+     616,
+     813
+    ]
+   },
+   {
+    "kind": "boulder",
+    "box": [
+     586,
+     844,
+     628,
+     895
+    ]
+   },
+   {
+    "kind": "boulder",
+    "box": [
+     608,
+     484,
+     629,
+     551
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     572,
+     480,
+     622,
+     551
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     628,
+     457,
+     685,
+     506
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     622,
+     697,
+     690,
+     777
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     624,
+     866,
+     687,
+     986
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     701,
+     631,
+     788,
+     764
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     768,
+     448,
+     847,
+     542
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     758,
+     759,
+     827,
+     848
+    ]
+   }
+  ]
  }
 }

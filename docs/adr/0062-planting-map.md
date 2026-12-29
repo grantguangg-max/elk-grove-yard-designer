@@ -32,3 +32,22 @@ photo's outlines into a map with two tape measurements put things about 2 ft fro
 - The price and the rebate's lawn area still come from the photo.
 - A map isn't kept when the visitor changes to another browser or device.
 - Checked on made-up yards only, never against a real yard. Whether homeowners find the five measurements easy is unknown.
+
+## Follow-up: the map follows the picture (v29.9)
+
+Grant looked at the sample plan and said the map doesn't match the design. It didn't: plants went by a few words in the shopping list ("main bed,
+front"), the sample's made-up measurements put the walk 9 ft from the driveway instead of 2 ft, and the strip by the street, where most of the creeping
+sage is, wasn't on the map at all.
+
+- When a Pass holder has typed measurements, the small model that outlines yards looks at the finished picture once and boxes each plant, the doors, the
+  walk, the sidewalk, the curb and boulders (`services/app/map_spots.py`). The boxes are saved with the design. It should cost well under a cent; at most
+  10 a day for a person and 100 a day in total. If it fails or the quota is used, the map goes by the plan's words, as before.
+- `fromPicture()` in `web/plantmap.js` turns a box into a place: a door is about 7 ft high, which gives the scale and the eye's height; the ground between
+  the house and the sidewalk is stretched to the measured depth; left and right are counted from the walk or the garage. The typed measurements still set every distance.
+- One plant goes to every spot the picture has for its kind, and the rest stay close by. If that leaves plants out, fewer spots of each kind are kept.
+- The strip between the sidewalk and the street can be measured too. Only plants up to 3 ft high go there. Seed shows where its flowers are in the picture.
+- What stays can be a shrub, a tree or something flat.
+
+What still can't match: the list fills the beds at full-grown size, so the map has more and larger plants than a picture of a young garden; the house is a
+stand-in; walks and beds are straight; plants the picture shows but the list doesn't have aren't on the map. A photo taken from the side makes left and right
+less exact. The sample's boxes were marked by hand. The model's own boxes haven't been checked on a real design yet.

@@ -14,6 +14,7 @@ import os
 
 import ai
 import estimate
+import map_spots
 import quantities
 import plant_facts
 from common import client, log, now, table
@@ -447,4 +448,5 @@ def full_plan(design, beds=None):
         "download_after": _presign(design["design_key"], f"yardviz-{stamp}-design.jpg"),
         "shopping": {**shop, "plants": [{**p, "look": plant_facts.drawing(p.get("name"))} for p in shop.get("plants") or []]},
         "rebate": rebate(design, shop),
+        "seen": map_spots.saved(design),
     }
