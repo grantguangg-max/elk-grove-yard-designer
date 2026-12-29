@@ -196,7 +196,12 @@ def walkway_line(prefs):
     return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
             "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
             "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Its upper end is centered on the "
-            "front door and no wider than the porch opening, never off to one side. It splits the "
+            "front door and no wider than the porch opening, never off to one side. "
+            # v28.1: on a yard with a short walk from the door to the driveway, the new one ended in front of the window beside the door.
+            + (f"The front door is about {prefs['door_at']}% of the way across the photo from its left edge, and the walk ends right below it. "
+               if prefs.get("door_at") else "")
+            + ("A short walk already leads from the door to the driveway. It stays, and the new walk joins it right below the door, with no "
+               "plants between them. " if prefs.get("short_walk") else "") + "It splits the "
             "planting into beds on each side and stays clear of plants, boulders and turf.")
 
 

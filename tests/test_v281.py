@@ -72,6 +72,14 @@ def test_a_strip_of_paving_nobody_asked_for():
     assert "strip along a bed" in worker.friendly_note(bad) and worker.passed(worker.measured(dict(GOOD), {"strip": 0.04}, []))
 
 
+def test_a_new_walk_is_told_where_the_door_is():
+    yard = worker.yard_from([LEFT, MIDDLE, *HOUSE, {"kind": "walk", "label": "walk", "points": [[202, 530], [243, 530], [243, 560], [202, 560]]}])
+    prefs = worker.settled({**back(), "area": "front", "features": ["path_walkway"]}, yard)
+    line = worker.walkway_line(prefs)
+    assert "about 22% of the way across" in line and "joins it right below the door" in line
+    assert "% of the way" not in worker.walkway_line({"area": "front", "features": ["path_walkway"]})
+
+
 def test_the_lawn_next_door_is_known_when_the_model_left_it_out():
     cut = area.trim_to_lot([LEFT, MIDDLE, *HOUSE, *NEXT], W, H)
     right = [i for i in cut if i["kind"] == "next_ground" and i["points"][0][0] > 500]

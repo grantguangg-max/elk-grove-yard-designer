@@ -480,12 +480,20 @@ def curb_strip(prefs, yard):
     return has_curb_strip(yard) if prefs.get("area") == "front" else None
 
 
+def door_at(yard):
+    """How far across the photo the front door is, in percent, or None."""
+    doors = (yard or {}).get("door") or []
+    xs = [x for x, _y in doors[0]] if len(doors) == 1 else []
+    return round((min(xs) + max(xs)) / 20) if xs else None
+
+
 def settled(prefs, yard):
     """The homeowner's choices plus what the photo's outlines say, before anything is planned (also used by
     scripts/run_test_set.py)."""
     return {**prefs, "keep": without_lawn(prefs.get("keep")), "curb_strip": curb_strip(prefs, yard),
             "built": list((yard or {}).get("built") or []),
             "walk_there": path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early") is False,
+            "short_walk": bool((yard or {}).get("walk_ends_early")), "door_at": door_at(yard),
             "side_walk": bool(prefs.get("area") in SIDE_AREAS and walk_goes_through(yard)
                               and "path_walkway" not in (prefs.get("features") or []))}
 
