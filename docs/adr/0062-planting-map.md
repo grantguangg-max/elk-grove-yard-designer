@@ -22,6 +22,7 @@ photo's outlines into a map with two tape measurements put things about 2 ft fro
 - If some plants don't fit, they move closer, down to 85% of the full spacing, and may lean over the edge of a bed. Then fitting them in comes before tall and low. If they still don't fit, the legend says how many to buy instead.
 - The size of the measured beds goes to the plan API (`?beds=`), so the shopping list, the mulch and the coverage worksheet use the same quantities.
   The measurements themselves stay in the visitor's browser.
+- On a screen narrower than the map, both views open on the stretch with the most plants, not on the driveway, and a line says to swipe for the rest.
 - No model call and no cost.
 
 ## Limits
@@ -31,3 +32,41 @@ photo's outlines into a map with two tape measurements put things about 2 ft fro
 - The price and the rebate's lawn area still come from the photo.
 - A map isn't kept when the visitor changes to another browser or device.
 - Checked on made-up yards only, never against a real yard. Whether homeowners find the five measurements easy is unknown.
+
+## Follow-up: the map follows the picture (v29.9)
+
+Grant looked at the sample plan and said the map doesn't match the design. It didn't: plants went by a few words in the shopping list ("main bed,
+front"), the sample's made-up measurements put the walk 9 ft from the driveway instead of 2 ft, and the strip by the street, where most of the creeping
+sage is, wasn't on the map at all.
+
+- When a Pass holder has typed measurements, the small model that outlines yards looks at the finished picture once and boxes each plant, the doors, the
+  walk, the sidewalk, the curb and boulders (`services/app/map_spots.py`). The boxes are saved with the design. It costs about half a cent, about a cent from January 2027; at most
+  10 a day for a person and 100 a day in total. If it fails or the quota is used, the map goes by the plan's words, as before.
+- `fromPicture()` in `web/plantmap.js` turns a box into a place: a door is about 7 ft high, which gives the scale and the eye's height; the ground between
+  the house and the sidewalk is stretched to the measured depth; left and right are counted from the walk or the garage. The typed measurements still set every distance.
+- One plant goes to every spot the picture has for its kind, and the rest stay close by. If that leaves plants out, fewer spots of each kind are kept.
+- The strip between the sidewalk and the street can be measured too. Only plants up to 3 ft high go there. Seed shows where its flowers are in the picture.
+- What stays can be a shrub, a tree or something flat.
+
+What still can't match: the list fills the beds at full-grown size, so the map has more and larger plants than a picture of a young garden; the house is a
+stand-in; walks and beds are straight; plants the picture shows but the list doesn't have aren't on the map. A photo taken from the side makes left and right
+less exact. The sample's boxes were marked by hand.
+
+### First test on real designs, and what it changed
+
+Four of Grant's saved front yards, 4 looks, 1.53 cents (about 0.4 cents a look; Google's price doubles on January 1). Of 51 plant boxes 42 were right, 7 wrong
+and 2 unclear, and some kinds in the picture were missed. One yard didn't use its picture at all, because plants hid the sidewalk. Since then:
+
+- The model gets the photo from before as well, so it can tell an old shrub from a new plant and find a hidden sidewalk. Each plant on the list comes with a few
+  words on how it looks, because the model doesn't know every cultivar by name.
+- Without a sidewalk box, the curb gives the distance to the house, and without a curb a usual phone lens does. That is rougher: on the sample yard plants came out
+  up to about 5 ft off with the lens alone, about 1 ft with the curb.
+- A photo from the side has a slanting sidewalk, so the model gives the height of its edge at both ends.
+- Boxes much taller than the plant gets, and boxes on or past the driveway, are left out. A plant without room at its spot stays on its side of the walk.
+- A fountain, seat walls, a patio and a fire pit that the design has are drawn where the picture has them and take ground from the plants. If one can't be
+  placed, or the list has a second ground such as decomposed granite, the legend says so.
+- A second round on the same four yards, 1.94 cents: 47 boxes, 41 right, 1 wrong, 5 unclear, and no old shrub was taken for a new plant. All four sidewalks, the fountain and
+  both walls were found. Four kinds were still missed. It showed two faults that are fixed: low poppies were left out as "too tall", and a walk box with a side branch
+  moved everything 2.4 ft, so a wall stood across the walk. Now a wide walk box counts only with its edge away from the driveway, and nothing is built across a walk.
+- A plant that wasn't found in the picture goes to the back, and the legend says that it wasn't found.
+- Number tags look for a free spot in any direction and don't slide onto the sidewalk.

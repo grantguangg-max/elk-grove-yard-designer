@@ -43,11 +43,11 @@
 
   // Each plant is 100 wide with its foot at 0,0 and grows up (negative y). [markup, height]
   var DRAW = {
-    tree: function (R, l, f) {
+    tree: function (R, l, f, spiky, early) {
       var out = "", wood = "#7A5539", i, a, x, y;
       [["M-3 0C-4 -18 -8 -30 -24 -48", 5], ["M0 0C-1 -20 2 -34 1 -58", 6], ["M3 0C5 -16 12 -30 27 -46", 5], ["M-8 -26C-14 -34 -12 -44 -10 -56", 3], ["M9 -24C14 -34 13 -42 14 -54", 3]].forEach(function (b) { out += limb(b[0], b[1], wood) + limb(b[0], b[1] * 0.35, "#B98D63"); });
       [[-27, -52, 22, 15], [28, -51, 22, 15], [0, -56, 26, 17], [-17, -70, 23, 15], [19, -70, 23, 15], [1, -83, 21, 13]].forEach(function (b) { out += dome(R, b[0], b[1], b[2], b[3], 105, 7.5, 1.9, l); });
-      if (f) { for (i = 0; i < 46; i += 1) { a = R(0, 6.28); x = 43 * Math.sqrt(R(0, 1)) * Math.cos(a); y = -66 + 24 * Math.sqrt(R(0, 1)) * Math.sin(a); out += flower(x, y, 2.3, f); } }
+      if (f) { for (i = 0; i < (early ? 230 : 46); i += 1) { a = R(0, 6.28); x = 43 * Math.sqrt(R(0, 1)) * Math.cos(a); y = -66 + 24 * Math.sqrt(R(0, 1)) * Math.sin(a); out += flower(x, y, early ? 3 : 2.3, f); } }      // early: a redbud blooms all over before its leaves are out
       return [out, 98];
     },
     shrub: function (R, l, f, spiky) {
@@ -93,7 +93,7 @@
   function plant(look, seed) {
     look = look || {};
     var kind = LONG[look.kind] === 1 && Object.prototype.hasOwnProperty.call(LONG, look.kind) ? look.kind : "shrub";
-    var out = DRAW[kind](dice(seed), LEAVES[look.leaf] || LEAVES.green, FLOWERS[look.flower] || "", !!look.spike);
+    var out = DRAW[kind](dice(seed), LEAVES[look.leaf] || LEAVES.green, FLOWERS[look.flower] || "", !!look.spike, /^(February|March)/.test(look.months));
     return { markup: out[0], height: out[1], kind: kind };
   }
 
@@ -188,5 +188,17 @@
     while (box.firstChild.firstChild) { node.appendChild(box.firstChild.firstChild); }
     return node;
   }
-  window.YardVizPics = { plant: plant, boulder: boulder, light: light, ground: ground, paving: paving, stepping: stepping, house: house, put: put, dice: dice };
+  // A low stone wall seen a little from above, and a round stone fountain. Both centered on 0,0.
+  function wall(long, deep) {
+    var out = '<ellipse cy="' + n1(deep * 0.8) + '" rx="' + n1(long * 0.52) + '" ry="' + n1(deep * 0.45) + '" fill="#1B130B" opacity="0.25"/><rect x="' + n1(-long / 2) + '" y="' + n1(-deep / 2) + '" width="' + n1(long) + '" height="' + n1(deep * 1.25) + '" rx="2" fill="#8C7B66"/>', R = dice("wall"), x = -long / 2, w;
+    while (x < long / 2 - 1) { w = Math.min(long / 2 - x, deep * R(0.8, 1.5)); out += '<rect x="' + n1(x + 0.6) + '" y="' + n1(deep * 0.12) + '" width="' + n1(Math.max(0.5, w - 1.2)) + '" height="' + n1(deep * 0.55) + '" rx="1.5" fill="' + shade("#B9A78F", R(-0.18, 0.15)) + '"/>'; x += w; }
+    return out + '<rect x="' + n1(-long / 2 - 1) + '" y="' + n1(-deep / 2 - 1) + '" width="' + n1(long + 2) + '" height="' + n1(deep * 0.6) + '" rx="2" fill="#DCCFB8" stroke="#8C7B66"/>';
+  }
+  function fountain(wide) {
+    var r = wide / 2;
+    return [[1, 0.1, "#1B130B", 0.3], [1, 0, "#A79B88", 1], [0.86, -0.05, "#6FA9C4", 1], [0.5, -0.16, "#B9AD9A", 1], [0.4, -0.2, "#9CCBE0", 1]].map(function (e) { return '<ellipse cy="' + n1(r * e[1]) + '" rx="' + n1(r * e[0]) + '" ry="' + n1(r * e[0] * 0.55) + '" fill="' + e[2] + '" opacity="' + e[3] + '"/>'; }).join("") +
+      '<path d="M0 ' + n1(-r * 0.2) + "V" + n1(-r * 0.75) + "M0 " + n1(-r * 0.75) + "Q" + n1(-r * 0.25) + " " + n1(-r * 0.8) + " " + n1(-r * 0.28) + " " + n1(-r * 0.25) + "M0 " + n1(-r * 0.75) + "Q" + n1(r * 0.25) + " " + n1(-r * 0.8) + " " + n1(r * 0.28) + " " + n1(-r * 0.25) + '" fill="none" stroke="#E8F5FB" stroke-width="' + n1(Math.max(1, r * 0.07)) + '" stroke-linecap="round"/>';
+  }
+
+  window.YardVizPics = { wall: wall, fountain: fountain, plant: plant, boulder: boulder, light: light, ground: ground, paving: paving, stepping: stepping, house: house, put: put, dice: dice };
 })();

@@ -1380,8 +1380,8 @@ body.pros .nav .pill { background: var(--green); }
 .pm-form label > span { display: block; font-size: 0.88rem; font-weight: 700; margin-bottom: 4px; }
 .pm-form input, .pm-form select { font: inherit; width: 100%; padding: 9px 12px; border: 1px solid var(--field); border-radius: 10px; background: #fff; color: var(--ink); }
 .pm-form small { color: var(--muted); }
-.pm-spot { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 12px; }
+.pm-spot { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 12px; }
 .pm-form .primary { display: block; margin-top: 14px; }
 .pm-form .form-status:empty { display: none; }
 @media (max-width: 700px) { .pm-side { grid-template-columns: 1fr; } .pm-spot { grid-template-columns: 1fr 1fr; } }
-@media print { .pm-form, .pm-change { display: none !important; } .pm-scroll { overflow: visible; } .pm-scroll svg { min-width: 0; max-height: 5.4in; } .pm-sheet { display: block; width: auto; margin: 0; padding: 0; border: 0; } .pm-side { grid-template-columns: 1.3fr 1fr; } }
+@media print { .pm-form, .pm-change, .pm-swipe { display: none !important; } .pm-scroll { overflow: visible; } .pm-scroll svg { min-width: 0; max-height: 5.4in; } .pm-sheet { display: block; width: auto; margin: 0; padding: 0; border: 0; } .pm-side { grid-template-columns: 1.3fr 1fr; } }
