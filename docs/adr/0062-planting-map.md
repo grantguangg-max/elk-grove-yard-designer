@@ -70,3 +70,10 @@ and 2 unclear, and some kinds in the picture were missed. One yard didn't use it
   moved everything 2.4 ft, so a wall stood across the walk. Now a wide walk box counts only with its edge away from the driveway, and nothing is built across a walk.
 - A plant that wasn't found in the picture goes to the back, and the legend says that it wasn't found.
 - Number tags look for a free spot in any direction and don't slide onto the sidewalk.
+
+## Follow-up: finding the map
+
+Grant looked for "Draw my map" on a plan that already had its map: the form folds away under "Change my measurements", and the map is 3 to 4 screens down. The sample plan shows a
+map without the form too. Now the design page has
+"Draw my planting map" next to "Open my project plan" (front yards, with a Pass), the plan's top bar has the same link, the sample says where the form is, and a plan without a
+map says why. Under a drawn map a button says "Change measurements and redraw". A front yard with a name of its own ("Main yard") gets a map too.

@@ -570,7 +570,7 @@
     }
     function val(i) { return i.value.trim() === "" ? NaN : Number(i.value); }
     (m.spots || []).forEach(spot);
-    var add = el("button", "+ Something else that stays (tree, shrub, patio)", "sh-btn"), go = el("button", "Draw my map", "primary");
+    var add = el("button", "+ Something else that stays (tree, shrub, patio)", "sh-btn"), go = el("button", m.width ? "Redraw my map" : "Draw my map", "primary");
     add.type = "button"; add.addEventListener("click", function () { if (spots.children.length < 8) { spot({ x: "", y: "", w: "" }); } });
     go.type = "submit"; err.setAttribute("role", "alert");
     [grid, spots, add, err, go].forEach(function (n) { f.appendChild(n); });
@@ -588,10 +588,17 @@
 
   // The plan's quantities follow the measured beds, so the page loads again with their size.
   function beds(id) { var m = saved(id); return m ? yard(m).sqft : 0; }
+  // Why a plan has no map (a yard with a name of its own, "Main yard", goes by what its photo shows), in words for the homeowner. Empty when it has one.
+  function missing(p) {
+    var pr = p.prefs || {}, area = pr.area === "other" && pr.photo_area ? pr.photo_area : pr.area, list = (p.shopping || {}).plants || [];
+    if (area !== "front") { return "The planting map works for front yards for now: it measures from the house wall to the sidewalk. For this yard, use the shopping list's spacing and the design picture."; }
+    return list.length ? "" : "There are no new plants on this design's shopping list, so there is nothing to put on a map.";
+  }
   function mount(box, p, sample) {
     var m = sample ? p.yard : saved(p.id);
     if (sample) {
-      box.appendChild(el("p", "In your own plan you type a few tape measurements, and the map is drawn from them. This one uses made-up measurements.", "pg-progress"));
+      var note = el("p", "This is the example yard, with made-up measurements. For a map of your own front yard, open one of your designs, choose “Open my project plan”, and type a few tape measurements there. ", "pg-progress"), own = el("a", "Go to my designs");
+      own.href = "/design.html"; note.appendChild(own); box.appendChild(note);
     } else if (!m) {
       box.appendChild(el("p", "Take a tape measure outside for ten minutes. A few measurements give you a map to scale, with a spot for every plant. Your shopping list then follows your real bed size.", "pg-progress"));
     }
@@ -601,9 +608,9 @@
       try { localStorage.setItem(key(p.id), JSON.stringify(got)); sessionStorage.setItem("yv_to_map", "1"); } catch (e) { f.querySelector(".form-status").textContent = "This browser doesn't let us keep your measurements. Try a normal window, not a private one."; return; }
       window.location.reload();
     });
-    if (m) { var d = el("details", null, "pg-more pm-change"); d.appendChild(el("summary", "Change my measurements")); d.appendChild(f); box.appendChild(d); } else { box.appendChild(f); }
+    if (m) { var d = el("details", null, "pg-more pm-change"); d.appendChild(el("summary", "Change measurements and redraw")); d.appendChild(f); box.appendChild(d); } else { box.appendChild(f); }
     try { if (sessionStorage.getItem("yv_to_map")) { sessionStorage.removeItem("yv_to_map"); setTimeout(function () { box.parentNode.scrollIntoView(); }, 0); } } catch (e) { /* stay at the top */ }
   }
 
-  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, beds: beds, start: start };
+  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, beds: beds, start: start };
 })();

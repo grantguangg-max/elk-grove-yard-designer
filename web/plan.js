@@ -5,7 +5,7 @@
   // From the City's terms, checked December 26, 2026 (ADR-0033).
   var ELIGIBLE_COSTS = "The City pays back planting, weed barrier, mulch and irrigation materials, plus at most $800 of labor by a licensed C-27 landscaper. Boulders, border materials, soil amendments, seeds and tools aren't covered. Funds are limited, first come, first served.";
   var $ = function (sel) { return document.querySelector(sel); };
-  var m = /^#d=([0-9a-f]{32})$/.exec(window.location.hash);
+  var m = /^#d=([0-9a-f]{32})(&map)?$/.exec(window.location.hash);      // &map: straight to the planting map
   var sample = window.location.hash === "#sample";
 
   function el(tag, text, cls) {
@@ -135,7 +135,13 @@
     }
 
     // The map needs a sidewalk and a house wall to measure from, so front yards only for now.
-    if (p.prefs.area === "front" && buys.length) { $("#pl-map").hidden = false; window.YardVizMap.mount($("#pl-map-box"), p, sample); }
+    // Every plan has the section, so nobody looks for a map that isn't there without a word (ADR-0062).
+    var why = window.YardVizMap.missing(p), toMap = $("#pl-to-map");
+    if (why) { $("#pl-map-box").appendChild(el("p", why, "pg-progress")); $("#pl-map").className = "pl-no-map"; }
+    else { window.YardVizMap.mount($("#pl-map-box"), p, sample); }
+    toMap.hidden = !!why;
+    if (!sample) { toMap.textContent = beds ? "See my planting map" : "Draw my planting map"; }
+    toMap.addEventListener("click", function (e) { e.preventDefault(); $("#pl-map").scrollIntoView({ behavior: "smooth" }); });      // the address keeps the design's id
 
     window.YardVizHowTo.render($("#pl-howto"), p, tick);
 
@@ -206,6 +212,13 @@
     $("#pl-actions").hidden = false;
     $("#pl-doc").hidden = false;
     cardify();
+    if (!why && m && m[2]) {
+      // The pictures above push the map down while they load, so go there again once they have their size, unless the reader has moved.
+      var moved = false, there = function () { if (!moved) { $("#pl-map").scrollIntoView(); } };
+      ["wheel", "touchmove", "keydown", "mousedown"].forEach(function (n) { window.addEventListener(n, function () { moved = true; }, { once: true, passive: true }); });
+      ["#pl-before", "#pl-after"].forEach(function (s) { $(s).addEventListener("load", there, { once: true }); });
+      there();
+    }
   }
 
   // v24: on phones, tables with a header row read as cards: each cell shows its column name.

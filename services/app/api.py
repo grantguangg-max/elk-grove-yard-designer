@@ -1166,7 +1166,7 @@ def _grass(design):
 def _with_map_spots(design, user):
     """The design with the places of its plants in the picture (ADR-0062), looked up once when the homeowner has typed measurements."""
     names = plan._names(design)
-    if (design.get("prefs") or {}).get("area") != "front" or not names or map_spots.saved(design) or not design.get("image_size"):
+    if not plan.is_front(design.get("prefs") or {}) or not names or map_spots.saved(design) or not design.get("image_size"):
         return design
     if not plan.has_list(design):
         return design              # the list is made in this same request: one model at a time, the page waits

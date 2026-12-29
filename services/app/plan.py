@@ -455,6 +455,11 @@ def measured_beds(text):
     return int(text) if text.isascii() and text.isdigit() and len(text) <= 5 and 20 <= int(text) <= 20000 else None
 
 
+def is_front(prefs):
+    """A front yard, also one the homeowner gave a name of its own ("Main yard") when the photo shows a front yard."""
+    return prefs.get("area") == "front" or (prefs.get("area") == "other" and prefs.get("photo_area") == "front")
+
+
 def full_plan(design, beds=None):
     shop = shopping(design, beds)
     prefs = design.get("prefs") or {}

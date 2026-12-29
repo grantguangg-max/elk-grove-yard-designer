@@ -139,4 +139,4 @@ def test_the_map_says_what_it_is():
     assert "not a survey or a construction plan" in js and "innerHTML" not in js
     pics = (WEB / "plantpics.js").read_text()
     assert pics.count("innerHTML") == 1
-    assert 'p.prefs.area === "front"' in (WEB / "plan.js").read_text()
+    assert "missing(p)" in (WEB / "plan.js").read_text()
