@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Try one home at three budgets with the real design engine, from a saved photo check.
+"""Try one home at four budgets with the real design engine, from a saved photo check.
 
-light: "Under $5k", part of the lawn. big: "$15k-30k", a full makeover with a walk, a patio, a flowering tree and lights.
-The middle picture of the stucco home exists already (a full makeover without extras, $5,000-$11,500). Nothing is drawn unless
-the site's own estimate fits the budget. Uses your AWS credentials and the Gemini key in SSM, and touches nothing on the website:
+light: "Under $5k", part of the lawn. mid: "$5k-15k", planting only. big: "$15k-30k", a full makeover with a walk, a patio, a
+flowering tree and lights. luxe: "$30k+", that plus stone seat walls and a fountain. Nothing is drawn unless the site's own
+estimate fits the budget. Uses your AWS credentials and the Gemini key in SSM, and touches nothing on the website:
 
     python3 scripts/make_home_budgets.py light PHOTO.jpg FACTS.json --tries 2
 """
@@ -15,22 +15,54 @@ from run_test_set import OTHER_COST, RENDER_COST, ROOT, STYLES, area, estimate, 
 
 OUT = ROOT / "output" / "home-budgets"
 SQFT = 470                                       # from the outlines, as in the saved designs of this home
-BUSH = "large bush near the garage corner"       # half dead in the photo: only the big version replaces it
-VERSIONS = {
-    "light": ({"change": "refresh", "lawn": "replace_part", "features": [], "budget": "under_5k"}, (),
-              "One wide, curved flower bed along the sidewalk and the driveway edge, thick with low blooms. A smaller, neat lawn "
-              "stays behind it. No tree, path, stones, patio or lights."),
-    "big": ({"change": "makeover", "lawn": "replace_all", "budget": "15k_30k",
-             "features": ["patio_seating", "path_walkway", "lighting", "shade_tree"]}, (BUSH,),
-            "Stone walk from sidewalk to porch. Small stone patio, two chairs, left in the big tree's shade. Young redbud in pink "
-            "bloom replaces the garage bush. Tall-to-low layers in full bloom, path lights."),
+LIGHT_SQFT = {"california_native": 450, "modern_low_maintenance": 320}     # these cost more per square foot, so they do less
+BUSH = "large bush near the garage corner"       # half dead in the photo: only the bigger versions replace it
+WALL = ("The one new tree stands where the old bush was, close against the plain wall between the front door and the garage. Its "
+        "crown stays on that wall: no branch reaches in front of the garage door or the front door, and none stands by the driveway.")
+# Not on the site's form, so its estimate doesn't know them. Ballparks from published prices, December 2026 (see the ADR).
+EXTRAS = {"stone seat walls, about 45 ft long and 1.5 ft high": (3400, 10200), "stone urn fountain": (1500, 5000)}
+
+STYLE = {       # the words that differ per style: low plants, the bigger version's plants
+    "california_native": ("poppies, sage and native grasses", "Drifts of poppies, sage and native grasses"),
+    "modern_low_maintenance": ("agaves and grasses in crisp rows", "Bold blocks of big agaves and grasses in gravel"),
+    "pollinator_cottage": ("low blooms", "Tall-to-low layers in full bloom"),
+    "family_lawn_lite": ("low flowers", "Flower borders in full bloom, small neat lawn at right"),
 }
-assert all(len(note) <= 200 for _c, _r, note in VERSIONS.values()), "the site cuts longer notes"
+
+
+def version(name, style):
+    """(choices, plants to replace, note, extras) for a version of this home in this style."""
+    low, full = STYLE[style]
+    lawn = "replace_part" if style == "family_lawn_lite" else "replace_all"
+    if name == "light":
+        return ({"change": "refresh", "lawn": "replace_part", "features": [], "budget": "under_5k", "sqft": LIGHT_SQFT.get(style, SQFT)},
+                (), f"One wide, curved bed at the left and front of the lawn, thick with {low}. A smaller, neat lawn stays. No tree, "
+                "path, stones, patio or lights.", {})
+    if name == "mid":
+        return ({"change": "balanced", "lawn": lawn, "features": [], "budget": "5k_15k"}, (),
+                f"The whole lawn becomes {low} and low shrubs in gravel. No walls, patio, path, tree, boulders or lights.", {})
+    if name == "big":
+        if style == "modern_low_maintenance":        # a patio as well would go past $30,000
+            return ({"change": "makeover", "lawn": lawn, "features": ["path_walkway", "lighting", "shade_tree"], "budget": "15k_30k"},
+                    (BUSH,), f"Walk of large pavers, sidewalk to porch. {full}. One slim olive tree at the wall by the door. "
+                    "Path lights. No patio, walls or boulders.", {})
+        return ({"change": "makeover", "lawn": lawn, "features": ["patio_seating", "path_walkway", "lighting", "shade_tree"],
+                 "budget": "15k_30k"}, (BUSH,),
+                f"Flagstone walk, sidewalk to porch. Small stone patio, two chairs, left. Slim redbud by the door. {full}. "
+                "Path lights. No boulders.", {})
+    return ({"change": "makeover", "lawn": lawn, "budget": "over_30k",
+             "features": ["patio_seating", "path_walkway", "lighting", "shade_tree", "drip_irrigation"]}, (BUSH,),
+            "Curved flagstone walk to porch. Low curved stone seat walls. Stone patio, two chairs, left. Focal point: stone urn "
+            "fountain. Slim redbud by the door. Layered blooms, warm lights.", EXTRAS)
+
+
+VERSIONS = ("light", "mid", "big", "luxe")
+assert all(len(version(v, s)[2]) <= 200 for v in VERSIONS for s in STYLE), "the site cuts longer notes"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("version", choices=list(VERSIONS))
+    parser.add_argument("version", choices=VERSIONS)
     parser.add_argument("photo", type=Path)
     parser.add_argument("facts", type=Path)
     parser.add_argument("--style", choices=list(STYLES), default="pollinator_cottage")
@@ -40,7 +72,7 @@ def main():
     worker.MAX_RENDERS = args.tries
     facts = json.loads(args.facts.read_text())
     outlines, fill = facts["outlines"], facts["check"]["prefill"]
-    picked, redo, note = VERSIONS[args.version]
+    picked, redo, note, extras = version(args.version, args.style)
     keep = [k for k in fill["keep_candidates"] if "lawn" not in k.lower() and not (redo and "shrub" in k.lower())]
     prefs = validate_prefs({"area": "front", "style": args.style, "sqft": SQFT, "sun": fill["sun"], "keep": keep, "notes": note,
                             **picked}, keep)
@@ -49,8 +81,11 @@ def main():
     yard = worker.yard_from(outlines, replace_labels=redo)
     prefs = worker.settled(prefs, yard)
     cost = estimate.compute(prefs)
+    for low, high in extras.values():
+        cost = {**cost, "low": cost["low"] + low, "high": cost["high"] + high}
+    cost["low"], cost["high"] = estimate._round(cost["low"]), estimate._round(cost["high"])
     print(args.version, args.style, f"${cost['low']:,}-${cost['high']:,}", cost["budget_status"], f"{cost['planted_sqft']} sq ft planted")
-    if cost["budget_status"] != "within":
+    if cost["budget_status"] not in ("within", ""):
         raise SystemExit("over the budget: nothing drawn")
     if args.dry:
         return print(json.dumps(prefs, indent=1, default=str))
@@ -69,6 +104,8 @@ def main():
     plants = {"replace": list(redo), "keep": [p["label"] for p in found if p["label"] not in redo],
               "walks": [w["label"] for w in area.walks(outlines)]}
     plan = worker.plan_design(jpeg, prefs, cost, facts["check"]["summary"], yard=yard)
+    if redo:
+        plan["tree_rule"] = WALL
     image, quality = worker.render_with_review(jpeg, prefs, plan, base=base, plants=plants, yard=yard)
     (OUT / f"{name}-from-try{first + 1}.jpg").write_bytes(image)
     (OUT / f"{name}-from-try{first + 1}.json").write_text(json.dumps(
