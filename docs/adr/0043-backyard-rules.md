@@ -17,6 +17,23 @@ back yards the app kept a weaker drawing than one it already had.
   ground between the side of the house and the fence stays open to walk through. The two sides are not mirror images (the plan
   asked for that while the brief ruled it out). A lawn that stays has no brown or bare spots, in front yards too.
 
+- **Living space.** Checked against garden designers and extension services. "Extend the living space far into the yard" holds up,
+  with one correction: the everyday table stays by the door, and something farther out gives people a reason to walk there.
+  - Every back yard: the focal point stands away from the house, seen from the back door, and the open middle leads to it. No cost added.
+  - "Patio or seating" asked for, with a real patio already there and 500 sq ft or more: the new seating is a second spot farther out.
+    Otherwise the one patio goes by the back door. The estimate prices one seating area, so only one is ever drawn.
+  - A fire pit is the place to walk to. A path leads to the focal point or the seating. A new tree that loses its leaves shades the
+    seating. A play area stays in plain view of the back door.
+  - Unasked, there is still no furniture, patio or path.
+
+  Sources: [Oregon State](https://extension.oregonstate.edu/sites/default/files/documents/ec1533.pdf) (living area easy to reach from the
+  house, 10 by 10 ft for four chairs, small children near the kitchen or patio, a focal point),
+  [Oklahoma State](https://extension.okstate.edu/fact-sheets/homeowner-garden-design-series-creating-outdoor-rooms) (summer shade and winter
+  sun from deciduous trees), [Houzz](https://www.houzz.com/magazine/expand-your-outdoor-living-space-with-a-satellite-patio-stsetivw-vs~79678520)
+  and [Livingetc](https://www.livingetc.com/us/ideas/backyard-layout-tricks) (a destination away from the house, linked by a path),
+  [Yardzen](https://yardzen.com/yzblog/small-back-yard-landscape-design) (small yards: fewer, larger spaces). The 500 sq ft limit is our own
+  number, and so is applying the "in view" advice to children of every age.
+
 Not tried on a new drawing or a new review yet. The measurements were repeated for free on the saved drawings; the review questions and the
 rules need a paid test first. Known and not changed: the plan can still put a tree outside the part of the photo that has room for it; the photo
 check calls a small landing "full width"; nothing measures brown spots in a lawn; an open gravel middle can look empty.

@@ -38,7 +38,7 @@ import plan as plan_extras
 import plants as plant_list
 import trees
 from common import client, log, now, table
-from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
+from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, STYLES, all_new_ground, asked_objects, describe, lawn_line, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line,
                      without_lawn)
@@ -668,7 +668,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + match_block(match)
         + "".join(line + "\n" for line in side_lines(prefs))
         + (f"The lawn: {lawn_line(prefs)} Say in the picture where it stays.\n" if lawn_line(prefs) else "")
-        + (BACK_RULE + "\n" if path_kind(prefs) == "back" else "")
+        + (BACK_RULE + "\n" + "".join(line + "\n" for line in back_lines(prefs)) if path_kind(prefs) == "back" else "")
         + yard_block(yard, path_kind(prefs) == "front", asked, prefs.get("side_walk"))
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")

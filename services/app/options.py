@@ -185,9 +185,9 @@ def walkway_line(prefs):
         return ("Path: a 3 ft wide path the full length of the side yard to the gate, in gravel, decomposed granite "
                 "or stepping stones, with clean edging. Keep it clear of plants, boulders and turf.")
     if kind != "front":
-        return ("Path: a 3 to 4 ft wide path from the back door or patio out into the garden, in a material that "
-                "suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. Keep it clear "
-                "of plants, boulders and turf.")
+        return ("Path: a 3 to 4 ft wide path from the back door or patio out into the garden, to the focal point or the place "
+                "to sit, in a material that suits the style (decomposed granite, flagstone or concrete pavers), with clean "
+                "edging. Keep it clear of plants, boulders and turf.")
     return ("Entry walk: a 4 ft wide walk from the sidewalk to the porch steps (or, if the porch is reached from the "
             "driveway, a wider landing from the driveway to the steps), straight or in one gentle curve, in a material "
             "that suits the style (decomposed granite, flagstone or concrete pavers), with clean edging. It splits the "
@@ -212,13 +212,55 @@ BACK_RULE = ("This is a private backyard, seen from the yard toward the back of 
              "too: a small lawn, paving, or smooth raked decomposed granite. Any tree or tall shrub stands along a fence or "
              "in a corner, never in the middle or in front of a door or window. It must not look like a front yard: no walk "
              "leading from the camera to the door, and no matching flower beds on both sides of a path. Keep the way out "
-             "of every door open, and the ground between the side of the house and the fence open to walk through: no bed or shrub across it. The patio, steps and every other paved surface that is already there stay "
-             "bare, at their full size and in full view: no bed, plant or rock on them, and beside or in front of them only plants under 12 inches tall. Taller plants stand along the fences, where they hide no paving. The two sides are not mirror images. Only low plants near an AC unit or electrical box, never "
-             "a tree or shrub in front of one.")
+             "of every door open, and the ground between the side of the house and the fence open to walk through: no bed or "
+             "shrub across it. The patio, steps and every other paved surface that is already there stay "
+             "bare, at their full size and in full view: no bed, plant or rock on them, and beside or in front of them only "
+             "plants under 12 inches tall. Taller plants stand along the fences, where they hide no paving. The two sides are "
+             "not mirror images. Only low plants near an AC unit or electrical box, never a tree or shrub in front of one.")
+# v28 (ADR-0043): what garden designers and extension services say about living space. The everyday table belongs by the door;
+# something farther out gives people a reason to walk into the yard. A second place to sit needs room and is only drawn (and
+# priced) when it was asked for. ROOMY is our own number: 10 by 10 ft for four chairs and a short path are a third of it.
+ROOMY = 500
+BACK_REACH = ("Give people a reason to walk out into the yard instead of stopping at the door: the focal point stands well away from "
+              "the house, to one side along a fence or in a corner, seen from the back door, and the open middle leads to it. In a "
+              "photo that shows the house, the far part of the yard is the front of the picture, so keep it low enough to see the "
+              "house and the patio behind it.")
+BACK_SEAT_FAR = ("Seating was asked for. A patio or deck by the back door that is big enough for a table is the everyday dining spot and "
+                 "stays as it is; the new seating is then a second, smaller spot farther out, about 10 by 10 ft, beside the focal "
+                 "point and along a fence, reached over the open middle or by the path if one was asked for. With no such patio, or only a small landing, the new patio goes right outside the back "
+                 "door. Draw one new seating area, never two.")
+BACK_SEAT_NEAR = ("Seating was asked for. This yard is small, so it gets one good place to sit, not two: use the patio that is there, or "
+                  "put the new one right outside the back door.")
+BACK_FIRE = "The fire pit is the place to walk to, out in the yard, away from the house, the fences and any tree."
+BACK_SHADE = ("Summers here are very hot. If the plan has a new tree that loses its leaves in winter, stand it where it shades the place "
+              "to sit, but not over a fire pit.")
+BACK_PLAY = "The open play area is flat, soft ground in plain view of the back door and windows, with nothing tall in between."
 BACK_LIVING = {
-    "patio_seating": "The patio by the house is the outdoor dining room: a simple table and chairs, empty of people.",
+    "patio_seating": "The place to sit has a simple table and chairs, empty of people, and stands where the design above puts it.",
     "fire_pit": "The fire pit has its own sitting area with a few simple chairs, away from the house and the fences.",
 }
+
+
+def back_lines(prefs):
+    """How a back yard's living space is laid out, for the planner."""
+    if path_kind(prefs) != "back":
+        return []
+    features = prefs.get("features") or []
+    lines = [BACK_REACH]
+    if "patio_seating" in features:
+        lines.append(BACK_SEAT_FAR if int(prefs.get("sqft") or 0) >= ROOMY else BACK_SEAT_NEAR)
+    if "fire_pit" in features:
+        lines.append(BACK_FIRE)
+    if {"patio_seating", "fire_pit"} & set(features):
+        lines.append(BACK_SHADE)
+    else:
+        lines.append("Add no furniture, patio or new path for it" + (" beyond the path that was asked for" if "path_walkway" in features else "")
+                     + ": the homeowner didn't ask for seating.")
+    if "kids_play" in (prefs.get("uses") or []):
+        lines.append(BACK_PLAY)
+    return lines
+
+
 # v26.1: the reviewer failed a back yard for the table and chairs that come with a patio. It is told what each
 # feature looks like, not only its name on the form.
 FEATURE_OBJECTS = {

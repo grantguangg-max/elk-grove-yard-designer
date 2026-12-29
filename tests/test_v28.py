@@ -61,3 +61,34 @@ def test_backyard_rules_reach_the_brief():
     brief = worker.gemini_instruction(prefs, {})
     assert "under 12 inches tall" in brief and "not mirror images" in brief and "open to walk through" in brief
     assert "without brown, bare or patchy spots" in brief
+
+
+def back(sqft=800, **more):
+    return options.validate_prefs({"area": "back", "style": "california_native", "sqft": sqft, **more})
+
+
+def plan_question(monkeypatch, prefs):
+    asked = []
+    monkeypatch.setattr(worker.ai, "ask_json", lambda images, system, question, **k: asked.append(question) or {})
+    worker.make_plan(b"", prefs, worker.estimate.compute(prefs), "")
+    return asked[0]
+
+
+def test_every_back_yard_has_a_reason_to_walk_out_without_unpriced_furniture(monkeypatch):
+    question = plan_question(monkeypatch, back())
+    assert options.BACK_REACH in question and "Add no furniture, patio or new path" in question
+    assert options.BACK_SEAT_FAR not in question and options.BACK_SHADE not in question
+    assert options.BACK_REACH not in plan_question(monkeypatch, options.validate_prefs({"area": "front", "style": "california_native", "sqft": 800}))
+
+
+def test_a_second_place_to_sit_needs_room_and_a_request():
+    assert options.BACK_SEAT_FAR in options.back_lines(back(800, features=["patio_seating"]))
+    small = options.back_lines(back(300, features=["patio_seating"]))
+    assert options.BACK_SEAT_NEAR in small and options.BACK_SEAT_FAR not in small
+    fire = options.back_lines(back(800, features=["fire_pit"]))
+    assert options.BACK_FIRE in fire and options.BACK_SHADE in fire and not any("Add no furniture" in x for x in fire)
+    assert options.back_lines(options.validate_prefs({"area": "left", "style": "california_native", "sqft": 200})) == []
+
+
+def test_play_stays_in_view_of_the_house():
+    assert options.BACK_PLAY in options.back_lines(back(uses=["kids_play"])) and options.BACK_PLAY not in options.back_lines(back())
