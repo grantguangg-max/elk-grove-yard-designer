@@ -366,6 +366,12 @@ def left_out_words(features):
     return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
+def _list_without(text, has):
+    """The items of a list that don't name it. Nothing when too little is left to be a list."""
+    kept = [re.sub(r"^and\s+", "", p) for p in re.split(r",\s+", text) if not has.search(p)]
+    return kept if len(kept) > 1 and not re.match(r"(?:which|that|with|where|while|so)\b", kept[0], re.IGNORECASE) else []
+
+
 def without_features(plan, features):
     """The plan of a picture that never got these features: each place that names one says so, and nobody is told to buy it."""
     words = [LEFT_OUT_WORDS[f][1] for f in features if LEFT_OUT_WORDS.get(f, (0, None))[1]]
@@ -375,9 +381,25 @@ def without_features(plan, features):
     out = {**plan, "design_summary": f"The picture and the cost leave out the {names}. " + str(plan.get("design_summary") or "")}
     if words:
         has = re.compile("|".join(words), re.IGNORECASE)
+
+        def rest(text):
+            """The text without what names it (v29.5): "without the fountain. Stone fountain as focal point" said both. Of a long sentence
+            only that part goes, because a bed's whole plant list can be one sentence."""
+            out = []
+            for sentence in re.split(r"(?<=[.!])\s+", str(text or "")):
+                if has.search(sentence):
+                    parts = [p for p in re.split(r"(?<=;)\s+", sentence)]
+                    parts = [p if not has.search(p) else ", ".join(_list_without(p, has)) for p in parts]
+                    sentence = " ".join(p for p in parts if p).strip(" ;,")
+                    sentence = sentence[:1].upper() + sentence[1:] + ("" if not sentence or sentence[-1] in ".!" else ".")
+                out.append(sentence)
+            return " ".join(s for s in out if s).strip()
+        out["design_summary"] = f"The picture and the cost leave out the {names}. {rest(plan.get('design_summary'))}".strip()
+        if plan.get("phasing"):
+            out["phasing"] = rest(plan["phasing"])
         out["materials"] = [m for m in plan.get("materials") or [] if not has.search(str(m))] \
             if isinstance(plan.get("materials"), list) else plan.get("materials")
-        out["zones"] = [{**z, "design": f"The picture shows this area without the {names}. " + str(z["design"])}
+        out["zones"] = [{**z, "design": f"The picture shows this area without the {names}. {rest(z['design'])}".strip()}
                         if isinstance(z, dict) and has.search(str(z.get("design"))) else z for z in plan.get("zones") or []]
     return out
 

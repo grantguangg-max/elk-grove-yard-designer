@@ -265,6 +265,9 @@ def make_list(design):
     result["generated_at"] = now()
     result["version"] = LIST_VERSION
     result["asked"] = _names(design)
+    shown = preview(design)
+    if shown:
+        result["preview"] = shown
     return result
 
 
@@ -287,9 +290,27 @@ def shopping(design, beds=None):
     return _sized(design, save_list(design, make_list(design)), beds)
 
 
+def preview(design):
+    """One plant of the shopping list for the free page (ADR-0059): from the list when there is one, else worked out. None when no plant fits."""
+    if _current(design):
+        saved = design["shopping"]
+        rows = shopping(design)["plants"]
+        shown = (saved.get("preview") or {}).get("name")
+        row = next((r for r in rows if r.get("name") == shown), None) or next((r for r in rows if r.get("spacing_ft")), None)
+        return {**{k: row[k] for k in ("name", "quantity", "container", "spacing_ft")},
+                "bed_sqft": quantities.bed_sqft(design.get("prefs") or {}, _features_out(design))} if row and row.get("spacing_ft") else None
+    buy = set(_names(design))
+    plants = [p for p in (design.get("analysis") or {}).get("plants") or [] if p.get("name") in buy]
+    return quantities.preview(plants, design.get("prefs") or {}, _features_out(design))
+
+
+def _features_out(design):
+    return (design.get("estimate") or {}).get("features_out") or ()
+
+
 def _sized(design, shop, beds=None):
     """The quantities for this yard. Only the model's own answer is saved; this is worked out each time (ADR-0057)."""
-    return quantities.sized(shop, design.get("prefs") or {}, (design.get("estimate") or {}).get("features_out") or (), beds)
+    return quantities.sized(shop, design.get("prefs") or {}, _features_out(design), beds)
 
 
 def _num(v):

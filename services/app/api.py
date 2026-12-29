@@ -774,7 +774,7 @@ def _store_mask(photo, data, add=(), remove=None):
             "mask_coverage": Decimal(str(round(covered, 4)))}
 
 
-AREA_VERSION = 4  # 2: outlines include the walks (v23.1); 3: and the doors the yard is measured from (v25.3); 4: cut at the lot line (v28.1)
+AREA_VERSION = 5  # 2: outlines include the walks (v23.1); 3: and the doors the yard is measured from (v25.3); 4: cut at the lot line (v28.1); 5: the walk along the house (v29.5)
 
 
 def suggest_area(event):
@@ -796,7 +796,7 @@ def suggest_area(event):
         import area
         import gemini
         jpeg = client("s3").get_object(Bucket=os.environ["MEDIA_BUCKET"], Key=photo["clean_key"])["Body"].read()
-        areas = area.trim_to_lot(area.clean_polygons(gemini.segment_yard(_shrink(jpeg))), *_photo_size(photo))
+        areas = area.trim_to_lot(area.clean_polygons(_outlines(photo, _shrink(jpeg), gemini)), *_photo_size(photo))
     except Exception as err:  # noqa: BLE001 - any failure falls back to painting by hand
         log("area_suggest_error", error=type(err).__name__, detail=str(err)[:200])
         return json_response(200, {"areas": [], "plants": [],
@@ -805,6 +805,28 @@ def suggest_area(event):
                         ExpressionAttributeValues={":a": areas, ":v": AREA_VERSION})
     log("area_suggested", areas=len(areas))
     return json_response(200, _suggestion(areas, photo))
+
+
+def _outlines(photo, jpeg, gemini):
+    """Everything in the yard, and the walk to the front door on its own when the photo check saw one (v29.5): the long question left a
+    narrow walk out, so nothing protected it. Both are asked at once, because the page waits."""
+    fill = (photo.get("check") or {}).get("prefill") or {}
+    named = any(re.search(r"\b(?:walk|walkway|path|steps)\b", str(k), re.IGNORECASE) for k in fill.get("keep_candidates") or [])
+    if fill.get("area") != "front" or not (named or fill.get("entry_walk") in ("good", "narrow")):
+        return gemini.segment_yard(jpeg)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        walk = pool.submit(gemini.segment_yard, jpeg, 20, gemini.WALK_PROMPT)
+        found = gemini.segment_yard(jpeg)
+        try:
+            extra = [{**i, "kind": "walk"} for i in walk.result() if isinstance(i, dict)]
+        except Exception as err:  # noqa: BLE001 - the rest of the outlines still help
+            log("walk_outline_error", error=type(err).__name__)
+            extra = []
+    had = [i for i in found if isinstance(i, dict) and i.get("kind") == "walk"]
+    log("walk_outline", found=len(extra), before=len(had))
+    # The short question follows more of the walk: of an L-shaped one the long question gave only the part by the door.
+    return extra + [i for i in found if i not in had] if extra else found
 
 
 def _suggestion(saved, photo):
@@ -1013,6 +1035,7 @@ def get_design(event):
             followups.opened(design)    # the page is in front of them: no "your design is ready" email (ADR-0039)
         out.update({
             "analysis": plan.public_analysis(design),
+            "plant_preview": plan.preview(design),
             "rebate_status": plan.rebate_status(design),
             "estimate": _with_budget_fit(design),
             "quality": design.get("quality"),

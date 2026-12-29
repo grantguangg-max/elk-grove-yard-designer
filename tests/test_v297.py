@@ -107,6 +107,15 @@ def test_quantities_follow_the_measured_beds():
     assert quantities.sized(shop, prefs)["bed_sqft"] == quantities.bed_sqft(prefs)
 
 
+def test_the_free_plants_row_follows_the_tape_measure_too():
+    prefs = {"sqft": 700, "lawn": "replace_all", "change": "makeover", "features": []}
+    shop = {"plants": [{"name": n, "quantity": 5, "container": "1 gallon"} for n in ("Cleveland sage", "Deer grass")], "materials": [],
+            "preview": {"name": "Cleveland sage", "quantity": 10, "container": "1 gallon"}}
+    usual = quantities.bed_sqft(prefs)
+    row = lambda beds: next(p["quantity"] for p in quantities.sized(shop, prefs, beds=beds)["plants"] if p["name"] == "Cleveland sage")
+    assert (row(None), row(usual), row(2 * usual)) == (10, 10, 20)
+
+
 def test_the_plan_page_can_ask_for_the_measured_beds(sent, model):
     cookies, design_id = _design(sent)
     passes.grant(user_pk=email_id("owner@example.com"), pass_days=30)
