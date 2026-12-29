@@ -69,9 +69,10 @@
     t.appendChild(body);
     return t;
   }
+  // Flagstone stepping stones are one choice, not two.
   function named(option, said) {
     var n = el("span", option.name);
-    if (option.match.test(said) && !(/^Flagstone/.test(option.name) && /stepping|stepper/i.test(said))) {   // flagstone stepping stones are one choice, not two n.appendChild(el("span", "In your plan", "pl-inplan")); }
+    if (option.match.test(said) && !(/^Flagstone/.test(option.name) && /stepping|stepper/i.test(said))) { n.appendChild(el("span", "In your plan", "pl-inplan")); }
     return n;
   }
 

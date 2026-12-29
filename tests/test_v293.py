@@ -1,6 +1,10 @@
 """v29.3 (ADR-0058): the "Build it yourself" part of the printable plan."""
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 JS = (ROOT / "web/howto.js").read_text()
@@ -31,3 +35,10 @@ def test_the_first_step_protects_the_rebate():
 def test_it_promises_no_construction_plan():
     assert "not a construction plan" in JS and "licensed contractor" in JS
     assert "$" not in JS.replace('$("', "")                           # costs come only from the estimate
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_plan_scripts_can_be_read():
+    for name in ("howto.js", "plan.js"):
+        out = subprocess.run(["node", "--check", str(ROOT / "web" / name)], capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
