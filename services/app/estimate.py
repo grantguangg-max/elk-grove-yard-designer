@@ -5,7 +5,7 @@ only. Replace them with numbers from your landscaper interviews before showing
 estimates to real homeowners. Every number lives here so one file changes when
 the rates do.
 """
-from options import BUDGETS, CHANGE, lawn_line
+from options import BUDGETS, CHANGE, lawn_line, small_yard
 
 # Installed cost per square foot (low, high) for a full makeover in each style.
 STYLE_RATES = {
@@ -70,6 +70,14 @@ def budget_fit(low, high, budget):
             "budget_gap_min": _round(max(0, low - budget_max)), "budget_gap_max": _round(max(0, high - budget_max))}
 
 
+SMALL_WALL = (700, 2000)       # one of about 8 ft in a small yard, at the same price a foot (ADR-0063)
+
+
+def adder(item, small):
+    """What a feature adds. small: a small yard, which gets one short wall."""
+    return SMALL_WALL if small and item == "seat_walls" else FEATURE_ADDERS.get(item, (0, 0))
+
+
 def planted_sqft(prefs):
     """The part of the yard that gets new planting and materials: all of it, less the lawn that stays."""
     stays = LAWN_COVER - LAWN_SHARE.get(prefs.get("lawn"), 0) if lawn_line(prefs) else 0
@@ -84,7 +92,7 @@ def compute(prefs):
     low = planted * low_rate * factor
     high = planted * high_rate * factor
     for item in prefs["features"]:
-        add_low, add_high = FEATURE_ADDERS.get(item, (0, 0))
+        add_low, add_high = adder(item, small_yard(prefs))
         low += add_low
         high += add_high
     share = LAWN_SHARE.get(prefs["lawn"], 0)
@@ -99,6 +107,7 @@ def compute(prefs):
         "high": high,
         "sqft": sqft,
         "planted_sqft": planted,
+        **({"small_wall": True} if small_yard(prefs) and "seat_walls" in prefs["features"] else {}),
         "budget": BUDGETS[prefs["budget"]]["label"],
         **fit,
         "basis": f"${low_rate}-${high_rate} per sq ft for this style"
@@ -142,8 +151,9 @@ def parts(prefs, saved=None):
                     "low": _round(sqft * share * LAWN_REMOVAL_RATE[0]), "high": _round(sqft * share * LAWN_REMOVAL_RATE[1])})
     for item in prefs.get("features") or []:
         if item in FEATURE_ADDERS and item not in ((saved or {}).get("features_out") or []):
-            out.append({"label": FEATURE_LABELS.get(item, item.replace("_", " ").capitalize()),
-                        "low": FEATURE_ADDERS[item][0], "high": FEATURE_ADDERS[item][1]})
+            # An older small design was priced with the long walls, and its parts have to add up to that.
+            low, high = adder(item, saved.get("small_wall") if saved else small_yard(prefs))
+            out.append({"label": FEATURE_LABELS.get(item, item.replace("_", " ").capitalize()), "low": low, "high": high})
     return out
 
 
@@ -160,7 +170,7 @@ def fit_budget(prefs):
     ceiling = BUDGETS[prefs["budget"]]["max"]
     if ceiling is None or compute(prefs)["low"] <= ceiling:
         return None
-    features = sorted(prefs.get("features") or [], key=lambda f: -FEATURE_ADDERS.get(f, (0, 0))[0])
+    features = sorted(prefs.get("features") or [], key=lambda f: -adder(f, small_yard(prefs))[0])
     start = CHANGE_ORDER.index(prefs["change"]) if prefs["change"] in CHANGE_ORDER else 0
     best = None
     for level in CHANGE_ORDER[start:]:

@@ -333,9 +333,39 @@ FEATURE_ZONES = {
 }
 
 
+# v29.6 (ADR-0063): two 12 ft walls and a 4 ft fountain in a 160 sq ft yard were drawn on the walk to the door, in every drawing. The form
+# doesn't suggest walls below the same size (design.js).
+SMALL_YARD = 300
+SMALL_SIZES = {
+    "seat_walls": ("one low stone wall to sit on, about 8 feet long and 18 inches high with a flat stone cap, fully inside a bed and clear of the driveway "
+                   "and the walks, with only low plants in front of it",
+                   "One low stone wall to sit on, inside a bed and clear of the walks: about 8 feet long and 18 inches high, with a flat stone cap and low "
+                   "plants in front."),
+    "fountain": ("one small stone garden fountain with running water, about 2 feet high and 2 feet wide, in a bed and clear of every door, walk, the driveway "
+                 "and the plants that stay",
+                 "One small stone garden fountain, about 2 feet high and 2 feet wide, in a bed, clear of the doors, the walks, the driveway and the plants that "
+                 "stay. It needs an outdoor outlet for the pump."),
+}
+
+
+def small_yard(prefs):
+    return 0 < int(prefs.get("sqft") or 0) < SMALL_YARD
+
+
+def feature_prompt(feature, prefs):
+    """How the drawing is told about a feature, at a size that fits the yard."""
+    return SMALL_SIZES[feature][0] if feature in SMALL_SIZES and small_yard(prefs) else FEATURES[feature]["prompt"]
+
+
+def feature_zones(prefs):
+    """The areas of the plan for the walls and the fountain that were asked for, at a size that fits the yard."""
+    return {f: (where, SMALL_SIZES[f][1] if small_yard(prefs) else design) for f, (where, design) in FEATURE_ZONES.items()
+            if f in (prefs.get("features") or [])}
+
+
 def feature_sizes(prefs):
     """The planner's line for them: without it one plan had a single 8 ft wall and a 12 inch fountain, and the picture two walls and a big one."""
-    return [f"{where}, in one of the zones: {design}" for f, (where, design) in FEATURE_ZONES.items() if f in (prefs.get("features") or [])]
+    return [f"{where}, in one of the zones: {design}" for where, design in feature_zones(prefs).values()]
 
 
 NAMED = {
@@ -355,8 +385,8 @@ def features_named(names, prefs):
 def with_feature_zones(plan, prefs):
     """The plan with an area for each of these features that was asked for (v29)."""
     zones, said = list(plan.get("zones") or []), " ".join(str(z.get("design")) for z in plan.get("zones") or [] if isinstance(z, dict))
-    for f, (where, design) in FEATURE_ZONES.items():
-        if f in (prefs.get("features") or []) and not re.search(LEFT_OUT_WORDS[f][1], said, re.IGNORECASE):
+    for f, (where, design) in feature_zones(prefs).items():
+        if not re.search(LEFT_OUT_WORDS[f][1], said, re.IGNORECASE):
             zones.append({"where": where, "design": design})
     return {**plan, "zones": zones}
 

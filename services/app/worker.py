@@ -41,7 +41,7 @@ import trees
 from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE, NO_STRIP,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, SEEN_FEATURES, STYLES, all_new_ground, asked_objects, describe, lawn_line, left_out_words, loose_path, may_add_paving,
-                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line, with_feature_zones, feature_sizes, features_named,
+                     mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line, with_feature_zones, feature_prompt, feature_sizes, features_named,
                      on_this_lot, tree_seen, without_features, without_lawn, TREE_NAME)
 
 TRANSIENT = {
@@ -1141,7 +1141,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
                       "plants, boulders and turf. The walks that are already there stay as they are, and it joins them.")
     elif walkway_line(prefs):
         design.append(walkway_line(prefs))
-    shown = [FEATURES[f]["prompt"] for f in prefs["features"] if FEATURES[f]["prompt"]]
+    shown = [p for p in (feature_prompt(f, prefs) for f in prefs["features"]) if p]
     if shown:
         design.append("Each of these is clearly visible: " + "; ".join(shown) + ".")
     if area == "back" or path_kind(prefs) == "back":
@@ -1758,7 +1758,7 @@ def retry_emphasis(r, prefs, edit=False):
     if r.get("built_missing"):
         fixes.append("It took out things that stay: " + ", ".join(r["built_missing"]) + ". Keep each one where it is, at the same size.")
     if r.get("features_missing"):
-        fixes.append("It left out what the homeowner asked for. Draw it clearly, at real size: " + feature_prompts(r["features_missing"]) + ".")
+        fixes.append("It left out what the homeowner asked for. Draw it clearly, at real size: " + feature_prompts(r["features_missing"], prefs) + ".")
     if r.get("next_door_changed"):
         fixes.append("It changed the yard next door. " + NEIGHBOR_RULE)
     if r.get("walk_replaced"):
@@ -1803,8 +1803,8 @@ OLD_WALK = ("The walk that is in the photo stays: the same material and color, t
 FIXABLE = ("entry_clear", "kept_items_present", "paving_preserved", "outside_preserved", "ground_finished")
 
 
-def feature_prompts(features):
-    return "; ".join(FEATURES[f]["prompt"] for f in features)
+def feature_prompts(features, prefs):
+    return "; ".join(feature_prompt(f, prefs) for f in features)
 
 
 def can_touch_up(r):
@@ -1841,7 +1841,7 @@ def touch_up_instruction(r, prefs):
                      + ", ".join(r["built_missing"]) + ".")
     if r.get("features_missing"):
         lines.append("- The homeowner asked for this and the first image doesn't show it. Add it in the new planting area, at real size and "
-                     "clearly visible, and take out new plants to make room: " + feature_prompts(r["features_missing"]) + ". Keep it off the "
+                     "clearly visible, and take out new plants to make room: " + feature_prompts(r["features_missing"], prefs) + ". Keep it off the "
                      "driveway and the walks, and away from the house, the doors and the neighbors' ground. If the first image has one after "
                      "all, also a natural stone one, keep that one and add no second.")
     if r.get("next_door_changed"):
