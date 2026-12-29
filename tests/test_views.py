@@ -289,17 +289,21 @@ def test_whole_home_plan_adds_up_views_areas_and_the_rebate(sent, model, monkeyp
     assert len(model) == 3 and p["pending"] == []  # one shopping list per pick, made once
     front, back = p["areas"]
     assert [v["label"] for v in front["views"]] == ["", "Right of the driveway"] and front["low"] == 22000
-    assert front["plants"] == [{"name": "Manzanita", "by_view": {"v1": 5, "v2": 5}, "total": 10}]
+    # ADR-0057: each design's list is sized to its own beds; the home's list adds those up.
+    each = [json.loads(call(api, "GET /api/designs/{id}/plan", cookies=cookies, path={"id": i})["body"])["shopping"] for i in ids]
+    qty = [s["plants"][0]["quantity"] for s in each]
+    assert qty[0] == qty[1] > qty[2] > 0
+    assert front["plants"] == [{"name": "Manzanita", "by_view": {"v1": qty[0], "v2": qty[1]}, "total": qty[0] + qty[1]}]
     assert p["total"] == {"low": 33000, "high": 81000, "sqft": 4800, "areas": 2, "views": 3}
     assert p["shopping"] == [{"name": "Manzanita", "botanical_name": "Arctostaphylos", "container": "5 gallon",
-                              "quantity": 15, "water": "very low", "where": ["Front yard", "Back yard"]}]
-    assert p["materials"] == [{"item": "Bark mulch, 3 inches", "unit": "cubic yards", "quantity": 7.5,
+                              "quantity": sum(qty), "water": "very low", "where": ["Front yard", "Back yard"]}]
+    assert p["materials"] == [{"item": "Bark mulch, 3 inches", "unit": "cubic yards", "quantity": sum(s["materials"][0]["quantity"] for s in each),
                                "where": ["Front yard", "Back yard"]}]
     reb = p["rebate"]
     # Two front views replacing their lawn: 2,400 sq ft, worth $6,000, capped once at $5,000.
     assert reb["grass_sqft"] == 2400 and reb["estimate"] == 5000 and reb["capped"] is True
-    assert [a["label"] for a in reb["areas"]] == ["Front yard"] and reb["areas"][0]["plants"] == 10
-    assert reb["checks"][0]["ok"] is False and "Front yard: about" in reb["checks"][0]["detail"]
+    assert [a["label"] for a in reb["areas"]] == ["Front yard"] and reb["areas"][0]["plants"] == qty[0] + qty[1]
+    assert reb["checks"][0]["ok"] is True and "Front yard: about" in reb["checks"][0]["detail"]
     assert front["views"][1]["after_url"] and front["views"][1]["before_url"]
     call(api, "GET /api/home/plan", cookies=cookies)
     assert len(model) == 3  # saved

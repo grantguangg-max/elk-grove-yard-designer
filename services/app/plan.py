@@ -1,8 +1,9 @@
 """Project Pass extras (ADR-0016): DIY shopping list, printable plan, rebate pack.
 
-The shopping list (quantities, container sizes, mature widths, materials) is
-written by Claude Haiku the first time a Pass holder opens a design's plan, from
-the design's own plan text, then saved on the design so it's made only once.
+The shopping list (container sizes, materials, and which plants there are more
+of) is written by Claude Haiku the first time a Pass holder opens a design's plan,
+from the design's own plan text, then saved on the design so it's made only once.
+How many of each plant comes from the size of the beds, in code (quantities.py).
 The rebate figures are arithmetic from the design's size and lawn choice.
 """
 import json
@@ -13,6 +14,7 @@ import os
 
 import ai
 import estimate
+import quantities
 import plant_facts
 from common import client, log, now, table
 
@@ -38,7 +40,7 @@ def _question(design):
             "Return one JSON object with exactly these keys:\n"
             '"plants": one object per plant in the plan {"name": exactly as in the plan, "botanical_name": its '
             'botanical name including the cultivar if named (e.g. "Arctostaphylos \'Howard McMinn\'"), "quantity": a whole number '
-            'consistent with the zones (drifts of 5 to 9 are common), "container": one of "4-inch", "1 gallon", "5 gallon", '
+            'as in the zones, so it shows which plants there are more of, "container": one of "4-inch", "1 gallon", "5 gallon", '
             '"15 gallon", "24-inch box", "flat", "seed", "mature_width_ft": typical mature width in feet, '
             '"where": the zone it goes in, a few words}.\n'
             '"materials": up to 6 objects {"item": e.g. "Shredded bark mulch, 3 inches deep", "quantity": a number, '
@@ -214,6 +216,13 @@ def public_analysis(design):
     a["plants"] = [{**{k: v for k, v in p.items() if k != "existing"},
                     **({"existing": True} if p.get("name") in kept and not p.get("chosen") else {})}
                    for p in a.get("plants") or []]
+    # ADR-0057: how many comes from the size of the beds, on the shopping list. The planner's own counts say something else.
+    words = [_word(p.get("name")) for p in a["plants"] if not p.get("existing") and p.get("name") and not quantities.is_tree(p["name"])]
+    words = [w for w in words if w]
+    if a.get("zones"):
+        a["zones"] = [{**z, "design": quantities.without_counts(z.get("design"), words)} for z in a["zones"]]
+    if a.get("design_summary"):
+        a["design_summary"] = quantities.without_counts(a["design_summary"], words)
     if a.get("phasing"):
         a["phasing"] = strip_amounts(a["phasing"])
     # v29.1: what our plant list knows wins over what the planner wrote, in designs made before too.
@@ -272,10 +281,15 @@ def shopping(design):
     if _current(design):
         buy = set(_names(design))
         saved = design["shopping"]
-        return {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]}
+        return _sized(design, {**saved, "plants": [p for p in saved.get("plants") or [] if p.get("name") in buy]})
     if not _names(design):
         return {"plants": [], "materials": [], "tips": []}
-    return save_list(design, make_list(design))
+    return _sized(design, save_list(design, make_list(design)))
+
+
+def _sized(design, shop):
+    """The quantities for this yard. Only the model's own answer is saved; this is worked out each time (ADR-0057)."""
+    return quantities.sized(shop, design.get("prefs") or {}, (design.get("estimate") or {}).get("features_out") or ())
 
 
 def _num(v):
@@ -404,6 +418,6 @@ def full_plan(design):
         "after_url": _presign(design["design_key"]),
         "download_before": _presign(before, f"yardviz-{stamp}-before.jpg"),
         "download_after": _presign(design["design_key"], f"yardviz-{stamp}-design.jpg"),
-        "shopping": shop,
+        "shopping": {**shop, "plants": [{**p, "look": plant_facts.drawing(p.get("name"))} for p in shop.get("plants") or []]},
         "rebate": rebate(design, shop),
     }
