@@ -14,6 +14,11 @@ photo's outlines into a map with two tape measurements put things about 2 ft fro
 - The homeowner types about five tape measurements: yard width, house to sidewalk, driveway, walk, and any lawn that stays. Things that stay can be added.
 - `web/plantmap.js` places the plants in the browser. Full-grown circles don't overlap, stay in the beds and keep clear of the house. Tall plants go near
   the house and low ones near the sidewalk, unless the plan says where a plant goes. Small plants may grow under a tree, clear of the trunk.
+- Two views of the same spots. The picture shows a house, textured ground and drawn plants with numbers, a scale and legends, because Grant preferred that
+  look, from the friend's example, to plain circles. The dig plan has circles, distances and a table to measure by.
+- `web/plantpics.js` draws everything in code from our plant list's kinds and colors. It is our own drawing, not a copy of the example. The house is a
+  stand-in. Trees wider than 9 ft are drawn at 9 ft with a dotted ring for the rest, or they would hide the yard.
+- Path lights and boulders show only when the plan has them, at suggested spots. The ground's look follows the plan's words and changes no amount.
 - If some plants don't fit, they move closer, down to 85% of the full spacing, and may lean over the edge of a bed. Then fitting them in comes before tall and low. If they still don't fit, the legend says how many to buy instead.
 - The size of the measured beds goes to the plan API (`?beds=`), so the shopping list, the mulch and the coverage worksheet use the same quantities.
   The measurements themselves stay in the visitor's browser.

@@ -83,6 +83,19 @@ def test_the_sample_map_has_every_plant_on_its_list():
     assert out["sqft"] == p["shopping"]["bed_sqft"] and not any(out["short"].values())
 
 
+@needs_node
+def test_every_kind_of_plant_has_a_drawing_and_nothing_else_gets_in():
+    run = (WEB / "plantpics.js").read_text() + """
+var P = window.YardVizPics, out = {};
+["tree", "shrub", "groundcover", "perennial", "annual", "grass", "succulent"].forEach(function (k) { out[k] = P.plant({ kind: k, leaf: "gray", flower: "purple" }, "a"); });
+out.odd = P.plant({ kind: "constructor", leaf: "<b>", flower: "<b>" }, "<b>"); out.none = P.plant(undefined, "a"); out.again = P.plant({ kind: "tree", leaf: "gray", flower: "purple" }, "a");
+console.log(JSON.stringify(out));"""
+    got = node(run)
+    assert len({v["markup"] for v in got.values()}) == 8 and got["again"] == got["tree"]        # the same plant always looks the same
+    for name, v in got.items():
+        assert "NaN" not in v["markup"] and "undefined" not in v["markup"] and "<b>" not in v["markup"] and v["height"] > 0, name
+
+
 def test_quantities_follow_the_measured_beds():
     shop = {"plants": [{"name": "Cleveland sage", "quantity": 5, "container": "1 gallon", "mature_width_ft": 5}],
             "materials": [{"item": "Bark mulch, 3 inches", "quantity": 1, "unit": "cubic yards"}]}
@@ -115,4 +128,6 @@ def test_only_a_sensible_bed_size_is_used():
 def test_the_map_says_what_it_is():
     js = (WEB / "plantmap.js").read_text()
     assert "not a survey or a construction plan" in js and "innerHTML" not in js
+    pics = (WEB / "plantpics.js").read_text()
+    assert pics.count("innerHTML") == 1
     assert 'p.prefs.area === "front"' in (WEB / "plan.js").read_text()

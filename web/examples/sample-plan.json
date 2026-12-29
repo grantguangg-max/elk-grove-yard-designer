@@ -356,16 +356,16 @@
   "lawn_choice": "Replace all of the lawn"
  },
  "yard": {
-  "width": 52,
-  "depth": 20,
+  "width": 46,
+  "depth": 24,
   "drive": {
    "side": "left",
    "width": 18
   },
   "walk": {
    "on": true,
-   "left": 36,
-   "width": 4
+   "left": 27,
+   "width": 3
   },
   "lawn": {
    "width": 0
