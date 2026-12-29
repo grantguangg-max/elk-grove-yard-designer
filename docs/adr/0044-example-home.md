@@ -7,6 +7,8 @@ pictures "missing the wow effect" and asked to see the difference between budget
 - Every style has four pictures: one new bed (under $5k), new planting (to $15k), planting with a walk, tree and lights (to $30k), and stone
   walls with a fountain on top of that ($30k+). `scripts/make_home_budgets.py` made them with the real engine; the $5k-15k ones for three
   styles are earlier test designs of the same photo. All were picked by eye, and some did not pass the site's own review.
+- The strip to the right of the driveway may be the neighbor's, so it was put back from the original photo in every picture. They are touched up:
+  never call them unedited.
 - The ballparks come from the site's own estimate of what each picture shows. Walls and a fountain aren't on the form. They add
   $4,900 to $15,200: about 45 ft of stone seat wall, 1.5 ft high ($3,400 to $10,200), and a stone fountain ($1,500 to $5,000), from
   published prices in December 2026 and our own guess at the wall length.
