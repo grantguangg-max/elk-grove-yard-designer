@@ -86,6 +86,7 @@
         <!-- Step 1: photo -->
         <div class="card step" id="step-photo">
           <h2><span class="num">1</span> Your yard photo</h2>
+          <p class="notice" id="style-note" hidden></p>
           <div class="photo-choice">
             <label class="file">
               <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
@@ -629,9 +630,9 @@
                 <li>No obligation, and you hire anyone directly</li>
               </ul>
               <div class="ns-cta">
-                <button type="button" class="primary" id="pro-btn">Get free quotes</button>
+                <button type="button" class="primary" id="pro-btn">Join the landscaper waitlist</button>
               </div>
-              <p class="ok-text" id="pro-done" hidden>Quote request sent. Check your email for a confirmation.</p>
+              <p class="ok-text" id="pro-done" hidden>You're on the waitlist. Check your email for a confirmation.</p>
               <p class="form-status" id="pro-status" role="status" aria-live="polite"></p>
             </div>
           </div>
@@ -639,12 +640,12 @@
 
         <div class="card quote-card" id="quote-card" hidden>
           <div class="quote-head">
-            <h2>Ready to hire? Get free quotes</h2>
-            <button type="button" class="secondary" id="quote-open" aria-expanded="false" aria-controls="quote-form">Get quotes</button>
+            <h2 id="quote-title">Want a landscaper? Join the waitlist</h2>
+            <button type="button" class="secondary" id="quote-open" aria-expanded="false" aria-controls="quote-form">Join the waitlist</button>
           </div>
           <p class="hint" id="quote-intro">Free and no obligation. We're still signing up licensed (CSLB C-27) landscapers. Send your request now, and we'll introduce you when one who serves your area joins (up to three).</p>
           <div id="quote-done" hidden>
-            <p class="ok-text">Your quote request was sent. Check your email for a confirmation.</p>
+            <p class="ok-text" id="quote-done-text">You're on the waitlist. Check your email for a confirmation.</p>
           </div>
           <form id="quote-form" novalidate>
             <div class="row">
@@ -670,7 +671,7 @@
             <p class="hint quote-shares">Each landscaper gets: your name, email, phone (if you give it), ZIP code, timeline and notes, plus your yard photo and this design with its style, size, budget and plants.</p>
             <label class="consent" id="match-label"><input type="checkbox" name="matchMe"> <span>Match me with up to three licensed (CSLB C-27) landscapers in my area.</span></label>
             <label class="consent"><input type="checkbox" name="consent" required> <span>Share my photo, this design and my contact details with the landscapers I picked or YardViz matches me with, so they can contact me about a quote. YardViz is a referral service, not a contractor.</span></label>
-            <button type="submit" class="primary">Request quotes</button>
+            <button type="submit" class="primary" id="quote-submit">Join the waitlist</button>
             <p class="form-status" role="status" aria-live="polite"></p>
           </form>
         </div>
@@ -779,6 +780,7 @@
       <p class="small"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a> · YardViz is a referral service, not a contractor. Check any contractor's license at <a href="https://www.cslb.ca.gov/" rel="noopener">cslb.ca.gov</a>.</p>
     </div>
   </footer>
+  <script src="/signout.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/compare.js" defer></script>
   <script src="/plants.js" defer></script>

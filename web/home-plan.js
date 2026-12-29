@@ -268,6 +268,7 @@
     }
   }
 
+  var joined = false;
   function loadPartners() {
     fetch("/api/partners", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (result) {
       var box = $("#partner-list"), partners = result.partners || [];
@@ -279,6 +280,9 @@
         return;  // the page already says we're still signing them up (v28.5)
       }
       $("#hp-quote-intro").textContent = "Free and no obligation: one request to up to three licensed landscapers, with the photo and picked design for each area (up to six views).";
+      joined = true;    // v28.9: the page's own words are for the waitlist
+      $("#hp-quote-jump").textContent = $("#hp-quote-title").textContent = "Get quotes for the whole home";
+      $("#hp-quote-submit").textContent = "Request quotes for the whole home";
       var title = el("p");
       title.appendChild(el("strong", "Pick up to three landscapers"));
       box.appendChild(title);
@@ -325,7 +329,7 @@
           $("#hp-quote-intro").hidden = true;
           $("#hp-quote-jump").hidden = true;
           $("#hp-quote-done").hidden = false;
-          $("#hp-quote-done-text").textContent = "Your quote request was sent" +
+          $("#hp-quote-done-text").textContent = (joined ? "Your quote request was sent" : "You're on the waitlist") +
             (r.of > r.views ? " with your first " + r.views + " of " + r.of + " views" : "") + ". Check your email for a confirmation.";
         })
         .catch(function (err) { setStatus(statusEl, err.message, "error"); })

@@ -136,7 +136,7 @@
     window.addEventListener("hashchange", route);
     $("#signout").addEventListener("click", function () {
       if (state.me && state.me.guest) { window.location.hash = "signin"; return; }
-      api("/api/auth/logout", { method: "POST" }).then(function () { window.location.href = "/"; });
+      api("/api/auth/logout", { method: "POST" }).then(function () { window.YVSignedOut(); window.location.href = "/"; });
     });
   }
 
@@ -171,9 +171,10 @@
     if (pass.active_until) {
       $("#pass-owned-title").textContent = "Your Project Pass is active";
       $("#pass-owned-text").textContent = (pass.designs_left === null || pass.designs_left === undefined
-        ? "Up to " + pass.designs_per_day + " designs a day until "
-        : pass.designs_left + (pass.designs_left === 1 ? " design" : " designs") + " left on your Pass (up to " +
-          pass.designs_per_day + " a day) until ") + pass.active_until_label + ". Thanks for supporting YardViz!";
+        ? me.designs_left_today + " left today (up to " + pass.designs_per_day + " a day). It runs until "
+        : pass.designs_left + (pass.designs_left === 1 ? " design" : " designs") + " left on your Pass, " +
+          Math.min(me.designs_left_today, pass.designs_left) + " of them today (up to " + pass.designs_per_day + " a day). It runs until ") +
+        pass.active_until_label + ". The daily count starts over each night. No automatic renewal.";
     } else if (pass.pending) {
       $("#pass-owned-title").textContent = "Payment received, thank you";
       $("#pass-owned-text").textContent = "We're switching on your Project Pass, usually within a few hours and " +
@@ -924,7 +925,16 @@
     if (reset) { resetPhoto(); state.editView = null; state.editArea = null; state.formEdit = null; }
     refreshQuota();
     renderHistory(state.me.designs || []);
+    showStyleNote();
     showView("new");
+  }
+
+  // Coming from the sample yard or the home page with a style (v28.9).
+  function showStyleNote() {
+    var radio = state.startStyle && $('#design-form input[name=style][value="' + state.startStyle + '"]');
+    var name = radio && $("strong", radio.closest("label"));
+    $("#style-note").hidden = !name;
+    if (name) { $("#style-note").textContent = "Your " + name.textContent + " design starts here. Add a photo of your yard to see it in this style."; }
   }
 
   function renderHistory(designs) {
@@ -2894,8 +2904,8 @@
     $("#pro-btn").addEventListener("click", function () {
       track("pro_choice_clicked");
       if (state.me && state.me.guest) {
-        setStatus($("#pro-status"), "Save this design with your email first, then ask for quotes.", "");
-        setStatus($("#save-status"), "Save your design first. Then you can ask licensed landscapers for quotes.", "");
+        setStatus($("#pro-status"), "Save this design with your email first.", "");
+        setStatus($("#save-status"), "Save your design first. Then you can " + (state.partnersJoined ? "ask licensed landscapers for quotes." : "join the landscaper waitlist."), "");
         $("#save-card").scrollIntoView({ block: "center", behavior: "smooth" });
         $("#save-email").focus({ preventScroll: true });
         return;
@@ -2910,7 +2920,7 @@
       var form = $("#quote-form"), open = form.hidden;
       form.hidden = !open;
       this.setAttribute("aria-expanded", String(open));
-      this.textContent = open ? "Hide" : "Get quotes";
+      this.textContent = open ? "Hide" : state.partnersJoined ? "Get quotes" : "Join the waitlist";
       if (open) { form.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
     });
     // Coming back from Stripe with the browser's Back button can restore this page
@@ -2941,6 +2951,14 @@
       }
       $("#quote-intro").textContent = "Free and no obligation: send this design to up to three licensed landscapers who serve your area.";
       $("#pro-who").textContent = "Up to three licensed local landscapers";
+      // The page's own words are for the waitlist; these are for when a landscaper has joined (v28.9).
+      state.partnersJoined = true;
+      $("#pro-btn").textContent = "Get free quotes";
+      $("#pro-done").textContent = "Quote request sent. Check your email for a confirmation.";
+      $("#quote-title").textContent = "Ready to hire? Get free quotes";
+      if ($("#quote-form").hidden) { $("#quote-open").textContent = "Get quotes"; }
+      $("#quote-done-text").textContent = "Your quote request was sent. Check your email for a confirmation.";
+      $("#quote-submit").textContent = "Request quotes";
       var title = document.createElement("p");
       title.innerHTML = "<strong>Pick up to three landscapers</strong>";
       box.appendChild(title);

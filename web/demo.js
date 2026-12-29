@@ -40,14 +40,19 @@
     return { text: "Over " + yours + " by at least " + money(low - max) + ".", cls: "over" };
   }
 
-  // A quick count up to the ballpark: a little motion, not a pretend calculation.
+  // A quick count from the last ballpark to the new one: a little motion, not a pretend calculation. v28.9: it used to start at $0.
+  var was = null;
   function countTo(el, low, high) {
-    if (reduceMotion) { el.textContent = money(low) + " – " + money(high); return; }
+    var from = was;
+    was = [low, high];
+    if (reduceMotion || !from) { el.textContent = money(low) + " – " + money(high); return; }
     var start = null, ms = 600;
     function frame(t) {
+      if (was[0] !== low || was[1] !== high) { return; }      // a later choice is counting now
       if (start === null) { start = t; }
       var k = Math.min(1, (t - start) / ms), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = money(Math.round(low * e / 100) * 100) + " – " + money(Math.round(high * e / 100) * 100);
+      el.textContent = money(Math.round((from[0] + (low - from[0]) * e) / 100) * 100) + " – " +
+        money(Math.round((from[1] + (high - from[1]) * e) / 100) * 100);
       if (k < 1) { requestAnimationFrame(frame); } else { el.textContent = money(low) + " – " + money(high); }
     }
     requestAnimationFrame(frame);
