@@ -2,13 +2,15 @@
 
 ADR-0046 leaves out what doesn't belong in a yard. The founder asked for more: a list that looks at the photo.
 
-- The photo check, which runs on every upload anyway, also names up to three features that would improve this yard, each with the thing in the
-  photo that makes it useful. One question, one answer, no extra request. `photo_check.feature_ideas` keeps known features only.
-- They come first, under "Suggested for your yard", with their reason. None is ticked, because each adds to the cost. The folded "More choices"
+- The photo check, which runs on every upload anyway, also says a few facts: trees, seating, steps to the door, what covers the ground, and
+  whether a side yard has a walk. `photo_check.feature_ideas` turns facts into ideas with fixed rules and fixed short reasons.
+- First the model was asked for the ideas and the reasons itself. On 10 photos it suggested a shade tree and drip lines for 9 of them, with
+  sentences of 12 to 22 words where 3 to 9 were asked for, many general and a few wrong. The same photo gave different results twice.
+- Up to three come first, under "Suggested for your yard", with their reason. None is ticked, because each adds to the cost. The folded "More choices"
   line says how many ideas are inside.
 - The rules of ADR-0046 still win over a suggestion. When the visitor corrects the part of the home, the suggestions go: they were about another yard.
 - A feature whose low price is more than a quarter of the budget moves to the end, under "May not fit your budget", and isn't suggested. Today
   that is only so under $5,000: patio, turf, lighting and fire pit. The quarter is our own number. It can still be picked.
 - Artificial turf is never suggested: it doesn't qualify for the lawn rebate.
 
-Not tried on real photos yet.
+The size limits (150, 300, 500 and 800 sq ft) are our own numbers.

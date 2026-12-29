@@ -474,7 +474,7 @@
   function ideasFor(kind, facts, budget) {
     var yard = kind === "left" || kind === "right" ? "side" : kind;
     if (!facts.area || facts.area !== yard) { return []; }  // corrected: the reasons were about another yard
-    return facts.ideas.filter(function (i) { return !whyNot(i.feature, kind, facts) && !overBudget(i.feature, budget); });
+    return facts.ideas.filter(function (i) { return !whyNot(i.feature, kind, facts) && !overBudget(i.feature, budget); }).slice(0, 3);
   }
 
   /** Suggested first, then the rest, then what may not fit the budget. Nothing is ticked for the visitor: it adds cost. */

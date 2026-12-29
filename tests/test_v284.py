@@ -15,28 +15,36 @@ from conftest import GOOD_CHECK
 JS = (Path(__file__).resolve().parents[1] / "web" / "design.js").read_text()
 
 
-def ideas(value):
-    return photo_check.decide({**GOOD_CHECK, "feature_ideas": value})["prefill"]["feature_ideas"]
+def ideas(facts, **answer):
+    got = photo_check.decide({**GOOD_CHECK, **answer, "yard_facts": facts})["prefill"]["feature_ideas"]
+    assert all(i["feature"] in options.FEATURES and 5 < len(i["why"]) <= 40 for i in got)
+    return [i["feature"] for i in got]
 
 
-def test_only_known_features_with_a_short_reason_are_kept():
-    assert ideas([{"feature": "shade_tree", "why": " no shade on  the front windows. "}, {"feature": "pool", "why": "a big empty lawn"},
-                  {"feature": "shade_tree", "why": "said twice already"}, {"feature": "lighting", "why": ""}, "lighting",
-                  {"feature": "synthetic_turf", "why": "patchy lawn by the walk"}]) == [
-        {"feature": "shade_tree", "why": "No shade on the front windows"}]
-    many = [{"feature": f, "why": "seen in the photo"} for f in photo_check.IDEAS]
-    assert [i["feature"] for i in ideas(many)] == list(photo_check.IDEAS[:3])
+BIG = {"sqft_low": 900, "sqft_high": 1200}
 
 
-@pytest.mark.parametrize("value", [None, "none", {}, [None], [{"feature": ["x"], "why": 3}]])
+def test_the_facts_choose_the_ideas():
+    bare = {"trees": "none", "seating": "none", "ground": "bare dirt"}
+    assert ideas(bare, area_guess="back", **BIG) == ["patio_seating", "shade_tree", "drip_irrigation", "vegetable_beds", "fire_pit"]
+    assert ideas({"trees": "large", "seating": "yes", "ground": "lawn"}, area_guess="back", sun_guess="part_shade", sqft_low=300, sqft_high=400) == []
+    assert ideas({"trees": "none", "steps": True, "ground": "lawn"}, entry_walk="good") == ["shade_tree", "lighting"]
+    assert ideas({"trees": "small", "steps": False, "ground": "beds"}, entry_walk="none") == ["path_walkway"]
+    assert ideas({"trees": "small", "ground": "beds"}, entry_walk="none", walk_from_sidewalk=True) == []
+    assert ideas({"side_walk": "none", "trees": "none", "seating": "none"}, area_guess="side") == ["path_walkway"]
+    assert ideas({"side_walk": "yes", "trees": "none", "seating": "none"}, area_guess="side") == []
+    assert "fire_pit" not in ideas(bare, area_guess="front", **BIG) and "patio_seating" not in ideas(bare, area_guess="front", **BIG)
+
+
+@pytest.mark.parametrize("value", [None, "none", [], [None], {"trees": 3}])
 def test_an_odd_answer_suggests_nothing(value):
-    assert ideas(value) == []
-    assert photo_check.decide(GOOD_CHECK)["prefill"]["feature_ideas"] == []
+    assert ideas(value) == [] and photo_check.decide(GOOD_CHECK)["prefill"]["feature_ideas"] == []
 
 
-def test_the_question_names_the_same_features_as_the_code():
-    text = photo_check.QUESTION.split('"feature_ideas"')[1].split('"people_visible"')[0]
-    assert set(re.findall(r'"([a-z]+_[a-z]+|lighting)"', text)) == set(photo_check.IDEAS) < set(options.FEATURES)
+def test_the_question_asks_for_facts_and_names_no_idea():
+    text = photo_check.QUESTION.split('"yard_facts"')[1]
+    assert all(f'"{k}"' in text for k in ("trees", "seating", "steps", "ground", "side_walk", "bare dirt", "slab"))
+    assert "suggest" not in text and "feature_ideas" not in photo_check.QUESTION
 
 
 def test_the_page_uses_the_prices_and_budgets_of_the_estimate():
