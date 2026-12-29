@@ -244,12 +244,14 @@
    {
     "item": "Shredded bark mulch, 3 inches deep",
     "quantity": 6.0,
-    "unit": "cubic yards"
+    "unit": "cubic yards",
+    "note": "for about 600 sq ft, 3 in deep"
    },
    {
     "item": "Flagstone, 1.5-inch, for the walk",
     "quantity": 1,
-    "unit": "ton"
+    "unit": "ton",
+    "note": "a first guess: measure before you buy"
    },
    {
     "item": "Drip irrigation kit with smart controller",
@@ -259,15 +261,17 @@
    {
     "item": "Landscape edging",
     "quantity": 60,
-    "unit": "linear feet"
+    "unit": "linear feet",
+    "note": "a first guess: measure before you buy"
    }
   ],
   "tips": [
    "Plant in October or November so roots settle in with the winter rain.",
-   "Buy one or two extra 1-gallon plants to fill gaps after the first summer.",
+   "Buy about 10% extra of the smaller plants, for the ones that don't make it: 1 more Deer grass, for example.",
    "Scatter poppy seed in fall on bare mulch; it won't germinate under thick mulch."
   ],
-  "bed_sqft": 600
+  "bed_sqft": 600,
+  "photo_bed_sqft": 600
  },
  "rebate": {
   "grass_sqft": 420,

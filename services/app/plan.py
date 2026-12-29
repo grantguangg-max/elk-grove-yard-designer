@@ -17,6 +17,7 @@ import estimate
 import map_spots
 import quantities
 import plant_facts
+import plants as plant_list
 from common import client, log, now, table
 
 CONTAINERS = {"4-inch", "1 gallon", "5 gallon", "15 gallon", "24-inch box", "flat", "seed"}
@@ -42,11 +43,11 @@ def _question(design):
             '"plants": one object per plant in the plan {"name": exactly as in the plan, "botanical_name": its '
             'botanical name including the cultivar if named (e.g. "Arctostaphylos \'Howard McMinn\'"), "quantity": a whole number '
             'as in the zones, so it shows which plants there are more of, "container": one of "4-inch", "1 gallon", "5 gallon", '
-            '"15 gallon", "24-inch box", "flat", "seed", "mature_width_ft": typical mature width in feet, '
+            '"15 gallon", "24-inch box", "flat", "seed", "mature_width_ft": the full-grown width in feet that growers publish, unclipped, never the closer spacing of a hedge, '
             '"where": the zone it goes in, a few words}.\n'
             '"materials": up to 6 objects {"item": e.g. "Shredded bark mulch, 3 inches deep", "quantity": a number, '
-            '"unit": e.g. "cubic yards", "tons", "linear feet", "kit"} sized to the yard.\n'
-            '"tips": up to 3 short buying or planting tips for this list (e.g. plant in fall, buy 10% extra groundcover).')
+            '"unit": e.g. "cubic yards", "tons", "linear feet", "kit"}. Say in "item" how deep a loose material goes and what it is for, e.g. "Pea gravel, 1 inch deep, around the fountain".\n'
+            '"tips": up to 3 short buying or planting tips for this list (e.g. plant in fall), with no numbers of plants.')
 
 
 def _clean(raw, allowed_names):
@@ -206,6 +207,31 @@ def strip_amounts(text):
     return out.strip()
 
 
+def _rated(plants):
+    """A plant whose water use nobody had checked gets our list's rating, once the plant is on it (ADR-0064): the page said "very low" and
+    the City's worksheet "not confirmed" for the same dwarf olive."""
+    words = {"VL": "very low", "LO": "low", "M": "moderate", "H": "high"}
+    out = []
+    for p in plants:
+        rated = words.get(plant_list.rating(p.get("name"))) if p.get("water_checked") is False else None
+        out.append({**p, "water": rated, "water_checked": True, "water_source": "WUCOLS"} if rated else p)
+    return out
+
+
+def _short_names(plants):
+    """Patterns for a plant called by part of its name: "six Lomandra" for "Lomandra 'Katrinus Deluxe'" (ADR-0064). Only words of its own."""
+    out = []
+    for p in plants:
+        name = str(p.get("name") or "")
+        if p.get("existing") or quantities.is_tree(name):
+            continue
+        own = [w for w in re.findall(r"[A-Za-z]{4,}", name) if w.lower() not in _COMMON]
+        if own:
+            every = "|".join(re.escape(w) for w in re.findall(r"[A-Za-z]+", name))
+            out.append(rf"['’‘]?(?:(?:{every})['’]?\s+['’‘]?){{0,3}}(?:{'|'.join(_word(w) for w in own)})")
+    return out
+
+
 def public_analysis(design):
     """The plan as shown, with v24.3's rules applied to designs made before them: plants the
     design keeps are marked, and phasing has no prices of its own."""
@@ -217,9 +243,10 @@ def public_analysis(design):
     a["plants"] = [{**{k: v for k, v in p.items() if k != "existing"},
                     **({"existing": True} if p.get("name") in kept and not p.get("chosen") else {})}
                    for p in a.get("plants") or []]
+    a["plants"] = _rated(a["plants"])
     # ADR-0057: how many comes from the size of the beds, on the shopping list. The planner's own counts say something else.
     words = [_word(p.get("name")) for p in a["plants"] if not p.get("existing") and p.get("name") and not quantities.is_tree(p["name"])]
-    words = [w for w in words if w]
+    words = [w for w in words if w] + _short_names(a["plants"])
     if a.get("zones"):
         a["zones"] = [{**z, "design": quantities.without_counts(z.get("design"), words)} for z in a["zones"]]
     if a.get("design_summary"):
@@ -325,7 +352,7 @@ def rebate(design, shop):
     """Rough City of Sacramento rebate figures and the City's project checks (the City decides)."""
     prefs = design.get("prefs") or {}
     grass = estimate.grass_sqft(prefs) if prefs.get("sqft") else 0
-    listed = {p.get("name"): p for p in (design.get("analysis") or {}).get("plants") or []}
+    listed = {p.get("name"): p for p in _rated((design.get("analysis") or {}).get("plants") or [])}
     rows, coverage, count, thirsty, unchecked = [], 0.0, 0, [], []
     for p in shop.get("plants") or []:
         qty = int(_num(p.get("quantity")))

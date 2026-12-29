@@ -119,11 +119,11 @@
       $("#pl-plants").appendChild(li);
     });
     $("#pl-beds").textContent = shop.bed_sqft ? (!sample && beds ? "Quantities follow your own measurements: about " : "Quantities are worked out for about ") + Number(shop.bed_sqft).toLocaleString("en-US") +
-      " sq ft of beds, so full-grown plants fill most of them. The ballpark cost comes from the size of the yard too, and leaves room for this many plants." + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." : "";
+      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost still comes from the photo, not from your measurements" + (shop.photo_bed_sqft ? ", which put the beds at about " + Number(shop.photo_bed_sqft).toLocaleString("en-US") + " sq ft. With " + (beds > shop.photo_bed_sqft ? "more ground to plant, expect it to cost more" : "less ground to plant, it may cost less") : "") + "." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." : "";
     $("#pl-beds").hidden = !shop.bed_sqft;
     (shop.materials || []).forEach(function (mt) {
       var li = el("li"); li.appendChild(art.material(mt.item));
-      li.appendChild(el("span", mt.item)); li.appendChild(el("strong", num(mt.quantity) + " " + (mt.unit || ""))); li.appendChild(pick(mt.item));
+      var what = el("span", mt.item); if (mt.note) { what.appendChild(el("small", mt.note)); } li.appendChild(what); li.appendChild(el("strong", num(mt.quantity) + " " + (mt.unit || ""))); li.appendChild(pick(mt.item));
       $("#pl-mats").appendChild(li);
     });
     $("#pl-mats-box").hidden = !(shop.materials || []).length;
@@ -176,7 +176,7 @@
           nm.appendChild(document.createTextNode(w.botanical_name || w.name));
           if (w.botanical_name) { nm.appendChild(el("span", w.name, "pl-bot")); }
           if (!w.eligible) {
-            nm.appendChild(el("span", w.unchecked ? "water use not confirmed: not counted"
+            nm.appendChild(el("span", w.unchecked ? "water use to be confirmed in WUCOLS, Region 2: not counted yet"
               : (w.water || "not rated") + " water: not eligible", "pl-warn"));
           }
           wb.appendChild(row([nm, w.each_sqft + " sq ft", String(w.quantity), w.eligible ? w.total_sqft + " sq ft" : "(not counted)"]));
