@@ -4,6 +4,8 @@ import json
 import math
 from pathlib import Path
 
+import estimate
+import options
 import plan
 import quantities
 
@@ -103,3 +105,26 @@ def test_the_sample_plan_follows_the_same_rule():
 def test_the_plan_page_shows_spacing_and_says_to_measure():
     js = (WEB / "plan.js").read_text()
     assert "spacing_ft" in js and "Measure your beds" in js and 'id="pl-beds"' in (WEB / "plan.html").read_text()
+
+
+MIXES = {  # what the planner used in saved designs of each style
+    "california_native": [("Pacific Mist manzanita", 7), ("Cleveland sage", 5), ("Deer grass", 6), ("California fuchsia", 5), ("Blue-eyed grass", 8)],
+    "modern_low_maintenance": [("Autumn sage", 5), ("Coast rosemary", 5), ("Red yucca", 6), ("Breeze dwarf mat rush", 9), ("Blue Glow agave", 7)],
+    "pollinator_cottage": [("Russian sage", 5), ("Gaura", 5), ("Blanket flower", 6), ("Purple coneflower", 6), ("Grosso lavender", 7), ("Walker's Low catmint", 16)],
+    "family_lawn_lite": [("Breeze dwarf mat rush", 7), ("Coast rosemary", 5), ("Grosso lavender", 7), ("Blanket flower", 5)],
+}
+
+
+def test_the_ballpark_cost_leaves_room_for_the_plants():
+    """The page says so. Installed prices, half 1 gallon and half 5 gallon: $37.50 to $67.50 a plant, $60 to $120 a cubic yard of mulch (ADR-0057)."""
+    assert set(MIXES) == set(options.STYLES)
+    for style, mix in MIXES.items():
+        for change in options.CHANGE:
+            for lawn in ("replace_part", "replace_all"):
+                for sqft in (300, 1000, 2880):
+                    prefs = {"style": style, "change": change, "lawn": lawn, "sqft": sqft, "features": [], "budget": "15k_30k"}
+                    mulch = [{"item": "Bark mulch, 3 inches", "quantity": 1, "unit": "cubic yards"}]
+                    out = quantities.sized(shop(*[(n, q, "1 gallon", 2) for n, q in mix], materials=mulch), prefs)
+                    count, yards = sum(p["quantity"] for p in out["plants"]), out["materials"][0]["quantity"]
+                    line = estimate.parts(prefs)[0]
+                    assert count * 37.5 + yards * 60 < 0.6 * line["low"] and count * 67.5 + yards * 120 < 0.6 * line["high"], prefs

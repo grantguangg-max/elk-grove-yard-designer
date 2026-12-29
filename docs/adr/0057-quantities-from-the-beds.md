@@ -18,6 +18,14 @@ Sacramento's rebate asks for 60% of the converted lawn.
   "7 Cleveland sage" or "2 ft apart", on the free page as well, where that number was often wrong.
 - It is worked out when a plan is shown. The model's answer stays saved as it was, so older designs get the new numbers and going back needs no data change.
 
+## The cost estimate
+
+The price doesn't change, and doesn't need to. `estimate.py` prices by the square foot, so a large yard's price already grew with its size, while its plant
+list didn't. Checked for every style, change level and lawn choice at 300, 1,000 and 2,880 sq ft, half 1 gallon and half 5 gallon plants: planted by a
+professional, with mulch, they take at most 48% of the low end of "Planting, mulch and materials". That uses $25 to $45 for a small shrub (HomeGuide,
+December 2026), $50 to $90 for a 5 gallon one (our guess) and $60 to $120 for a cubic yard of mulch (HomeGuide says $35 to $70). `tests/test_v292.py`
+fails if the quantities or the rates move enough to break this. A design of only very small plants, 1 ft wide, could still cost more than the low end.
+
 ## What this doesn't do
 
 - The size comes from the photo or the homeowner, so it can be off. The plan says so, and says to measure before buying.
