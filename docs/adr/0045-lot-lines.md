@@ -9,7 +9,9 @@ concrete strip that nobody asked for passed the check.
   leaves a bit too much. The strip past the driveway, away from the front door, is left out when the houses stand within 16 ft. A side without a
   visible neighbor isn't cut. These numbers are our own.
 - What was cut off is saved as "next_ground" and measured: more than 6% of it changed breaks a must-pass rule. Two drawings with plants next door
-  measured 14% and 17%, two without 0%. One yard only, with boxes drawn by hand.
+  measured 14% and 17%, two without 0%. One yard only. When the model leaves that lawn out by itself, the piece
+  past the driveway is taken from the boxes.
 - Saved outlines are asked for again once (`AREA_VERSION` 4).
-- The brief asks for a plain cut edge between bed and lawn, and the open question asks for new narrow strips of paving. Measuring can't see them:
-  they cover less than 0.3% of a picture.
+- The brief asks for a plain cut edge between bed and lawn, and `compose._strip` looks for a long, narrow, bright band where the yard
+  was. The reviewer model, asked directly, didn't see the strip. It measures 0.233 of the photo's width there and at most 0.047 in 11 others,
+  8 of them without any new paving; more than 0.08 fails. Not measured when a path or patio was asked for, or when the strip is dark.

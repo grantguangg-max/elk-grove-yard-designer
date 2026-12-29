@@ -71,6 +71,9 @@ WALK_LOST = 0.10
 # New plants on the neighbor's lawn (v28.1), as a share of that lawn: 0.14 and 0.17 where a row of shrubs or an olive tree was
 # planted there, 0 in two drawings of the same yard that left it alone.
 NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
+# A long, narrow, bright band where the yard was: a strip of concrete along a bed (v28.1). As a share of the photo's width: 0.233 for
+# the one strip seen, up to 0.047 in 11 others. STRIP_THICK is a share of the width too: gravel and patios are wider.
+STRIP_LONG, STRIP_THICK, STRIP_FULL = 0.08, 0.017, 0.9
 GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
@@ -200,6 +203,45 @@ def _new_paving(b, paved_now, paved_before, lot, changed):
     return round(_count(new) / (b.width * b.height), 4)
 
 
+def _strip(base, design, yard_polygons):
+    """How long the longest narrow band of new light paving is, as a share of the photo's width."""
+    half = max(1, round(base.width / 724))
+    a, b = (im.crop((0, 0, im.width // half * half, im.height // half * half)).reduce(half) for im in (base, design))
+    w, h = a.size
+    before, after, lot = a.convert("L").tobytes(), b.convert("L").tobytes(), area.from_polygons(yard_polygons, w, h).tobytes()
+    r, g, bl = b.split()
+    tint = ImageChops.subtract(ImageChops.lighter(ImageChops.lighter(r, g), bl), ImageChops.darker(ImageChops.darker(r, g), bl)).tobytes()
+    light = [lot[i] and after[i] >= 165 and tint[i] <= 55 and after[i] - before[i] >= 45 for i in range(w * h)]
+    runs, thick, thickest = set(), set(), STRIP_THICK * w
+    for x in range(w):
+        y = 0
+        while y < h:
+            top = y
+            while y < h and light[y * w + x]:
+                y += 1
+            if y - top >= 2:
+                runs.update((x, k) for k in range(top, y))
+            if y - top > thickest:
+                thick.add((x, top))
+            y += 1
+    longest = 0
+    while runs:
+        todo, columns, wide_ones = [runs.pop()], set(), set()
+        while todo:
+            x, y = todo.pop()
+            columns.add(x)
+            if (x, y) in thick:
+                wide_ones.add(x)
+            for near in ((x + i, y + j) for i in (-2, -1, 0, 1, 2) for j in (-1, 0, 1)):
+                if near in runs:
+                    runs.remove(near)
+                    todo.append(near)
+        wide = max(columns) - min(columns) + 1
+        if len(columns) >= STRIP_FULL * wide and len(wide_ones) <= 0.1 * wide:     # else part of a gravel bed or a patio
+            longest = max(longest, wide)
+    return round(longest / w, 3)
+
+
 def _still_bare(a, b):
     """Gray ground that only has other light on it (v28): a patio in more sun counted as covered. It is still gray, and lighter
     than in the photo; in new shade it is darker, but as smooth as before. Leaves and flowers on it are neither."""
@@ -242,7 +284,7 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
     front of one. walks: outlines of the walks of a side yard, which all stay. street: a front yard, where the paving is measured too. edges and covered are None when the
     photo has too little to measure: then the reviewer's own answer stands."""
     facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "hidden": [], "half_hidden": [], "part_changed": [], "street": street,
-             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None, "next_door": None}
+             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None, "next_door": None, "strip": None}
     if facts["moved"]:
         return facts
     design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
@@ -280,6 +322,8 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
             ground = ImageChops.subtract(ground, area.from_polygons([p["points"] for p in kept], a.width, a.height))
         facts["old_ground"] = _old_ground(a, b, ground)
         facts["lawn"] = _lawn(b, lot)
+        if street:
+            facts["strip"] = _strip(base, design, yard_polygons)
     if next_door:
         ground = area.from_polygons(next_door, a.width, a.height).filter(ImageFilter.MinFilter(5))
         facts["next_door"] = round(_count(ImageChops.darker(ground, changed)) / max(1, _count(ground)), 3) if _count(ground) >= NEXT_DOOR_CELLS else None

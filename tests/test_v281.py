@@ -59,8 +59,20 @@ def test_a_strip_of_paving_nobody_asked_for():
     front = {**back(), "area": "front", "features": []}
     front["labels"] = {**front["labels"], "area": "Front yard"}
     assert worker.NO_STRIP in worker.gemini_instruction(front, {})
-    bad = worker.with_look(GOOD, {"strips": "from the walk to the driveway, along the bed"}, front)
+    photo, yard = Image.new("RGB", (1448, 1086), (110, 130, 60)), [[[0, 500], [1000, 500], [1000, 1000], [0, 1000]]]
+
+    def strip(*band):
+        design = photo.copy()
+        ImageDraw.Draw(design).rectangle(band, fill=(222, 208, 190))
+        return compose._strip(photo, design, yard)
+    assert strip(350, 700, 680, 712) > compose.STRIP_LONG
+    assert strip(350, 700, 680, 800) == 0 and strip(350, 700, 400, 712) < compose.STRIP_LONG and strip(350, 100, 680, 112) == 0
+    bad = worker.measured(dict(GOOD), {"strip": 0.2}, [])
     assert not worker.passed(bad) and worker.can_touch_up(bad) and "narrow paved strip" in worker.touch_up_instruction(bad, front)
-    assert "strip along a bed" in worker.friendly_note(bad)
-    for none in ("none", "None.", "no", "", None, "no strips"):
-        assert worker.passed(worker.with_look(GOOD, {"strips": none}, front)), none
+    assert "strip along a bed" in worker.friendly_note(bad) and worker.passed(worker.measured(dict(GOOD), {"strip": 0.04}, []))
+
+
+def test_the_lawn_next_door_is_known_when_the_model_left_it_out():
+    cut = area.trim_to_lot([LEFT, MIDDLE, *HOUSE, *NEXT], W, H)
+    right = [i for i in cut if i["kind"] == "next_ground" and i["points"][0][0] > 500]
+    assert len(right) == 1 and right[0]["points"][0][0] == 706 and len(area.split(cut)[0]) == 2

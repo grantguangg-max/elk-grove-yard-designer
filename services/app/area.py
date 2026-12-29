@@ -357,6 +357,10 @@ def _size(points):
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1]))) / 2
 
 
+def centre_of(box):
+    return (box[0] + box[2]) / 2
+
+
 def trim_to_lot(saved, width, height):
     """The outlines without the ground that belongs next door (v28.1). A front lawn often runs on to the next house with no line to
     see, and the model outlines all of it: the design then planted next door, and that ground was in the size and the cost.
@@ -379,8 +383,7 @@ def trim_to_lot(saved, width, height):
         def out(x):
             return x * side                      # grows away from the house on this side
         corner = home[0] if side < 0 else home[2]
-        centre = (home[0] + home[2]) / 2
-        near = [b[2] if side < 0 else b[0] for b in boxes["next_house"] if out((b[0] + b[2]) / 2) > out(centre)]
+        near = [b[2] if side < 0 else b[0] for b in boxes["next_house"] if out(centre_of(b)) > out(centre_of(home))]
         if not near:
             continue
         gap = max(0.0, min(out(x) for x in near) - out(corner))
@@ -414,6 +417,15 @@ def trim_to_lot(saved, width, height):
                 points = _clip(points, lambda p, past=past: past(p) <= 0, cross)
         if len(points) >= 3 and _size(points) > 300:
             kept.append({**item, "points": [[round(x), round(y)] for x, y in points]})
+    # The model may leave the neighbor's lawn out by itself. It is then taken from the boxes, so that changes there still show.
+    low = max((y for i in kept if isinstance(i, dict) and i.get("kind", "area") == "area" for _x, y in i["points"]), default=0)
+    for side, edge in strips:
+        if low - foot > 40 and not any(min(x * side for x, _ in p) >= edge - 20 for p in cut):
+            near = min((b[2] if side < 0 else b[0] for b in boxes["next_house"] if ((b[0] + b[2]) / 2 - centre_of(home)) * side > 0),
+                       key=lambda x: x * side)
+            end = 0 if side < 0 else 1000
+            if abs(end - near) > 40:
+                cut.append([(near, foot + 5), (end, foot + 5), (end, low), (near, low)])
     if not cut or not any(isinstance(i, dict) and i.get("kind", "area") == "area" for i in kept):
         return saved                             # nothing left to design: the boxes were wrong
     return kept + [{"label": "Next door", "kind": "next_ground", "id": f"x{n}", "points": [[round(x), round(y)] for x, y in p]}

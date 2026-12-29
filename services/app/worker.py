@@ -1180,10 +1180,7 @@ def look(photo, image, prefs, plants=None):
            '"none" if image 1 has no such walk.\n'
            '"next_door": the ground in front of and beside the neighboring houses in image 2, compared with image 1: "same", "changed" (new '
            'plants, a new tree, bed, rocks or paving there; without a fence, the lot of the home in the middle ends about 4 feet past the '
-           'outer corner of its house or garage, on the left and on the right), or "none" if no neighbor\'s ground is visible.\n'
-           '"strips": a narrow band of concrete, stone or pavers in image 2 that is not in image 1, for example between the lawn and a '
-           'bed, or from the walk to the driveway: where it runs, in a few words, or "none". Look closely at the edge of each new bed. '
-           'Dark metal or plastic edging, mulch and a cut lawn edge don\'t count.\n' if (path_kind(prefs) or "front") in ("front", "other") else "") +
+           'outer corner of its house or garage, on the left and on the right), or "none" if no neighbor\'s ground is visible.\n' if (path_kind(prefs) or "front") in ("front", "other") else "") +
         '"new_tree": true if image 2 has a tree that is not in image 1, also a young or multi-trunk one.\n'
         '"lawn": true if image 2 has mowed lawn of at least a few square feet in the yard, also when it lies in the shade of a tree.\n'
         + ('"built": a JSON object with each of these things of image 1 as a key, in exactly these words: ' + "; ".join(built)
@@ -1213,9 +1210,6 @@ def with_look(r, seen, prefs):
         r["walk_replaced"] = True
     if str(seen.get("next_door")).lower().strip() == "changed":
         r["next_door_changed"] = True
-    strip = str(seen.get("strips") or "none").strip()
-    if not walkway_line(prefs) and not may_add_paving(prefs, {}) and not re.match(r"(?:none|no|n/a|\[\])\b|^\W*$", strip, re.IGNORECASE):
-        r["strip_added"], r["new_paving"] = strip[:120], True
     if isinstance(seen.get("new_tree"), bool):
         r["new_tree_seen"] = seen["new_tree"]
     built = [str(x)[:60] for x in as_list(seen.get("missing")) if BUILT.search(str(x))]
@@ -1396,6 +1390,8 @@ def measured(r, facts, walks):
         # v26.6: what stands before the garage is the plant drawn instead of the kept one. Putting that one back
         # clears it; starting over drew the same plan, and the same tree, again.
         r["garage_fixable"] = True
+    if (facts.get("strip") or 0) > compose.STRIP_LONG:
+        r["strip_added"] = r["new_paving"] = True
     if (facts.get("next_door") or 0) > compose.NEXT_DOOR:
         r["next_door_changed"] = True
     if facts.get("old_ground") is not None and facts["old_ground"] > compose.GROUND_LEFT:
@@ -1531,7 +1527,7 @@ def retry_emphasis(r, prefs, edit=False):
     if r.get("wrong_path"):
         fixes.append(f"It drew the new path in concrete. The new path is {r['wrong_path']}.")
     if r.get("new_paving"):
-        fixes.append(f"It added a paved strip that is not in the photo ({r['strip_added']}). " + NO_STRIP if r.get("strip_added") else
+        fixes.append("It added a paved strip that is not in the photo. " + NO_STRIP if r.get("strip_added") else
                      "It added a paved walk that is not in the photo. " + NO_NEW_PAVING)
     if not _ok(r, "ground_finished"):
         fixes.append("It left much of the old ground as it was. Finish all of it, right up to the edge of the picture.")
@@ -1610,7 +1606,7 @@ def touch_up_instruction(r, prefs):
                      "image are concrete, and they stay as they are there.")
     if r.get("new_paving"):
         if r.get("strip_added"):
-            lines.append(f"- Take out the narrow paved strip that is not in the second image ({r['strip_added']}). The lawn or the bed "
+            lines.append("- Take out the narrow paved strip that is not in the second image. The lawn or the bed "
                          "beside it takes its place. " + NO_STRIP)
         else:
             lines.append("- Take out the new paved walk that is not in the second image and continue the planting beds and mulch "
@@ -1668,7 +1664,7 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
         facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
     facts["path"] = loose_path(prefs, plan)
     if may_add_paving(prefs, plan) and not facts["path"]:
-        facts["new_paving"] = None
+        facts["new_paving"] = facts["strip"] = None
     has_lawn = any(re.search(r"\b(?:lawn|grass|turf)\b", x, re.IGNORECASE) for x in yard.get("labels") or [])
     facts["lawn_stays"] = bool(lawn_line(prefs) and has_lawn and prefs.get("area") not in SIDE_AREAS)
     if not facts["lawn_stays"]:
@@ -1783,7 +1779,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "marked": mask is not None,
         "kept_plants": keep is not None,
         **({"moved": True} if best["facts"].get("moved") else {}),
-        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost", "next_door") if best["facts"].get(k) is not None},
+        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost", "next_door", "strip") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
         **({"added": r["added_names"][:6]} if r and r.get("added_names") else {}),
         **({"altered": r["altered"]} if r and r.get("altered") else {}),
