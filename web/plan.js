@@ -98,8 +98,11 @@
       var nm = document.createElement("span");
       nm.appendChild(document.createTextNode(pl.name));
       if (pl.botanical_name) { nm.appendChild(el("span", pl.botanical_name, "pl-bot")); }
-      $("#pl-plants").appendChild(row([nm, num(pl.quantity), pl.container, num(pl.mature_width_ft) + " ft wide", water[pl.name] || "", pl.where || ""]));
+      $("#pl-plants").appendChild(row([nm, num(pl.quantity), pl.container, num(pl.mature_width_ft) + " ft wide" + (pl.spacing_ft ? ", so plant " + num(pl.spacing_ft) + " ft apart" : ""), water[pl.name] || "", pl.where || ""]));
     });
+    $("#pl-beds").textContent = shop.bed_sqft ? "Quantities are worked out for about " + Number(shop.bed_sqft).toLocaleString("en-US") +
+      " sq ft of beds, so full-grown plants fill most of them. Measure your beds before you buy: a bed half that size needs half the plants. Spacing is from the center of one plant to the center of the next." : "";
+    $("#pl-beds").hidden = !shop.bed_sqft;
     if (!(shop.plants || []).length) { $("#pl-plants").appendChild(row(["No plants listed for this design.", "", "", "", "", ""])); }
     (shop.materials || []).forEach(function (mt) { $("#pl-mats").appendChild(row([mt.item, num(mt.quantity) + " " + (mt.unit || "")])); });
     $("#pl-mats-table").hidden = !(shop.materials || []).length;

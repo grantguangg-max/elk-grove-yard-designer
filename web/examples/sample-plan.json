@@ -142,56 +142,60 @@
    {
     "name": "Bee's Bliss sage",
     "botanical_name": "Salvia 'Bee's Bliss'",
-    "quantity": 9,
+    "quantity": 8,
     "container": "1 gallon",
-    "mature_width_ft": 5,
-    "where": "driveway strip"
+    "mature_width_ft": 6.0,
+    "where": "driveway strip",
+    "spacing_ft": 6.0
    },
    {
     "name": "Cleveland sage",
     "botanical_name": "Salvia clevelandii",
-    "quantity": 7,
+    "quantity": 6,
     "container": "5 gallon",
-    "mature_width_ft": 5,
-    "where": "main bed, front"
+    "mature_width_ft": 5.0,
+    "where": "main bed, front",
+    "spacing_ft": 5.0
    },
    {
     "name": "Deer grass",
     "botanical_name": "Muhlenbergia rigens",
-    "quantity": 6,
+    "quantity": 5,
     "container": "1 gallon",
-    "mature_width_ft": 4,
-    "where": "main bed, back"
+    "mature_width_ft": 4.0,
+    "where": "main bed, back",
+    "spacing_ft": 4.0
    },
    {
     "name": "Western redbud",
     "botanical_name": "Cercis occidentalis",
     "quantity": 1,
     "container": "15 gallon",
-    "mature_width_ft": 12,
+    "mature_width_ft": 12.0,
     "where": "corner by the porch"
    },
    {
     "name": "California fuchsia",
     "botanical_name": "Epilobium canum",
-    "quantity": 5,
+    "quantity": 4,
     "container": "1 gallon",
-    "mature_width_ft": 3,
-    "where": "under the redbud"
+    "mature_width_ft": 3.0,
+    "where": "under the redbud",
+    "spacing_ft": 3.0
    },
    {
     "name": "California poppy",
     "botanical_name": "Eschscholzia californica",
     "quantity": 1,
     "container": "seed",
-    "mature_width_ft": 1,
+    "mature_width_ft": 1.0,
     "where": "driveway strip, scattered"
    }
   ],
   "materials": [
    {
     "item": "Shredded bark mulch, 3 inches deep",
-    "quantity": 5,
+    "quantity": 6.0,
     "unit": "cubic yards"
    },
    {
@@ -214,24 +218,25 @@
    "Plant in October or November so roots settle in with the winter rain.",
    "Buy one or two extra 1-gallon plants to fill gaps after the first summer.",
    "Scatter poppy seed in fall on bare mulch; it won't germinate under thick mulch."
-  ]
+  ],
+  "bed_sqft": 600
  },
  "rebate": {
   "grass_sqft": 420,
   "estimate": 1050,
-  "coverage_sqft": 539,
-  "coverage_pct": 128,
+  "coverage_sqft": 549,
+  "coverage_pct": 131,
   "coverage_target": 60,
   "checks": [
    {
     "label": "At least 60% plant coverage at maturity",
     "ok": true,
-    "detail": "About 128% of the 420 sq ft converted, counting only very low and low water plants."
+    "detail": "About 131% of the 420 sq ft converted, counting only very low and low water plants."
    },
    {
     "label": "At least 5 plants",
     "ok": true,
-    "detail": "29 eligible plants on the list."
+    "detail": "25 eligible plants on the list."
    },
    {
     "label": "Only very low or low water plants",
@@ -249,9 +254,9 @@
     "name": "Bee's Bliss sage",
     "botanical_name": "Salvia 'Bee's Bliss'",
     "water": "low",
-    "each_sqft": 19.6,
-    "quantity": 9,
-    "total_sqft": 176,
+    "each_sqft": 28.3,
+    "quantity": 8,
+    "total_sqft": 226,
     "eligible": true
    },
    {
@@ -259,8 +264,8 @@
     "botanical_name": "Salvia clevelandii",
     "water": "low",
     "each_sqft": 19.6,
-    "quantity": 7,
-    "total_sqft": 137,
+    "quantity": 6,
+    "total_sqft": 118,
     "eligible": true
    },
    {
@@ -268,8 +273,8 @@
     "botanical_name": "Muhlenbergia rigens",
     "water": "low",
     "each_sqft": 12.6,
-    "quantity": 6,
-    "total_sqft": 76,
+    "quantity": 5,
+    "total_sqft": 63,
     "eligible": true
    },
    {
@@ -286,8 +291,8 @@
     "botanical_name": "Epilobium canum",
     "water": "low",
     "each_sqft": 7.1,
-    "quantity": 5,
-    "total_sqft": 36,
+    "quantity": 4,
+    "total_sqft": 28,
     "eligible": true
    },
    {

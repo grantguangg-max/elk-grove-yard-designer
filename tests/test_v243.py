@@ -97,7 +97,10 @@ def test_rebate_status_says_only_what_it_checked():
     full = [{"name": "Deer grass", "quantity": 40, "mature_width_ft": 4}]
     met = plan.rebate_status(_rebate_design(low, shopping=full))
     assert met["status"] == "met" and met["changes"] == [] and met["estimate"] > 0
-    few = plan.rebate_status(_rebate_design(low, shopping=[{"name": "Deer grass", "quantity": 1, "mature_width_ft": 4}]))
+    # ADR-0057: a short list is sized to the beds. A plant that isn't sized, like one tree, still isn't enough.
+    assert plan.rebate_status(_rebate_design(low, shopping=[{"name": "Deer grass", "quantity": 1, "mature_width_ft": 4}]))["status"] == "met"
+    few = plan.rebate_status(_rebate_design([{"name": "Western redbud", "water": "low"}],
+                                            shopping=[{"name": "Western redbud", "quantity": 1, "mature_width_ft": 12}]))
     assert few["status"] == "changes" and "At least 5 plants" in few["changes"]
 
 
