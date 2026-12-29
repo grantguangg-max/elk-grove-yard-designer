@@ -1186,8 +1186,10 @@ def design_plan(event):
         return json_response(402, {"error": "The printable plan, shopping list and rebate pack come with the Project Pass.",
                                    "needsPass": True})
     try:
-        beds = plan.measured_beds((event.get("queryStringParameters") or {}).get("beds"))
-        return json_response(200, plan.full_plan(_with_map_spots(design, user) if beds else design, beds))
+        query = event.get("queryStringParameters") or {}
+        beds, fit = plan.measured_beds(query.get("beds")), plan.fitted(query.get("fit"))
+        # With `fit` the page asks again for the same plan: the picture was looked at the first time.
+        return json_response(200, plan.full_plan(_with_map_spots(design, user) if beds and not fit else design, beds, fit))
     except Exception as err:  # noqa: BLE001 - model or data trouble: say so, don't 500
         log("plan_error", design=design["pk"][7:], error=type(err).__name__)
         raise BadRequest("We couldn't build the shopping list just now. Please try again in a minute.")

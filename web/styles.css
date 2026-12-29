@@ -1392,3 +1392,4 @@ body.pros .nav .pill { background: var(--green); }
 .pm-change > summary::-webkit-details-marker { display: none; }
 #pl-map { scroll-margin-top: 92px; }      /* clear of the plan's top bar */
 @media (max-width: 700px) { #pl-map { scroll-margin-top: 12px; } }      /* the bar scrolls away on a phone */
+.pg-plants .pg-fit { background: var(--sun-soft); color: var(--sun-ink); border-radius: 10px; padding: 6px 10px; margin-top: 8px; }

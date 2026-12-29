@@ -77,3 +77,12 @@ Grant looked for "Draw my map" on a plan that already had its map: the form fold
 map without the form too. Now the design page has
 "Draw my planting map" next to "Open my project plan" (front yards, with a Pass), the plan's top bar has the same link, the sample says where the form is, and a plan without a
 map says why. Under a drawn map a button says "Change measurements and redraw". A front yard with a name of its own ("Main yard") gets a map too.
+
+## Follow-up: one number to buy
+
+A test of the live form found the list saying 7 dwarf olives and the map's legend saying "buy 6": the list counts by square feet, the map knows the shape of the beds. Now the
+page tells the server how many of each plant fit (`fit` in the plan's address), and the list, its tips and the rebate worksheet use that number. It can only lower a quantity, nothing is
+saved, and the picture isn't looked at again. The card says what the square feet alone would give. A plant that doesn't fit at all leaves the list, and the page names it.
+The form names an empty box, says when the driveway is as wide as the yard, and says how to measure to the walk.
+
+Left for later: the whole yard at once on a phone, a small drawing in the form. The total isn't the sum of the rounded lines; the page says so already.
