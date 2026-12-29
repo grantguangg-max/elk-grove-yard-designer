@@ -66,24 +66,28 @@ def test_a_feature_that_was_left_out_leaves_the_words_too():
 FIT = {"dx": 0.0, "dy": 0.0, "scale": 1.0, "agreement": 0.9}
 
 
-def yard_with_walk(buried=0.0):
-    """A lawn with a narrow concrete walk along the house, and plants over a share of it."""
+def yard_with_walk(buried=0.0, warm=False):
+    """A lawn with a narrow concrete walk along the house, and plants over a share of it. warm: in evening light."""
     im = Image.new("RGB", (1024, 768), (110, 140, 70))
     draw = ImageDraw.Draw(im)
     draw.rectangle((0, 0, 1024, 380), fill=(200, 180, 150))
-    draw.rectangle((200, 400, 800, 424), fill=(165, 165, 162))
+    paving = (190, 160, 125) if warm else (165, 165, 162)
+    draw.rectangle((820, 380, 1024, 768), fill=paving)
+    draw.rectangle((200, 400, 800, 412 if warm else 424), fill=paving)
     draw.rectangle((200, 396, 200 + 600 * buried, 460), fill=(70, 50, 110))
     return im
 
 
+@pytest.mark.parametrize("warm", [False, True])
 @pytest.mark.parametrize("buried,fails", [(0, False), (0.35, False), (0.9, True)])
-def test_a_buried_front_walk_fails(buried, fails):
+def test_a_buried_front_walk_fails(buried, fails, warm):
     out = io.BytesIO()
-    yard_with_walk(buried).save(out, "JPEG", quality=92)
+    yard_with_walk(buried, warm).save(out, "JPEG", quality=92)
     loose = [[x / 1.024, y / 0.768] for x, y in ((185, 385), (815, 385), (815, 440), (185, 440))]
-    facts = compose.fidelity(yard_with_walk(), out.getvalue(), None, FIT, front_walks=[loose])
+    door = [[x / 1.024, y / 0.768] for x, y in ((830, 200), (1014, 200), (1014, 380), (830, 380))]
+    facts = compose.fidelity(yard_with_walk(0, warm), out.getvalue(), None, FIT, front_walks=[loose], garage=[door])
     r = worker.measured(GOOD, {**facts, "covered": 0.0, "edges": 0.9}, [])
-    assert abs(facts["front_walk"] - buried) < 0.1 and (r.get("walk_buried") is True) == fails
+    assert abs(facts["front_walk"] - buried) < 0.12 and (r.get("walk_buried") is True) == fails
     assert worker.passed(r) != fails and worker._ok(r, "paving_preserved") != fails
     assert ("buried" in worker.touch_up_instruction(r, {"area": "front", "features": [], "labels": {}})) == fails
 

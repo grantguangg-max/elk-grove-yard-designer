@@ -72,6 +72,10 @@ WALK_LOST = 0.10
 # The walk to a front door is narrow and its outline loose (v29.5), so only the part that is bare paving in the photo counts. One house,
 # 35 pictures, a tight and a very loose outline: 0.61 to 0.88 with plants or a fountain across it, up to 0.44 with plants leaning over it.
 FRONT_WALK_LOST, FRONT_WALK_CELLS = 0.55, 40
+# In warm evening light no paving is gray, and a walk seen at a low angle is only a few cells high. Then it is compared with the color of the
+# driveway before the garage door, on a larger picture. The same 3 buried pictures: 0.56 to 0.61, the real one it was made for 0.71; open or with
+# plants leaning over it: up to 0.42. Half buried ones lie between (0.44 to 0.54) and pass.
+WALK_WIDTH, WALK_TINT, WALK_DARK, WALK_MOVED, WALK_PIXELS = 768, 0.03, 0.45, 45, 300
 # New plants on the neighbor's lawn (v28.1), as a share of that lawn: 0.14 and 0.17 where a row of shrubs or an olive tree was
 # planted there, 0 in two drawings of the same yard that left it alone.
 NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
@@ -282,6 +286,54 @@ def _front_walk(a, covered, walk):
     return round(_count(ImageChops.darker(bare, covered)) / cells, 3) if cells >= FRONT_WALK_CELLS else None
 
 
+def _median(band, mask):
+    counts, seen = band.histogram(mask), 0
+    for value, n in enumerate(counts):
+        seen += n
+        if 2 * seen >= sum(counts):
+            return value
+
+
+def _tinted(image, paving_color):
+    """Where an image has the driveway's color, in sun or in light shade."""
+    total, out = sum(paving_color), bytearray(image.width * image.height)
+    low, high = ([c / total + side * WALK_TINT for c in paving_color] for side in (-1, 1))
+    pixels = image.tobytes()
+    for i in range(len(out)):
+        rgb = pixels[3 * i:3 * i + 3]
+        light = sum(rgb)
+        if light > WALK_DARK * total and all(lo * light <= v <= hi * light for lo, v, hi in zip(low, rgb, high)):
+            out[i] = 255
+    return Image.frombytes("L", image.size, bytes(out))
+
+
+def _walk_by_driveway(base, design, walks, garage):
+    """The same share, for a walk that isn't gray in the photo: it looks like the driveway, and what covers it doesn't."""
+    if not garage:
+        return None
+    size = (WALK_WIDTH, round(base.height * WALK_WIDTH / base.width))
+    a, b = (im.resize(size, Image.BOX if base.width >= WALK_WIDTH else Image.BILINEAR).filter(ImageFilter.BoxBlur(1)) for im in (base, design))
+    left, top, right, bottom = max((area._bbox(g) for g in garage), key=lambda x: (x[2] - x[0]) * (x[3] - x[1]))
+    x0, x1 = left + 0.25 * (right - left), right - 0.25 * (right - left)
+    y0, y1 = bottom + 0.12 * (bottom - top), min(1000, bottom + 0.5 * (bottom - top))
+    drive = area.from_polygons([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], *size)
+    walk = area.from_polygons(walks, *size)
+    box = walk.getbbox()
+    if not box or y1 <= y0 or _count(drive) < WALK_PIXELS:
+        return None
+    color = [_median(band, drive) for band in a.split()]
+    if not sum(color):
+        return None
+    a, b, walk = a.crop(box), b.crop(box), walk.crop(box)
+    bare = ImageChops.darker(walk, _tinted(a, color))
+    if _count(bare) < WALK_PIXELS:
+        return None
+    red, green, blue = ImageChops.difference(a, b).split()
+    other = ImageChops.lighter(ImageChops.lighter(red, green), blue).point(lambda v: 255 if v > WALK_MOVED else 0)
+    other = ImageChops.lighter(other, ImageChops.invert(_tinted(b, color)))
+    return round(_count(ImageChops.darker(bare, other)) / _count(bare), 3)
+
+
 def _upper_half(points, size):
     """The upper half of the box around an outline (0-1000), as a mask."""
     left, top, right, bottom = area._bbox(points)
@@ -332,6 +384,8 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
     facts["walk_lost"] = max((x for x in lost if x is not None), default=None)
     if front_walks:
         facts["front_walk"] = _front_walk(a, covered, area.from_polygons(front_walks, a.width, a.height))
+        if facts["front_walk"] is None:
+            facts["front_walk"] = _walk_by_driveway(base, design, front_walks, garage)
     if yard_polygons:
         ground = lot.filter(ImageFilter.MinFilter(5))
         if kept:
