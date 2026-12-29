@@ -152,6 +152,20 @@ def find(text, cutoff=0.86):
     return by_id()[names[close[0]]] if close else None
 
 
+def rating(text):
+    """The WUCOLS rating of a plant as the planner writes it ("Lomandra 'Breeze' (dwarf mat rush)"), or None. A cultivar we don't list has
+    its kind's rating only when every listed plant of that kind has the same one: lavenders do, lomandras don't (v28.7)."""
+    text = str(text or "")
+    bare = re.sub(r"\(.*?\)", " ", text)
+    for name in (text, bare, *re.findall(r"\((.*?)\)", text)):
+        listed = find(name, cutoff=0.9)
+        if listed:
+            return listed["water"]
+    kind = _key(re.sub(r"['\u2018\u201c\"].*?['\u2019\u201d\"](?=\s|$)", " ", bare))
+    same = {p["water"] for p in catalog() if kind and kind in map(_key, [p["name"], *p["aka"]])}
+    return same.pop() if len(same) == 1 else None
+
+
 # ---------- facts shown to homeowners ----------
 
 def rebate_ok(p):

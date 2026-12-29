@@ -817,9 +817,9 @@ def chosen_for(name, chosen):
 def checked_water(name, fallback=""):
     """Water use from our checked list (WUCOLS Region 2) when we know the plant;
     otherwise what the planner said. "not rated" never counts toward the rebate."""
-    listed = plant_list.find(name, cutoff=0.9)
-    if listed:
-        return WATER_WORDS.get(listed["water"], "not rated"), True
+    rated = plant_list.rating(name)
+    if rated:
+        return WATER_WORDS.get(rated, "not rated"), True
     return fallback, False
 
 
@@ -1241,7 +1241,9 @@ def with_look(r, seen, prefs):
     r = dict(r)
     if walkway_line(prefs) and isinstance(seen.get("new_paths"), list):
         r["new_path_seen"] = "; ".join(str(x) for x in seen["new_paths"] if str(x).strip() and not NOT_A_PATH.search(PATH_ENDS.sub("", str(x))))
-    if str(seen.get("old_walk")).lower().strip() in ("changed", "gone"):
+    # v28.7: a new walk to the door was asked for, priced and drawn, and the picture failed because the old one looked different.
+    asked_for = path_kind(prefs) == "front" and walkway_line(prefs) and not prefs.get("walk_there") and r.get("new_path_seen")
+    if str(seen.get("old_walk")).lower().strip() in ("changed", "gone") and not asked_for:
         r["walk_replaced"] = True
     if str(seen.get("next_door")).lower().strip() == "changed":
         r["next_door_changed"] = True
