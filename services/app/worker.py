@@ -1002,8 +1002,8 @@ AREA_RULE = (
 )
 
 
-WALK_MAP_RULE = ("The SECOND image is only a map: the same photo with the existing walk to the front door painted red. In your picture that ground is the "
-                 "bare walk of the photo: nothing new stands on the red part or hides it. Never draw the red color or a line around it.")
+WALK_MAP_RULE = ("The SECOND image is only a map: the same photo with the existing walk to the front door painted red. Nothing new stands on "
+                 "the red part or hides it. The red shape is a little loose: the walk itself keeps the width and edges of the photo. Never draw the red color or a line around it.")
 
 
 def plant_lines(plants):
