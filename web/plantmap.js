@@ -86,8 +86,9 @@
     var garage = one("garage_door"), door = one("front_door"), side = one("sidewalk"), curb = one("curb"), walk = one("walk"), ruler = garage || door;
     if (!ruler) { return null; }
     var foot = ruler.bottom, perFt = (ruler.bottom - ruler.top) / 7, eye = foot - 5.2 * perFt;
-    // Plants can hide the sidewalk. Then a usual phone lens tells how far the house is, and so where the measured depth ends in the picture.
-    var far = 0.75 * Math.max(W, H) / perFt;
+    // Plants can hide the sidewalk. Then the curb tells how far the house is, or without one a usual phone lens, and so where the measured depth ends in the picture.
+    var far = 0.75 * Math.max(W, H) / perFt, street = y.D + SIDEWALK + (y.strip || 0), rise = curb ? (curb.top - eye) / (foot - eye) : 0;
+    if (rise > 1.2) { far = clamp(street * rise / (rise - 1), far * 0.6, far * 1.4); }
     function row(feet) { return eye + (foot - eye) * far / Math.max(far - feet, far * 0.15); }
     if (!side || side.top - foot < 0.03 * H) { side = { top: row(y.D), bottom: row(y.D + SIDEWALK), x: W / 2, wide: W, ends: null }; }
     // A picture taken from the side has a slanting sidewalk: ends are the heights of its near edge at the box's left and right.

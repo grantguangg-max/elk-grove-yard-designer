@@ -59,7 +59,8 @@ and 2 unclear, and some kinds in the picture were missed. One yard didn't use it
 
 - The model gets the photo from before as well, so it can tell an old shrub from a new plant and find a hidden sidewalk. Each plant on the list comes with a few
   words on how it looks, because the model doesn't know every cultivar by name.
-- Without a sidewalk box, a usual phone lens gives the distance to the house. On the five pictures at hand that is within 10% of what the measured depth says.
+- Without a sidewalk box, the curb gives the distance to the house, and without a curb a usual phone lens does. That is rougher: on the sample yard plants came out
+  up to about 5 ft off with the lens alone, about 1 ft with the curb.
 - A photo from the side has a slanting sidewalk, so the model gives the height of its edge at both ends.
 - Boxes much taller than the plant gets, and boxes on or past the driveway, are left out. A plant without room at its spot stays on its side of the walk.
 - A fountain, seat walls, a patio and a fire pit that the design has are drawn where the picture has them and take ground from the plants. If one can't be
