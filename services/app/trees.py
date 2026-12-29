@@ -50,6 +50,15 @@ def room(yard):
         for a, b in taken:
             parts = [piece for x, y in parts for piece in ((x, min(y, a)), (max(x, b), y)) if piece[1] > piece[0]]
         free += parts
+    # v28: past the driveway, on the side away from the front door, the lawn often belongs to the neighbor. No new tree there.
+    garage, door = ([p for g in (yard or {}).get(k) or [] for p in g] for k in ("garage", "door"))
+    if garage and door:
+        left, right = min(p[0] for p in garage), max(p[0] for p in garage)
+        middle = sum(p[0] for p in door) / len(door)
+        if middle < left:
+            free = [(x, min(y, right)) for x, y in free if x < right]
+        elif middle > right:
+            free = [(max(x, left), y) for x, y in free if y > left]
     merged = []
     for x, y in sorted(free):
         if merged and x <= merged[-1][1]:

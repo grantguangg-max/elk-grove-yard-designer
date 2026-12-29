@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 import compose
 import options
+import trees
 import worker
 
 FIT = {"dx": 0, "dy": 0, "scale": 1.0, "agreement": 1.0}
@@ -189,3 +190,21 @@ def test_the_brief_leaves_a_ring_around_an_oak():
 
 def test_a_new_walk_lines_up_with_the_front_door():
     assert "centered on the front door" in options.walkway_line({"area": "front", "features": ["path_walkway"]})
+
+
+def test_the_yard_next_door_is_off_limits(monkeypatch):
+    front = {**back(), "area": "front", "features": []}
+    front["labels"] = {**front["labels"], "area": "Front yard"}
+    assert options.NEIGHBOR_RULE in worker.gemini_instruction(front, {}) and options.NEIGHBOR_RULE in plan_question(monkeypatch, front)
+    assert options.NEIGHBOR_RULE not in worker.gemini_instruction(back(), {})
+    r = worker.with_look({**GOOD, "outside_preserved": True}, {"next_door": "changed"}, front)
+    assert not worker.passed(r) and worker.can_touch_up(r) and "exactly as in the second image" in worker.touch_up_instruction(r, front)
+    assert worker.passed(worker.with_look(GOOD, {"next_door": "same"}, front))
+
+
+def test_no_new_tree_past_the_driveway_away_from_the_door():
+    def box(a, b):
+        return [(a, 400), (b, 400), (b, 500), (a, 500)]
+    yard = {"areas": [box(20, 400), box(680, 990)], "plants": [{"points": box(300, 330)}], "garage": [box(420, 640)], "door": [box(203, 243)]}
+    assert trees.room(yard) and max(y for _, y in trees.room(yard)) <= 640
+    assert any(x >= 640 for x, _ in trees.room({**yard, "door": []}))   # which side is the neighbor's isn't known

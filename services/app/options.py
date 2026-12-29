@@ -205,6 +205,11 @@ ENTRY_RULE = ("Keep the way to the front door clear and inviting: never put boul
               "existing walk, landing and step stays exactly as it is, in the same material, and still connects "
               "the front door to the driveway and the sidewalk as it does now; a new path may be added beside "
               "them, never on top of them.")
+# v28: Grant saw new beds in front of the house next door, twice.
+NEIGHBOR_RULE = ("Nothing changes on the neighbors' ground: no new plant, tree, bed, rock, mulch or paving there. Where no fence marks the lot "
+                 "line, this lot ends about 4 feet past the outer corner of this house or garage, also when the lawn runs on toward the "
+                 "next house. The narrow piece between the driveway and that line stays as it is in the photo, unless it is clearly wide "
+                 "ground of this home.")
 # v23.1: a bare gravel strip or a path to nowhere in the curb strip reads as unfinished.
 CURB_RULE = ("If the planting strip between the sidewalk and the curb changes, keep it at its current width and "
              "fill it with low plants in mulch; never a path, bare gravel or an empty strip there. Nothing in it is "

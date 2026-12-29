@@ -70,7 +70,11 @@ wider ones. Changed after it, not tried on a drawing:
 suggested, and the size went from 1,240 to 890 sq ft (97, passed). The oak yard passed at 94 without the invented fence, but shrubs still
 stood close to the trunk although the plan said not to. The brief now has its own rule for that ring (not tried on a drawing).
 
-Grant saw that the replaced walk of the fourth test didn't line up with the door: a new walk now has to end centered on it.
+Grant saw that the replaced walk of the fourth test didn't line up with the door: a new walk now has to end centered on it. Grant also
+saw new beds on the next lot in both designs of that yard, the second with a tree that passed the check. The outlines, the plan and the
+brief now end the lot about 4 feet past the outer corner of the house or garage when no fence marks it, and the open question asks about
+the ground next door: new plants there break a must-pass rule. No new tree gets a place past the driveway on the side
+away from the front door. The 4 feet are our own number; not tried on a drawing.
 
 Known and not changed: a yard of 8,000 sq ft is priced as a whole; far seating still reaches the patio; an invented fence beside a house wasn't noticed; the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
 "full width"; brown spots in a lawn get fainter but nothing measures them; the patio isn't measured when seating was asked for; an open gravel
