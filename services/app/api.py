@@ -818,15 +818,15 @@ def _outlines(photo, jpeg, gemini):
     with ThreadPoolExecutor(max_workers=2) as pool:
         walk = pool.submit(gemini.segment_yard, jpeg, 20, gemini.WALK_PROMPT)
         found = gemini.segment_yard(jpeg)
-        if any(isinstance(i, dict) and i.get("kind") == "walk" for i in found):
-            return found
         try:
             extra = [{**i, "kind": "walk"} for i in walk.result() if isinstance(i, dict)]
         except Exception as err:  # noqa: BLE001 - the rest of the outlines still help
             log("walk_outline_error", error=type(err).__name__)
             extra = []
-    log("walk_outline", found=len(extra))
-    return extra + found
+    had = [i for i in found if isinstance(i, dict) and i.get("kind") == "walk"]
+    log("walk_outline", found=len(extra), before=len(had))
+    # The short question follows more of the walk: of an L-shaped one the long question gave only the part by the door.
+    return extra + [i for i in found if i not in had] if extra else found
 
 
 def _suggestion(saved, photo):

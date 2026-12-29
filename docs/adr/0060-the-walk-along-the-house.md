@@ -4,10 +4,15 @@ The first design on the version with walls and fountains (December 29, 2026) had
 
 - **The walk to the front door was buried** under plants, boulders and the fountain. It runs from the driveway along the house. The photo check named it, but
   the outlines had no walk, so its pixels weren't kept and nothing measured it. When the check of a front yard sees a walk, a second, short question now asks
-  only for that walk, at the same time as the first. Its answer is used when the first one has no walk. It then gets what every outlined walk gets: its own
-  pixels, a line in the brief and the measurement. One more small outline question for most front yards.
+  only for that walk, at the same time as the first. Its answer replaces the walks of the first one, because it follows more of an L-shaped walk. It then gets
+  a line in the brief and a measurement. One more small outline question for most front yards.
+- **Nothing measured a walk in a front yard.** Only the part of the outline that is bare paving in the photo counts, so a loose or incomplete outline does
+  no harm. More than 55% of it covered fails the paving check, and the next drawing is told to clear the walk. Not measured when a path or patio was asked
+  for. On 35 pictures of one invented house: 0.61 to 0.88 when buried, up to 0.44 when plants lean over it. Other houses can differ.
 - **The page said the fountain was missing**, and took it out of the price. It was there, as a stone column with water. The review now also gets a direct
   question, and a wall or fountain is missing only when all three answers miss it. If that happens, the answers go to the log.
 - A feature that really is left out also leaves the summary, the areas and the phases. They used to say both.
 
-**Not tried on a photo or a drawing yet.** Unknown: whether the short question finds such a walk.
+**Tried on four photos (outlines only):** the first wording found the walk in the photo above but only the part by the door, so the question now asks to
+follow the whole way in pieces. The new wording is not tried yet. The photo's own pixels of the walk are not pasted back into a design: that needs a
+better outline than these.

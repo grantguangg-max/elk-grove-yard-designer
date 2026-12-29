@@ -1,7 +1,11 @@
 """v29.5 (ADR-0060): the walk along the house, and a fountain that is there."""
+import io
+
 import pytest
+from PIL import Image, ImageDraw
 
 import api
+import compose
 import options
 import worker
 from test_v25 import GOOD
@@ -25,7 +29,7 @@ class Outliner:
 
 
 @pytest.mark.parametrize("photo,first,second,kinds,asked", [
-    (CHECK, [LAWN], [{"label": "narrow walk"}], ["walk", "area"], 2), (CHECK, [LAWN, WALK], [WALK, WALK], ["area", "walk"], 2),
+    (CHECK, [LAWN], [{"label": "narrow walk"}], ["walk", "area"], 2), (CHECK, [LAWN, WALK], [WALK, WALK], ["walk", "walk", "area"], 2), (CHECK, [LAWN, WALK], [], ["area", "walk"], 2),
     (CHECK, [LAWN], ValueError("slow"), ["area"], 2), ({"check": {"prefill": {"area": "front", "entry_walk": "none"}}}, [LAWN], [WALK], ["area"], 1),
     ({"check": {"prefill": {"area": "back", "keep_candidates": ["Garden path"]}}}, [LAWN], [WALK], ["area"], 1),
     ({"check": {"prefill": {"area": "front", "entry_walk": "good"}}}, [LAWN], [WALK], ["walk", "area"], 2)])
@@ -57,3 +61,34 @@ def test_a_feature_that_was_left_out_leaves_the_words_too():
     out = options.without_features(plan, ["fountain"])
     assert out["design_summary"] == "The picture and the cost leave out the fountain. Calm native beds." and out["phasing"] == "Then plant."
     assert out["zones"][0]["design"] == "The picture shows this area without the fountain. Manzanita in drifts." and out["zones"][1]["design"] == "Sage."
+
+
+FIT = {"dx": 0.0, "dy": 0.0, "scale": 1.0, "agreement": 0.9}
+
+
+def yard_with_walk(buried=0.0):
+    """A lawn with a narrow concrete walk along the house, and plants over a share of it."""
+    im = Image.new("RGB", (1024, 768), (110, 140, 70))
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((0, 0, 1024, 380), fill=(200, 180, 150))
+    draw.rectangle((200, 400, 800, 424), fill=(165, 165, 162))
+    draw.rectangle((200, 396, 200 + 600 * buried, 460), fill=(70, 50, 110))
+    return im
+
+
+@pytest.mark.parametrize("buried,fails", [(0, False), (0.35, False), (0.9, True)])
+def test_a_buried_front_walk_fails(buried, fails):
+    out = io.BytesIO()
+    yard_with_walk(buried).save(out, "JPEG", quality=92)
+    loose = [[x / 1.024, y / 0.768] for x, y in ((185, 385), (815, 385), (815, 440), (185, 440))]
+    facts = compose.fidelity(yard_with_walk(), out.getvalue(), None, FIT, front_walks=[loose])
+    r = worker.measured(GOOD, {**facts, "covered": 0.0, "edges": 0.9}, [])
+    assert abs(facts["front_walk"] - buried) < 0.1 and (r.get("walk_buried") is True) == fails
+    assert worker.passed(r) != fails and worker._ok(r, "paving_preserved") != fails
+    assert ("buried" in worker.touch_up_instruction(r, {"area": "front", "features": [], "labels": {}})) == fails
+
+
+def test_a_front_walk_is_only_measured_when_no_new_way_was_asked_for():
+    yard = {"walks": [[[0, 0], [1, 0], [1, 1]]]}
+    assert worker.front_walks({"area": "front", "features": ["fountain"]}, yard) == yard["walks"]
+    assert worker.front_walks({"area": "front", "features": ["path_walkway"]}, yard) == () == worker.front_walks({"area": "back", "features": []}, yard)

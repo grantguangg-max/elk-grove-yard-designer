@@ -127,10 +127,12 @@ SEGMENT_PROMPT = (
 
 # v29.5 (ADR-0060): among all those things a narrow walk along the house was left out, and the design buried it.
 WALK_PROMPT = (
-    "Look only for the existing paving that people walk on to reach the front door of the home in the middle of this photo: a concrete, brick, "
-    "stone or stepping-stone walk, the landing and the steps. It can be narrow, in the shade, partly behind shrubs, and it often runs from "
-    "the driveway along the front of the house instead of from the sidewalk. Leave out the driveway, the public sidewalk, the street and lawn. "
-    "Trace only the paving you can see, one entry for each piece, at most 4, each as a polygon of 8 to 40 points that follows its real edges. "
+    "Find the whole paved way that people walk on from the driveway or the sidewalk to the front door of the home in the middle of this photo: "
+    "a concrete, brick, stone or stepping-stone walk, the landing and the steps. Follow it from its start at the driveway or the sidewalk all "
+    "the way to the door. It is often a narrow strip of concrete along the front of the house, in the shade, and seen at a low angle, with shrubs "
+    "or a bed before it. Give every part of it that you can see, also the narrow and far parts. Where plants hide it, end one piece and start "
+    "the next on the other side. Leave out the driveway, the public sidewalk, the street, lawn, plants, mulch, soil and the walls of the house. "
+    "Trace only the bare paving, one entry for each piece, at most 4, each as a polygon of 8 to 40 points that follows its real edges. "
     'Output a JSON list where each entry has the 2D bounding box in the key "box_2d", the polygon in the key "mask", 3 to 8 plain words for '
     'what it is and where in the key "label", and "walk" in the key "kind". An empty list if there is none.'
 )

@@ -532,6 +532,13 @@ def paving_to_measure(prefs, yard):
     return ()
 
 
+def front_walks(prefs, yard):
+    """The walk to the front door, unless a new path or patio may take its place."""
+    if path_kind(prefs) != "front" or {"path_walkway", "patio_seating"} & set(prefs.get("features") or []):
+        return ()
+    return yard.get("walks") or ()
+
+
 def as_list(value):
     """A list of texts. Claude sometimes sends one long text instead of a list, and reading that one letter at
     a time put "T; w; o; -; s; t" in a brief (v26.1)."""
@@ -1560,6 +1567,8 @@ def measured(r, facts, walks):
             r["paving_preserved"] = False
         elif covered <= compose.PAVING_CLEAR and edges is not None and edges >= compose.EDGES_GOOD:
             r["paving_preserved"] = r["outside_preserved"] = True
+    if (facts.get("front_walk") or 0) > compose.FRONT_WALK_LOST:       # after the paving as a whole: a narrow walk is a small part of it
+        r["paving_preserved"], r["walk_buried"] = False, True
     return r
 
 
@@ -1760,6 +1769,9 @@ def touch_up_instruction(r, prefs):
                      + NEIGHBOR_RULE)
     if r.get("walk_replaced"):
         lines.append("- The walk to the front door was replaced. Put it back as in the second image. " + OLD_WALK)
+    if r.get("walk_buried"):
+        lines.append("- The existing walk along the house to the front door is buried under new plants or other new things. Take away everything "
+                     "that stands on it or hides it, and show the bare walk again from end to end, as in the second image.")
     if r.get("path_missing"):
         lines.append("- The new path the homeowner asked for is missing. " + walkway_line(prefs))
     if r.get("wrong_path"):
@@ -1820,7 +1832,8 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     names = {str(x) for x in (plants or {}).get("keep") or []}
     kept = [p for p in yard.get("plants") or [] if p["label"] in names]
     facts = compose.fidelity(base, image, yard.get("areas"), fit, street=street, kept=kept, garage=yard.get("garage") or (),
-                             plants=yard.get("all_plants") or (), walks=paving_to_measure(prefs, yard), next_door=yard.get("next_door") or ())
+                             plants=yard.get("all_plants") or (), walks=paving_to_measure(prefs, yard), front_walks=front_walks(prefs, yard),
+                             next_door=yard.get("next_door") or ())
     if not all_new_ground(prefs):
         facts["old_ground"] = None            # a lawn or path that stays is meant to look the same
     facts["path"] = loose_path(prefs, plan)
@@ -1944,7 +1957,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
         "marked": mask is not None,
         "kept_plants": keep is not None,
         **({"moved": True} if best["facts"].get("moved") else {}),
-        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost", "next_door", "strip") if best["facts"].get(k) is not None},
+        **{k: Decimal(str(best["facts"][k])) for k in ("edges", "covered", "old_ground", "new_paving", "lawn", "walk_lost", "front_walk", "next_door", "strip") if best["facts"].get(k) is not None},
         **({"gone": best["facts"]["gone"]} if best["facts"].get("gone") else {}),
         **({"added": r["added_names"][:6]} if r and r.get("added_names") else {}),
         **({"altered": r["altered"]} if r and r.get("altered") else {}),

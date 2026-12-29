@@ -14,6 +14,7 @@ leaves, a white patch in the sky. So nothing is mixed any more. This module only
 - new_paving:   how much of the photo is smooth new concrete where the yard was
 - garage:       True when the garage door is as it was, False when something hides it
 - walk_lost:    how much of a side yard's own walk has something else on it
+- front_walk:   the same for the walk to a front door, only where it was bare in the photo
 - lawn:         how much of the yard is lawn in the picture
 - old_ground:   how much of the yard still has the ground of the photo (bare dirt left as it was)
 
@@ -68,6 +69,9 @@ GARAGE_SAME, GARAGE_HIDDEN, GARAGE_CELLS = (0.80, 0.15), (0.50, 0.25), 200
 LAWN_GONE = 0.06
 # A side yard's own walk, as a share of that walk (v27). Not measured on many pictures yet.
 WALK_LOST = 0.10
+# The walk to a front door is narrow and its outline loose (v29.5), so only the part that is bare paving in the photo counts. One house,
+# 35 pictures, a tight and a very loose outline: 0.61 to 0.88 with plants or a fountain across it, up to 0.44 with plants leaning over it.
+FRONT_WALK_LOST, FRONT_WALK_CELLS = 0.55, 40
 # New plants on the neighbor's lawn (v28.1), as a share of that lawn: 0.14 and 0.17 where a row of shrubs or an olive tree was
 # planted there, 0 in two drawings of the same yard that left it alone.
 NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
@@ -268,6 +272,16 @@ def _walk_lost(changed, walk):
                  / _count(inside), 3)
 
 
+def _front_walk(a, covered, walk):
+    """Share of the bare paving inside the walk's outline with something else on it. None when too little of it is bare."""
+    red, green, blue = a.filter(ImageFilter.BoxBlur(1)).split()
+    most, least = ImageChops.lighter(ImageChops.lighter(red, green), blue), ImageChops.darker(ImageChops.darker(red, green), blue)
+    gray = ImageChops.subtract(most, least).point(lambda v: 255 if v <= GRAY else 0)
+    bare = ImageChops.darker(ImageChops.darker(walk, gray), _smooth(a))
+    cells = _count(bare)
+    return round(_count(ImageChops.darker(bare, covered)) / cells, 3) if cells >= FRONT_WALK_CELLS else None
+
+
 def _upper_half(points, size):
     """The upper half of the box around an outline (0-1000), as a mask."""
     left, top, right, bottom = area._bbox(points)
@@ -275,16 +289,16 @@ def _upper_half(points, size):
     return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
 
 
-def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=()):
+def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=(), front_walks=()):
     """Facts about a picture that is already lined up with the photo.
 
     yard_polygons: outlines (0-1000) of the ground that may change, or None (then only the
     upper half of the photo is compared). kept: [{"label", "points"}] the plants the homeowner
     keeps. garage: outlines of the garage doors; plants: outlines of every plant in the photo, which may hang in
-    front of one. walks: outlines of the walks of a side yard, which all stay. street: a front yard, where the paving is measured too. edges and covered are None when the
+    front of one. walks: outlines of the walks of a side yard, which all stay. front_walks: outlines of the walk to a front door, when no new one was asked for. street: a front yard, where the paving is measured too. edges and covered are None when the
     photo has too little to measure: then the reviewer's own answer stands."""
     facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "hidden": [], "half_hidden": [], "part_changed": [], "street": street,
-             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None, "next_door": None, "strip": None}
+             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None, "front_walk": None, "next_door": None, "strip": None}
     if facts["moved"]:
         return facts
     design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
@@ -313,9 +327,11 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
             facts["covered"] = round(_count(inner) / (a.width * a.height), 4)
         if yard_polygons:
             facts["new_paving"] = _new_paving(b, paving.paving_mask(design)[0], paved, lot, changed)
-    covered = ImageChops.subtract(changed, _still_bare(a, b)) if walks else changed
+    covered = ImageChops.subtract(changed, _still_bare(a, b)) if walks or front_walks else changed
     lost = [_walk_lost(covered, area.from_polygons([w], a.width, a.height)) for w in walks]
     facts["walk_lost"] = max((x for x in lost if x is not None), default=None)
+    if front_walks:
+        facts["front_walk"] = _front_walk(a, covered, area.from_polygons(front_walks, a.width, a.height))
     if yard_polygons:
         ground = lot.filter(ImageFilter.MinFilter(5))
         if kept:
