@@ -260,9 +260,9 @@
   function mount(box, p, sample) {
     var plants = (p.shopping && p.shopping.plants) || [], m = sample ? p.yard : saved(p.id);
     if (sample) {
-      box.appendChild(el("p", "In your own plan you type five tape measurements, and the map is drawn from them. This one uses made-up measurements.", "pg-progress"));
+      box.appendChild(el("p", "In your own plan you type a few tape measurements, and the map is drawn from them. This one uses made-up measurements.", "pg-progress"));
     } else if (!m) {
-      box.appendChild(el("p", "Take a tape measure outside for ten minutes. Five measurements give you a map to scale, with a spot for every plant. Your shopping list then follows your real bed size.", "pg-progress"));
+      box.appendChild(el("p", "Take a tape measure outside for ten minutes. A few measurements give you a map to scale, with a spot for every plant. Your shopping list then follows your real bed size.", "pg-progress"));
     }
     if (m) { show(box, m, plants); }
     if (sample) { return; }
