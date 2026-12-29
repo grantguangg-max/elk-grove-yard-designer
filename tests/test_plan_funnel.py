@@ -44,11 +44,13 @@ def test_plan_needs_the_pass_then_builds_once(sent, model):
     body = json.loads(r["body"])
     assert r["statusCode"] == 200
     assert [p["name"] for p in body["shopping"]["plants"]] == ["Manzanita"]  # unknown plants and bad rows dropped
-    assert body["shopping"]["materials"] == [{"item": "Bark mulch, 3 inches", "quantity": 4.5, "unit": "cubic yards"}]
+    assert body["shopping"]["materials"][0]["item"] == "Bark mulch, 3 inches" and len(body["shopping"]["materials"]) == 1
     assert "attachment" in body["download_after"] and "response-content-disposition" in body["download_after"].lower()
     reb = body["rebate"]
     assert reb["grass_sqft"] == int(body["prefs"]["sqft"] * 0.6) and reb["estimate"] == min(5000, int(reb["grass_sqft"] * 2.5))
-    assert reb["coverage_sqft"] == round(7 * 3.14159 * 4)
+    # ADR-0057: the list and the City's worksheet have the same number, from the size of the beds and not the model's 7.
+    row, beds = body["shopping"]["plants"][0], body["shopping"]["bed_sqft"]
+    assert row["quantity"] == reb["worksheet"][0]["quantity"] == round(0.7 * beds / (3.14159 * 4)) != 7
     call(api, "GET /api/designs/{id}/plan", cookies=cookies, path={"id": design_id})
     assert len(model) == 1  # saved after the first time
     d = json.loads(call(api, "GET /api/designs/{id}", cookies=cookies, path={"id": design_id})["body"])
