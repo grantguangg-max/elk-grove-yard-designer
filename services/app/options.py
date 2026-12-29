@@ -375,9 +375,16 @@ def without_features(plan, features):
     out = {**plan, "design_summary": f"The picture and the cost leave out the {names}. " + str(plan.get("design_summary") or "")}
     if words:
         has = re.compile("|".join(words), re.IGNORECASE)
+
+        def rest(text):
+            """The sentences that don't name it (v29.5): "without the fountain. Stone fountain as focal point" said both."""
+            return " ".join(s for s in re.split(r"(?<=[.;!])\s+", str(text or "")) if not has.search(s)).strip()
+        out["design_summary"] = f"The picture and the cost leave out the {names}. {rest(plan.get('design_summary'))}".strip()
+        if plan.get("phasing"):
+            out["phasing"] = rest(plan["phasing"])
         out["materials"] = [m for m in plan.get("materials") or [] if not has.search(str(m))] \
             if isinstance(plan.get("materials"), list) else plan.get("materials")
-        out["zones"] = [{**z, "design": f"The picture shows this area without the {names}. " + str(z["design"])}
+        out["zones"] = [{**z, "design": f"The picture shows this area without the {names}. {rest(z['design'])}".strip()}
                         if isinstance(z, dict) and has.search(str(z.get("design"))) else z for z in plan.get("zones") or []]
     return out
 

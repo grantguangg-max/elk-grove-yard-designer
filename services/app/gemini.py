@@ -125,6 +125,17 @@ SEGMENT_PROMPT = (
 )
 
 
+# v29.5 (ADR-0060): among all those things a narrow walk along the house was left out, and the design buried it.
+WALK_PROMPT = (
+    "Look only for the existing paving that people walk on to reach the front door of the home in the middle of this photo: a concrete, brick, "
+    "stone or stepping-stone walk, the landing and the steps. It can be narrow, in the shade, partly behind shrubs, and it often runs from "
+    "the driveway along the front of the house instead of from the sidewalk. Leave out the driveway, the public sidewalk, the street and lawn. "
+    "Trace only the paving you can see, one entry for each piece, at most 4, each as a polygon of 8 to 40 points that follows its real edges. "
+    'Output a JSON list where each entry has the 2D bounding box in the key "box_2d", the polygon in the key "mask", 3 to 8 plain words for '
+    'what it is and where in the key "label", and "walk" in the key "kind". An empty list if there is none.'
+)
+
+
 # The answer's exact shape, so the model can't send broken JSON or a mask in
 # another format (some send a PNG or tokens instead of points).
 SEGMENT_SCHEMA = {
@@ -148,7 +159,7 @@ THINKING_LEVELS = [l.strip() for l in os.environ.get("SEGMENT_THINKING", "low,mi
 _thinking = {"level": None}
 
 
-def segment_yard(photo, timeout=22):
+def segment_yard(photo, timeout=22, prompt=SEGMENT_PROMPT):
     """Ask Gemini which parts of the photo are replantable yard. Returns its raw list."""
     model = os.environ.get("SEGMENT_MODEL", "gemini-3.8-flash")
     levels = [_thinking["level"]] if _thinking["level"] else THINKING_LEVELS
@@ -157,7 +168,7 @@ def segment_yard(photo, timeout=22):
         config = {"responseMimeType": "application/json", "responseSchema": SEGMENT_SCHEMA, "temperature": 0.2}
         if level:
             config["thinkingConfig"] = {"thinkingLevel": level}
-        body = {"contents": [{"role": "user", "parts": [_jpeg_part(photo), {"text": SEGMENT_PROMPT}]}],
+        body = {"contents": [{"role": "user", "parts": [_jpeg_part(photo), {"text": prompt}]}],
                 "generationConfig": config}
         try:
             result = _post(model, body, timeout, api=API_BETA)

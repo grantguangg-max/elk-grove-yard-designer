@@ -1200,6 +1200,23 @@ PAVING_AND_ENTRY = {"front": (
         'door or gate. True if none of these is visible.\n')}
 
 
+def features_question(prefs):
+    """Where each wall or fountain that was asked for stands (v29.5). A stacked-stone fountain was in the picture, and neither open question
+    called it one, so the page said it was missing and took it out of the price."""
+    asked = [f for f in ("seat_walls", "fountain") if f in (prefs.get("features") or [])]
+    if not asked:
+        return ""
+    what = {"seat_walls": "a low stone wall", "fountain": "anything that water runs from or over: a tiered fountain, a stone column, a boulder or a bowl"}
+    keys = ", ".join(f'"{f}": where in the redesign you see {what[f]}' for f in asked)
+    return f'"asked_for": an object with {keys}. "" for one that you can\'t find; don\'t guess.\n'
+
+
+def found_directly(r):
+    """The features that question found."""
+    said = r.get("asked_for") if isinstance(r.get("asked_for"), dict) else {}
+    return [f for f, where in said.items() if str(where or "").lower().strip(" .") not in ("", "none", "no", "false", "not visible", "not found", "n/a", "null")]
+
+
 def review(photo, image, prefs, plan=None, plants=None):
     keep = ", ".join(list(prefs["keep"]) + list((plants or {}).get("keep") or [])) or "nothing specific"
     if "found_trees" in prefs:
@@ -1244,6 +1261,7 @@ def review(photo, image, prefs, plan=None, plants=None):
         'original, in 1 to 4 words each and with where it stands, such as ["wooden bench by the door", "path light"]. Look '
         'for a utility box, transformer, post, pillar, bollard, light or lamp, tree stake or tie, tree guard, mailbox, sign, '
         'fence, wall, arbor or furniture. Plants, mulch, rock, boulders, edging and paths are landscaping. [] if none.\n'
+        + features_question(prefs) +
         '"realistic": true if the whole picture looks like one real photo. False for see-through or ghostly plants, '
         'patches in a different colour or light, a tree trunk without a crown, plants cut off in mid-air, plants '
         'growing out of a driveway or in front of a garage door, or two sidewalks side by side.\n'
@@ -1336,8 +1354,9 @@ def with_look(r, seen, prefs):
     if str(seen.get("next_door")).lower().strip() == "changed":
         r["next_door_changed"] = True
     # v29: the open question left out a wall or a fountain that was there in 6 of 6 drawings, and the reviewer named it each time.
-    missing = [f for f in features_missing(seen, prefs) if f not in (r.get("features_named") or [])]
+    missing = [f for f in features_missing(seen, prefs) if f not in [*(r.get("features_named") or []), *found_directly(r)]]
     if missing:
+        log("features_not_seen", missing=missing, named=r.get("added_names"), direct=str(r.get("asked_for"))[:200], things=str(seen.get("things"))[:300])
         r["features_missing"] = missing
     if isinstance(seen.get("new_tree"), bool):
         r["new_tree_seen"] = seen["new_tree"]
