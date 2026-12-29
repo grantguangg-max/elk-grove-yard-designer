@@ -180,3 +180,8 @@ def test_outlines_that_run_into_the_next_lot_do_not_count(monkeypatch):
 def test_nothing_new_by_the_trunk_of_an_oak():
     assert "within 10 feet of its trunk" in worker.yard_block({"plants": [{"label": "large oak tree"}]}, front=False)
     assert "trunk, no planting" not in worker.yard_block({"plants": [{"label": "small shrub"}]}, front=False)
+
+
+def test_the_brief_leaves_a_ring_around_an_oak():
+    assert "That empty ring" in worker.gemini_instruction(back(), {}, plants={"keep": ["Large oak tree"]})
+    assert "That empty ring" not in worker.gemini_instruction(back(), {}, plants={"keep": ["small shrub"]})

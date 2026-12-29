@@ -352,6 +352,7 @@ def _where(points):
 
 
 # v28 (ADR-0043): University of California and county advice for mature native oaks.
+IS_OAK = re.compile(r"\boaks?\b", re.IGNORECASE)
 OAK = ("An oak stays: nothing new within 10 feet of its trunk, no planting, digging, edging, gravel or paving, only its own fallen leaves or "
        "a thin layer of wood chips that doesn't touch the trunk. Farther out under its branches, only a few California natives that need "
        "no summer water, with no lawn, no new paving and no change to the level of the ground. Say so in the zone and in the care.\n")
@@ -387,7 +388,7 @@ def yard_block(yard, front=True, asked=False, side_walk=False):
              # v28: 3 ft sage planned along the fence in a back yard hid the small shrub that stays there.
              + ("" if front else "Where a kept shrub is itself small, plants in front of it or beside it stay under 12 inches, and the "
                 "taller plants start at least 4 feet past it. Say so in the zone. ")
-             + (OAK if any(re.search(r"\boaks?\b", k, re.IGNORECASE) for k in kept) else "")
+             + (OAK if any(IS_OAK.search(k) for k in kept) else "")
              + (tree_line(yard, asked) or "A new tree or tall shrub stands in another part of the yard, at least 10 feet to the "
                 "side of every kept plant. When there is no such place, plan no new tree: the focal point is then boulders or a "
                 "group of low plants.\n")) if kept else ""
@@ -1036,6 +1037,10 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         "No new tree or shrub where a plant that stays is standing.",
         *([KEPT_IN_VIEW.format(names="; ".join(_phrase(x, 60) for x in plants["keep"][:8]))] if (plants or {}).get("keep") else []),
         *([plan["tree_rule"]] if plan.get("tree_rule") else []),
+        # v28: the plan kept its distance from the oak and the drawing didn't.
+        *(["The ground around the trunk of the oak that stays, out to about 10 feet on every side, has no new plant, bush, rock or "
+           "gravel: only fallen leaves and wood chips. That empty ring is clearly visible."]
+          if any(IS_OAK.search(str(k)) for k in (plants or {}).get("keep") or []) else []),
         *([] if may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
         *(["Every part of the ground that changes is finished, right up to the edge of the picture: planted, mulched, "
            "graveled, paved or lawn. No bare dirt, clods, weeds or old dry lawn is left."] if all_new_ground(prefs) else []),

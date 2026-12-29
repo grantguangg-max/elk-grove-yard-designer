@@ -66,6 +66,10 @@ wider ones. Changed after it, not tried on a drawing:
   (https://www.slocounty.ca.gov/departments/planning-building/forms-documents/environmental-forms-and-documents/plants-information/development-around-oak-trees),
   which wants paving about 15 feet from the trunk.
 
-Known and not changed: far seating still reaches the patio; an invented fence beside a house wasn't noticed; the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
+**Fifth test** (the sloped front yard and the oak again, 3 drawings, about 14 cents): the walk and its three steps stayed, no path was
+suggested, and the size went from 1,240 to 890 sq ft (97, passed). The oak yard passed at 94 without the invented fence, but shrubs still
+stood close to the trunk although the plan said not to. The brief now has its own rule for that ring (not tried on a drawing).
+
+Known and not changed: a yard of 8,000 sq ft is priced as a whole; far seating still reaches the patio; an invented fence beside a house wasn't noticed; the plan can still put a tree outside the part of the photo that has room for it; the photo check calls a small landing
 "full width"; brown spots in a lawn get fainter but nothing measures them; the patio isn't measured when seating was asked for; an open gravel
 middle can look empty.
