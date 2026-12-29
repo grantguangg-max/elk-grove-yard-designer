@@ -361,7 +361,8 @@
     });
     Pics.put(svg, "<defs>" + defs + "</defs>" + under + rings + over);
 
-    function add(tag, at, text) { svg.appendChild(sv(tag, at, text)); }
+    var small = sv("g", { "class": "pm-small" }), spotted = tags.filter(function (g) { return g[2] !== "stays"; }).map(function (g) { return [g[0], g[1], g[2]]; }); svg.appendChild(small);
+    function add(tag, at, text) { small.appendChild(sv(tag, at, text)); }
     function words(x, v, text, size, turn, halo) {
       var at = { x: ft(x), y: ft(v), "text-anchor": "middle", "font-size": size, "font-weight": 700, fill: "#15231B" };
       if (halo) { at.stroke = "#fff"; at["stroke-width"] = 4; at["paint-order"] = "stroke"; at["stroke-linejoin"] = "round"; }
@@ -397,7 +398,8 @@
     words(38, Y + y.D * S / 2, "House to sidewalk " + ft(y.D) + " ft", 13, true);
     add("path", { d: "M" + X + " " + ft(B + 112) + "h" + ft(10 * S) + [0, 5, 10].map(function (f) { return "M" + ft(X + f * S) + " " + ft(B + 107) + "v10"; }).join(""), stroke: "#15231B", "stroke-width": 2, fill: "none" });
     ["0", "5", "10 ft"].forEach(function (n, i) { words(X + i * 5 * S, B + 130, n, 12); });
-    return { svg: svg, bed: bed, walk: walk, path: !!path, drive: !!drive };
+    bigWords(svg, y, spotted, X, Y);
+    return { svg: svg, bed: bed, walk: walk, path: !!path, drive: !!drive, tags: spotted };
   }
 
   // A close look at a plant or a material for the legend.
@@ -414,7 +416,7 @@
     function add(tag, at, text) { svg.appendChild(sv(tag, at, text)); }
     function rect(x, yy, ww, hh, fill, stroke) { add("rect", { x: X + x * S, y: Y + yy * S, width: ww * S, height: hh * S, fill: fill, stroke: stroke || "none" }); }
     function words(x, yy, text, size, bold, turn) {
-      var at = { x: x, y: yy, "text-anchor": "middle", "font-size": size || 13, fill: "#15231B" };
+      var at = { x: x, y: yy, "text-anchor": "middle", "font-size": size || 13, fill: "#15231B", "class": "pm-small" };
       if (bold) { at["font-weight"] = 700; }
       if (turn) { at.transform = "rotate(-90 " + x + " " + yy + ")"; }
       add("text", at, text);
@@ -438,7 +440,7 @@
       if (q.tree) {
         add("circle", { cx: cx, cy: cy, r: r, fill: "none", stroke: "#1B6B43", "stroke-width": 2, "stroke-dasharray": "2 5", "stroke-linecap": "round" });
         add("circle", { cx: cx, cy: cy, r: 11, fill: "#1B6B43" });
-        add("text", { x: cx, y: cy + 4.5, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#fff" }, String(q.key + 1));
+        add("text", { x: cx, y: cy + 4.5, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#fff", "class": "pm-small" }, String(q.key + 1));
         return;
       }
       add("circle", { cx: cx, cy: cy, r: Math.max(2, r - 0.7), fill: color[q.key], "fill-opacity": 0.85, stroke: "#3D4F43", "stroke-width": 1 });
@@ -458,6 +460,7 @@
     if (y.strip) { words(sx + 24, H + (SIDEWALK + y.strip / 2) * S + 4, ft(y.strip) + " ft", 12, true); }
     add("path", { d: "M" + X + " " + (dy + 34) + "h" + ft(10 * S) + "M" + X + " " + (dy + 29) + "v10M" + ft(X + 5 * S) + " " + (dy + 29) + "v10M" + ft(X + 10 * S) + " " + (dy + 29) + "v10", stroke: "#15231B", "stroke-width": 2, fill: "none" });
     ["0", "5", "10 ft"].forEach(function (t, i) { words(X + i * 5 * S + (i === 2 ? 6 : i === 0 ? 4 : 0), dy + 54, t, 12); });
+    svg.tags = placed.map(function (q) { return [X + q.x * S, Y + q.y * S, String(q.key + 1)]; }); bigWords(svg, y, svg.tags, X, Y);
     return svg;
   }
 
@@ -468,18 +471,65 @@
     if (!best.length) { return 0; }
     return Math.max(0, Math.min(whole - seen, (Math.min.apply(null, best) + Math.max.apply(null, best) - seen) / 2));
   }
-  function openOnPlants(scroll, svg, placed) {
-    var hint = el("p", "Swipe sideways to see the rest of the yard.", "pg-progress pm-swipe"), g = svg.at, wide = svg.viewBox.baseVal.width;
-    hint.hidden = true; scroll.parentNode.insertBefore(hint, scroll);
+  // On a phone the map opens with the whole yard in view and fewer, bigger numbers. A tap, or "Close-up", shows it large and sideways to swipe.
+  function views(scroll, svg, tags) {
+    var bar = el("div", null, "pm-views"), hint = el("p", null, "pg-progress pm-swipe"), wide = svg.viewBox.baseVal.width, narrow = false, close = false;
+    var buttons = ["Whole yard", "Close-up"].map(function (name, i) { var b = el("button", name, "sh-btn"); b.type = "button"; b.addEventListener("click", function () { look(i === 1); }); bar.appendChild(b); return b; });
+    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Map size"); bar.hidden = hint.hidden = true;
+    scroll.parentNode.insertBefore(bar, scroll); scroll.parentNode.insertBefore(hint, scroll);
+    // at: the spot that was tapped, which stays under the finger. Without one the close-up starts where most plants are.
+    function look(big, at) {
+      var r = svg.getBoundingClientRect(), fx = at && (at.clientX - r.left) / r.width, fy = at && (at.clientY - r.top) / r.height;
+      close = big; scroll.classList.toggle("pm-whole", narrow && !big); scroll.classList.toggle("pm-close", narrow && big);
+      buttons.forEach(function (b, i) { b.setAttribute("aria-pressed", String((i === 1) === big)); });
+      bar.hidden = hint.hidden = !narrow;
+      hint.textContent = big ? "Swipe sideways to look around. Tap the map to see the whole yard." : "Tap a spot on the map to look closer. The close-up has every number and distance.";
+      if (!narrow || !big) { scroll.scrollLeft = 0; } else {
+        var k = svg.getBoundingClientRect().width / wide, seen = scroll.clientWidth, whole = scroll.scrollWidth;
+        scroll.scrollLeft = at ? fx * whole - seen / 2 : start(tags.map(function (g) { return g[0] * k; }), seen, whole);
+      }
+      if (at) { r = svg.getBoundingClientRect(); window.scrollBy(0, r.top + fy * r.height - at.clientY); }
+    }
+    svg.addEventListener("click", function (e) { if (narrow) { look(!close, e); } });
     if (!window.ResizeObserver) { return; }
-    var done = false, watch = new ResizeObserver(function () {      // the dig plan has no size until it is opened
-      var seen = scroll.clientWidth, whole = scroll.scrollWidth, k = svg.getBoundingClientRect().width / wide;
-      if (!seen || !k) { return; }
-      hint.hidden = whole <= seen + 1;
-      if (done || hint.hidden) { return; }
-      done = true; scroll.scrollLeft = start(placed.map(function (q) { return (g.x + q.x * g.s) * k; }), seen, whole);
+    new ResizeObserver(function () {      // the dig plan has no size until it is opened
+      var small = scroll.clientWidth < NARROW;
+      if (scroll.clientWidth && small !== narrow) { narrow = small; look(close); }
+    }).observe(scroll);
+  }
+  var NARROW = 620, BIG = 19;             // px: a map narrower than this gets the two views; BIG is a number's radius in the whole-yard view, in map units
+  // Which numbers the whole-yard view shows: every kind of plant once, then its other groups where there is room. tags: [x, y, number].
+  // word: the middle of a word that has to stay readable.
+  function fewer(tags, right, bottom, word) {
+    var out = [], seen = {};
+    function clear(x, y) { return x > BIG && y > BIG && x < right - BIG && y < bottom - BIG && !(word && Math.abs(x - word[0]) < 72 + BIG && Math.abs(y - word[1]) < 12 + BIG) && out.every(function (o) { return Math.sqrt((o[0] - x) * (o[0] - x) + (o[1] - y) * (o[1] - y)) >= 2 * BIG + 2; }); }
+    tags.forEach(function (g) {
+      if (seen[g[2]]) { return; }
+      var same = tags.filter(function (o) { return o[2] === g[2]; }), hit = same.filter(function (o) { return clear(o[0], o[1]); })[0];
+      for (var far = 8; !hit && far <= 96; far += 8) { for (var a = 0; a < 8 && !hit; a += 1) { var x = g[0] + far * Math.cos(a * Math.PI / 4), y = g[1] + far * Math.sin(a * Math.PI / 4); if (clear(x, y)) { hit = [x, y]; } } }
+      if (hit) { seen[g[2]] = 1; out.push([hit[0], hit[1], g[2]]); }
     });
-    watch.observe(scroll);
+    tags.forEach(function (g) { if (clear(g[0], g[1]) && out.every(function (o) { return o[2] !== g[2] || Math.sqrt((o[0] - g[0]) * (o[0] - g[0]) + (o[1] - g[1]) * (o[1] - g[1])) > 130; })) { out.push(g); } });
+    return out;
+  }
+  // The words and numbers of the whole-yard view, large enough to read when the map is as narrow as a phone. The stylesheet shows them only there.
+  function bigWords(svg, y, tags, X, Y) {
+    var S = svg.at.s, H = Y + y.D * S, box = svg.viewBox.baseVal, g = sv("g", { "class": "pm-big" }), mid = X + y.W * S / 2, drive = y.paving.filter(function (v) { return v.name === "Driveway"; })[0];
+    function words(x, v, text, turn, size) {
+      var at = { x: ft(x), y: ft(v), "text-anchor": "middle", "font-size": size || 25, "font-weight": 800, fill: "#15231B", stroke: "#fff", "stroke-width": 6, "paint-order": "stroke", "stroke-linejoin": "round" };
+      if (turn) { at.transform = "rotate(-90 " + ft(x) + " " + ft(v) + ")"; }
+      g.appendChild(sv("text", at, text));
+    }
+    words(mid, Y > 100 ? 62 : 34, "HOUSE");
+    if (drive) { words(X + (drive.x + drive.w / 2) * S, Y + y.D * S / 2, "DRIVEWAY", drive.w * S < 170); }
+    if (y.lawn) { words(X + (y.lawn.x + y.lawn.w / 2) * S + 8, Y + y.D * S / 2, "LAWN", y.lawn.w * S < 100); }
+    var side = H + (y.strip ? SIDEWALK * S / 2 + 8 : 26); words(mid, side, "SIDEWALK");
+    words(mid, box.height - 34, "Yard: " + ft(y.W) + " ft wide, " + ft(y.D) + " ft deep", false, 28);
+    fewer(tags, box.width, box.height - 70, [mid, side - 9]).forEach(function (t) {
+      g.appendChild(sv("circle", { cx: ft(t[0]), cy: ft(t[1]), r: BIG, fill: "#fff", stroke: "#15231B", "stroke-width": 2.5 }));
+      g.appendChild(sv("text", { x: ft(t[0]), y: ft(t[1] + 9), "text-anchor": "middle", "font-size": 26, "font-weight": 800, fill: "#15231B" }, t[2]));
+    });
+    svg.appendChild(g);
   }
 
   function panel(title) { var b = el("section", null, "pm-panel"); b.appendChild(el("h3", title)); return b; }
@@ -538,9 +588,9 @@
       "Set the pots out and look from the street before you dig."].forEach(function (t2) { checks.appendChild(el("li", t2)); });
     notes.appendChild(checks);
     left.appendChild(el("p", (lab.area || "Front yard") + " planting map" + (lab.style ? " (" + lab.style + ")" : ""), "pm-title"));
-    left.appendChild(scroll); left.appendChild(notes); openOnPlants(scroll, pic.svg, out.placed); sheet.appendChild(left); sheet.appendChild(side); box.appendChild(sheet);
+    left.appendChild(scroll); left.appendChild(notes); views(scroll, pic.svg, pic.tags); sheet.appendChild(left); sheet.appendChild(side); box.appendChild(sheet);
     dig.appendChild(el("summary", "Dig plan: exact spot for every plant")); table.appendChild(body);
-    var circles = el("div", null, "pm-scroll"); var plain = draw(y, plants, out.placed, color); circles.appendChild(plain); dig.appendChild(circles); openOnPlants(circles, plain, out.placed);
+    var circles = el("div", null, "pm-scroll"); var plain = draw(y, plants, out.placed, color); circles.appendChild(plain); dig.appendChild(circles); views(circles, plain, plain.tags);
     var head = el("tr"), th = el("thead");
     ["Plant", "From the left edge", "From the house"].forEach(function (t) { head.appendChild(el("th", t)); });
     th.appendChild(head); table.insertBefore(th, body);
@@ -559,39 +609,68 @@
     try { var m = JSON.parse(localStorage.getItem(key(id))); return m && m.drive && m.walk && m.lawn && !problem(m) ? m : null; } catch (e) { return null; }
   }
   var STAYS = ["shrub", "tree", "flat"];
+  // A small drawing beside each question: the yard from above, with the line to measure in orange. It follows the driveway's side and the walk.
+  function sketch(name, side, walk) {
+    var L = 8, R = 112, T = 18, B = 58, HOT = "#C2410C", dl = side === "right" ? 84 : L, dw = 28, wx = side === "left" ? 72 : side === "right" ? 40 : 56, ww = 10, lawn = side === "left" ? [86, R] : [L, 34], out = "";
+    function box(x, y, w, h, fill, hot) { out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '"' + (hot ? ' stroke="' + HOT + '" stroke-width="2.5"' : "") + "/>"; }
+    function line(x1, y1, x2, y2, one) {
+      var up = x1 === x2, tip = function (x, y, s) { return up ? "M" + (x - 3.5) + " " + (y + 4.5 * s) + "L" + x + " " + y + "L" + (x + 3.5) + " " + (y + 4.5 * s) : "M" + (x + 4.5 * s) + " " + (y - 3.5) + "L" + x + " " + y + "L" + (x + 4.5 * s) + " " + (y + 3.5); };
+      var d = "M" + x1 + " " + y1 + "L" + x2 + " " + y2 + (one === 2 ? "" : tip(x1, y1, 1)) + (one === 1 ? "" : tip(x2, y2, -1));
+      out += '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="' + d + '" fill="none" stroke="' + HOT + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    box(0, 0, 120, 88, "#F6F4EE"); box(L, 3, R - L, T - 3, "#B9AD9A"); box(L, T, R - L, B - T, "#D9E5CF"); box(0, B, 120, 7, "#CFCFCA"); box(0, 65, 120, 13, "#D9E5CF", name === "strip"); box(0, 78, 120, 10, "#8E8E8A");
+    if (name === "lawn") { box(lawn[0], T, lawn[1] - lawn[0], B - T, "#8CC476", true); }
+    if (side !== "none") { box(dl, T, dw, B - T, "#CFCFCA", name === "side"); box(dl, 65, dw, 13, "#CFCFCA"); }
+    if (walk || name === "walk") { box(wx, T, ww, B - T, "#E9D9BD", name === "walk"); }
+    if (name === "width") { line(L, 51, R, 51); }
+    if (name === "depth") { line(60, T, 60, B); }
+    if (name === "dw") { line(dl, 38, dl + dw, 38); }
+    if (name === "wl") { line(L, 44, wx, 44); }
+    if (name === "ww") { out += '<path d="M' + wx + " " + T + "V" + B + "M" + (wx + ww) + " " + T + "V" + B + '" stroke="' + HOT + '" stroke-width="2.6"/>'; line(wx - 13, 38, wx - 1, 38, 2); line(wx + ww + 1, 38, wx + ww + 13, 38, 1); }
+    if (name === "lawn") { line(lawn[0], 38, lawn[1], 38); }
+    if (name === "strip") { line(60, 65, 60, 78); }
+    if (name === "spot") { out += '<circle cx="66" cy="42" r="9" fill="#5B8C4A"/>'; line(L, 42, 66, 42); line(66, T, 66, 42); }
+    return out + '<text x="60" y="13.5" text-anchor="middle" font-size="9" font-weight="700" fill="#15231B">HOUSE</text><text x="60" y="86" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">STREET</text>';
+  }
   function form(m, done) {
     var f = el("form", null, "pm-form"); f.noValidate = true;      // one message for every wrong number, ours
-    var err = el("p", null, "form-status error"), spots = el("div", null, "pm-spots"), grid = el("div", null, "pm-grid"), f2 = {};
+    var err = el("p", null, "form-status error"), spots = el("div", null, "pm-spots"), grid = el("div", null, "pm-grid"), f2 = {}, aids = {};
+    // The drawing goes left of the question it explains.
+    function aid(name, field) { var pic = sv("svg", { viewBox: "0 0 120 88", "aria-hidden": "true" }), text = el("span", null, "pm-ask"); while (field.firstChild) { text.appendChild(field.firstChild); } field.appendChild(pic); field.appendChild(text); aids[name] = pic; return field; }
     m = m || { width: "", depth: "", drive: { side: "left", width: "" }, walk: { on: false, left: "", width: "" }, lawn: { width: 0 }, strip: { depth: 0 }, spots: [] };
     function number(name, label, value, hint) {
       var l = el("label"), i = el("input"); i.type = "number"; i.step = "0.5"; i.min = name === "width" ? "10" : name === "depth" ? "5" : "0"; i.inputMode = "decimal"; i.value = value;
-      l.appendChild(el("span", label)); l.appendChild(i); if (hint) { l.appendChild(el("small", hint)); } f2[name] = i; return l;
+      l.appendChild(el("span", label)); l.appendChild(i); if (hint) { l.appendChild(el("small", hint)); } f2[name] = i; return aid(name, l);
     }
     function choice(name, label, options, value) {
       var l = el("label"), s = el("select"); options.forEach(function (o) { var x = el("option", o[1]); x.value = o[0]; s.appendChild(x); }); s.value = value;
-      l.appendChild(el("span", label)); l.appendChild(s); f2[name] = s; s.addEventListener("change", sync); return l;
+      l.appendChild(el("span", label)); l.appendChild(s); f2[name] = s; s.addEventListener("change", sync); return aid(name, l);
     }
     [number("width", "1. Yard width, in ft", m.width, "Along the sidewalk, with the driveway"), number("depth", "2. House to sidewalk, in ft", m.depth, "Straight out from the front wall"),
      choice("side", "3. Driveway", [["left", "On the left"], ["right", "On the right"], ["none", "None in this yard"]], m.drive.side), number("dw", "Driveway width, in ft", m.drive.width),
      choice("walk", "4. Walk from the sidewalk to the door", [["no", "None"], ["yes", "Yes, there is or will be one"]], m.walk.on ? "yes" : "no"), number("wl", "Left edge of the yard to the walk, in ft", m.walk.left, "Stand on the sidewalk, facing the house. Measure to the walk's nearest edge, and count the driveway if it's in between"), number("ww", "Walk width, in ft", m.walk.width),
      number("lawn", "5. Lawn that stays, width in ft", m.lawn.width, "0 if all of it goes"),
      number("strip", "6. Strip between sidewalk and street, depth in ft", (m.strip || { depth: 0 }).depth, "0 if there is none, or it stays as it is")].forEach(function (n) { grid.appendChild(n); });
-    function sync() { f2.dw.parentNode.hidden = f2.side.value === "none"; f2.wl.parentNode.hidden = f2.ww.parentNode.hidden = f2.walk.value === "no"; }
+    function sync() {
+      f2.dw.closest("label").hidden = f2.side.value === "none"; f2.wl.closest("label").hidden = f2.ww.closest("label").hidden = f2.walk.value === "no"; about.hidden = !spots.children.length;
+      Object.keys(aids).forEach(function (name) { aids[name].textContent = ""; window.YardVizPics.put(aids[name], sketch(name, f2.side.value, f2.walk.value === "yes")); });
+    }
+    var about = el("p", "Measure to the middle of it: from the left edge of the yard, and from the house.", "pm-about"); aid("spot", about);
     function spot(s) {
       var r = el("div", null, "pm-spot"), kind = el("select"), what = el("label"), inputs = [["From the left edge, ft", s.x], ["From the house, ft", s.y], ["Width, ft", s.w]].map(function (d) {
         var l = el("label"), i = el("input"); i.type = "number"; i.step = "0.5"; i.min = "0"; i.value = d[1]; l.appendChild(el("span", d[0])); l.appendChild(i); r.appendChild(l); return i;
       }), x = el("button", "Remove", "sh-btn");
       [["shrub", "Shrub"], ["tree", "Tree (width: the trunk and a foot around it)"], ["flat", "Patio or something else"]].forEach(function (o) { var c = el("option", o[1]); c.value = o[0]; kind.appendChild(c); });
       kind.value = STAYS.indexOf(s.kind) >= 0 ? s.kind : "shrub"; what.appendChild(el("span", "What it is")); what.appendChild(kind); r.insertBefore(what, r.firstChild);
-      x.type = "button"; x.addEventListener("click", function () { r.remove(); }); r.appendChild(x); r.read = function () { return { x: val(inputs[0]), y: val(inputs[1]), w: val(inputs[2]), kind: kind.value }; };
+      x.type = "button"; x.addEventListener("click", function () { r.remove(); sync(); }); r.appendChild(x); r.read = function () { return { x: val(inputs[0]), y: val(inputs[1]), w: val(inputs[2]), kind: kind.value }; };
       spots.appendChild(r);
     }
     function val(i) { return i.value.trim() === "" ? NaN : Number(i.value); }
     (m.spots || []).forEach(spot);
     var add = el("button", "+ Something else that stays (tree, shrub, patio)", "sh-btn"), go = el("button", m.width ? "Redraw my map" : "Draw my map", "primary");
-    add.type = "button"; add.addEventListener("click", function () { if (spots.children.length < 8) { spot({ x: "", y: "", w: "" }); } });
+    add.type = "button"; add.addEventListener("click", function () { if (spots.children.length < 8) { spot({ x: "", y: "", w: "" }); sync(); } });
     go.type = "submit"; err.setAttribute("role", "alert");
-    [grid, spots, add, err, go].forEach(function (n) { f.appendChild(n); });
+    [grid, about, spots, add, err, go].forEach(function (n) { f.appendChild(n); });
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var on = f2.walk.value === "yes", got = { width: val(f2.width), depth: val(f2.depth), drive: { side: f2.side.value, width: f2.side.value === "none" ? 0 : val(f2.dw) },
@@ -630,5 +709,5 @@
     try { if (sessionStorage.getItem("yv_to_map")) { sessionStorage.removeItem("yv_to_map"); setTimeout(function () { box.parentNode.scrollIntoView(); }, 0); } } catch (e) { /* stay at the top */ }
   }
 
-  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, fit: fit, beds: beds, start: start };
+  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, fit: fit, beds: beds, start: start, fewer: fewer, sketch: sketch };
 })();

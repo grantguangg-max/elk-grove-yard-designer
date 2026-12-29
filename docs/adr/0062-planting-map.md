@@ -85,4 +85,14 @@ page tells the server how many of each plant fit (`fit` in the plan's address), 
 saved, and the picture isn't looked at again. The card says what the square feet alone would give. A plant that doesn't fit at all leaves the list, and the page names it.
 The form names an empty box, says when the driveway is as wide as the yard, and says how to measure to the walk.
 
-Left for later: the whole yard at once on a phone, a small drawing in the form. The total isn't the sum of the rounded lines; the page says so already.
+The total isn't the sum of the rounded lines; the page says so already.
+
+## Follow-up: made for a phone
+
+Grant expects most visitors on a phone. There the map used to open at a readable size, so only part of the yard was in view. Now a map narrower than 620 px opens with the whole
+yard, with the words and numbers drawn again about twice as large. Numbers that large don't fit on every plant, so each kind shows at least once and its other groups where there is
+room. "Close-up", or a tap on a spot, shows the full-size map with every number and distance, at that spot; another tap goes back. The dig plan works the same way. A wide screen and
+the printed page keep the full map.
+
+Each question in the form has a small drawing of a yard from above with the line to measure in orange. It follows the driveway's side and the walk. One drawing per question was chosen
+over one large drawing that changes with the focused box: on a phone the large one is off the screen, or the keyboard leaves no room for it.
