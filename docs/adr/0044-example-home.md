@@ -14,3 +14,5 @@ pictures "missing the wow effect" and asked to see the difference between budget
   published prices in December 2026 and our own guess at the wall length.
 - The page says what a picture shows that its price leaves out: a green lawn, and the boulders and table in one native picture.
 - The rebate page, the landscaper page and the sample plan still use the old sample yard. This replaces ADR-0040 and ADR-0041 on the sample page.
+- The live planner still allows no seat wall or fountain, so the $30k+ line says a visitor's own design won't include them yet. Remove that
+  sentence once it does.

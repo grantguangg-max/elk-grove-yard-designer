@@ -48,6 +48,8 @@ def choices(version, style):
 
 
 GREEN = "The picture shows the lawn green again. Reviving it isn't in this price."
+# The live planner allows no seat wall or fountain (worker.py); these pictures were made with a changed brief.
+NOT_YET = "Your own design won't include stone walls or a fountain yet."
 SMALL = "First phase: one new flower bed, and the rest of the lawn stays."
 WHAT = {
     "light": dict.fromkeys(STYLES, f"{SMALL} {GREEN}"),
@@ -66,13 +68,13 @@ WHAT = {
     },
     "luxe": {
         "california_native": "Everything: stone seat walls, a rock fountain, a curved flagstone walk, a patio with two chairs, a redbud and "
-                             "warm lights. The little table isn't in this price.",
+                             f"warm lights. The little table isn't in this price. {NOT_YET}",
         "modern_low_maintenance": "Everything: stone seat walls, a dark stone fountain, a wide paver walk, a patio with two chairs, an olive "
-                                  "tree and warm lights.",
+                                  f"tree and warm lights. {NOT_YET}",
         "pollinator_cottage": "Everything: curved stone seat walls, a stone fountain, a flagstone walk, a patio with two chairs, a redbud "
-                              "and warm lights.",
+                              f"and warm lights. {NOT_YET}",
         "family_lawn_lite": "Everything: stone seat walls, a stone fountain, a flagstone walk, a patio with two chairs, a redbud and warm "
-                            f"lights. {GREEN}",
+                            f"lights. {GREEN} {NOT_YET}",
     },
 }
 
