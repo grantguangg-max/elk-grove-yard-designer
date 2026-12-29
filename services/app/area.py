@@ -462,7 +462,7 @@ def sqft_range(saved, width, height, check=None):
     """(low, high) around the measured size, or None. check: the photo check's own (low, high), judged on this lot only.
     v28: outlines that ran on into the neighbor's lawn doubled a yard and its cost, so far above that range they don't count."""
     size = ground_sqft(saved, width, height)
-    if size and check and check[0] and check[1] and size > 1.5 * check[1]:
+    if size and check and check[0] and check[1] and size > 1.5 * float(check[1]):   # saved numbers come back as Decimal
         return int(check[0]), int(check[1])
     return (int(round(size * 0.75, -1)), int(round(size * 1.25, -1))) if size else None
 
