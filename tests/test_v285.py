@@ -68,4 +68,4 @@ def test_the_confirmation_email_is_honest_too(monkeypatch, joined, said, not_sai
 
 
 def test_a_parkway_strip_is_not_offered_a_patio():
-    assert 'strip: ["fire_pit", "patio_seating", "vegetable_beds"]' in page("design.js")
+    assert 'strip: ["fire_pit", "patio_seating", "vegetable_beds", "seat_walls", "fountain"]' in page("design.js")

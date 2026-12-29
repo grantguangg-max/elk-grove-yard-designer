@@ -23,6 +23,8 @@ FEATURE_ADDERS = {
     "vegetable_beds": (800, 2500),
     "lighting": (1500, 4000),
     "fire_pit": (1500, 5000),
+    "seat_walls": (2000, 6000),       # about 25 ft in all, 1.5 ft high; both from published prices, December 2026 (ADR-0044)
+    "fountain": (1500, 5000),
     "synthetic_turf": (2000, 6000),
     "drip_irrigation": (1000, 3000),
 }
@@ -119,6 +121,7 @@ def without(prefs, features):
 FEATURE_LABELS = {
     "patio_seating": "Patio or seating", "path_walkway": "Path or walkway", "shade_tree": "Shade tree",
     "vegetable_beds": "Vegetable beds", "lighting": "Lighting", "fire_pit": "Fire pit",
+    "seat_walls": "Stone seat walls", "fountain": "Fountain",
     "synthetic_turf": "Synthetic turf", "drip_irrigation": "Drip irrigation",
 }
 

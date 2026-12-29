@@ -422,10 +422,13 @@
   }
 
   // "Features you'd like" follows the yard (ADR-0046): what doesn't belong in this kind of yard isn't offered.
-  var NOT_IN = { front: ["fire_pit"], strip: ["fire_pit", "patio_seating", "vegetable_beds"], side: ["fire_pit", "patio_seating", "shade_tree"] };
+  var NOT_IN = { front: ["fire_pit"], strip: ["fire_pit", "patio_seating", "vegetable_beds", "seat_walls", "fountain"],
+                 side: ["fire_pit", "patio_seating", "shade_tree", "seat_walls", "fountain"] };
   var ALREADY = {
     fire_pit: /fire ?(pit|place|table)/i,
     vegetable_beds: /(raised|vegetable|veggie|garden) (wooden |wood )?(bed|box)|planter box/i,
+    seat_walls: /(seat|sitting|low stone|garden) ?walls?/i,
+    fountain: /fountain|water feature/i,
     synthetic_turf: /(artificial|synthetic|fake) (turf|grass|lawn)/i,
     shade_tree: /^(?!.*\b(background|beyond|behind|over the fence|neighbou?r|next door)\b).*\b(large|mature|big|tall|shade)\b.*\btree/i,
     lighting: /\b(path|landscape|outdoor|garden|string) light/i
@@ -446,7 +449,8 @@
     if (feature === "path_walkway" && kind === "front" && facts.walk) { return "photo"; }
     if (feature === "shade_tree" && (facts.trees === "none" || facts.trees === "small")) { return ""; }  // the one named isn't in this yard
     if (ALREADY[feature] && facts.things.some(function (t) { return ALREADY[feature].test(t); })) { return "photo"; }
-    if (facts.room && ((feature === "fire_pit" && facts.room < 300) || (feature === "patio_seating" && facts.room < 150))) { return "photo"; }
+    if (facts.room && ((feature === "fire_pit" && facts.room < 300) || (feature === "patio_seating" && facts.room < 150) ||
+                       (feature === "seat_walls" && facts.room < 300))) { return "photo"; }
     return "";
   }
 
@@ -469,7 +473,7 @@
 
   // The low end of what each feature adds (estimate.FEATURE_ADDERS), and the top of each budget (options.BUDGETS).
   var FEATURE_FROM = { patio_seating: 2500, path_walkway: 1200, shade_tree: 400, vegetable_beds: 800, lighting: 1500, fire_pit: 1500,
-                       synthetic_turf: 2000, drip_irrigation: 1000 };
+                       seat_walls: 2000, fountain: 1500, synthetic_turf: 2000, drip_irrigation: 1000 };
   var BUDGET_TOP = { under_5k: 5000, "5k_15k": 15000, "15k_30k": 30000 };
 
   /** Alone it would take more than a quarter of the budget, and the planting has to fit in it too. */
@@ -1670,7 +1674,7 @@
   }
 
   // Features that belong to one yard, not to the homeowner: not carried from a front yard to a back yard.
-  var YARD_FEATURES = ["patio_seating", "path_walkway", "shade_tree", "vegetable_beds", "fire_pit", "synthetic_turf"];
+  var YARD_FEATURES = ["patio_seating", "path_walkway", "shade_tree", "vegetable_beds", "fire_pit", "seat_walls", "fountain", "synthetic_turf"];
   var DEFAULTS = { budget: "not_sure", upkeep: "not_sure", colors: "no_pref", change: "balanced" };
 
   function labelOf(form, name, value) {

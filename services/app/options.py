@@ -102,6 +102,10 @@ FEATURES = {
     "vegetable_beds": {"label": "Vegetable beds", "prompt": "raised wooden vegetable beds"},
     "lighting": {"label": "Outdoor lighting", "prompt": "subtle landscape path lighting"},
     "fire_pit": {"label": "Fire pit", "prompt": "a round fire pit with seating"},
+    "seat_walls": {"label": "Stone seat walls", "prompt": "two low stone walls to sit on, each about 12 feet long and 18 inches high with a flat stone cap, fully inside "
+                                                          "the beds and clear of the driveway and the walks, with only low plants in front of them"},
+    "fountain": {"label": "Fountain", "prompt": "one stone garden fountain with running water as the focal point, 3 to 4 feet high, in a bed and "
+                                                "clear of every door, walk, the driveway and the plants that stay"},
     "synthetic_turf": {"label": "Artificial turf", "prompt": "a neat artificial turf area"},
     "drip_irrigation": {"label": "Drip irrigation", "prompt": ""},
 }
@@ -296,6 +300,8 @@ FEATURE_OBJECTS = {
     "fire_pit": "a fire pit with its chairs or benches",
     "lighting": "landscape and path lights",
     "vegetable_beds": "raised wooden vegetable beds",
+    "seat_walls": "low stone seat walls",
+    "fountain": "a stone fountain",
 }
 
 
@@ -305,13 +311,54 @@ SEEN_FEATURES = {                    # the words of the open question (worker.lo
     "fire_pit": ("fire pit",),
     "patio_seating": ("patio or sitting area", "chairs, bench or table"),
     "vegetable_beds": ("raised wooden beds",),
+    "seat_walls": ("low stone wall",),
+    "fountain": ("fountain, or a rock or bowl with running water",),
 }
 LEFT_OUT_WORDS = {
     "fire_pit": ("fire pit", r"\bfire ?(?:pits?|bowls?|rings?)\b"),
     "patio_seating": ("patio or seating", r"\b(?:patios?|seating|sitting (?:area|spot)s?)\b"),
     "vegetable_beds": ("vegetable beds", r"\b(?:raised|vegetable|planter) (?:\w+ )?(?:beds?|box(?:es)?)\b"),
+    "seat_walls": ("stone seat walls", r"\b(?:seat(?:ing)?|sitting|stone|low|curved) (?:\w+ )?walls?\b"),
+    "fountain": ("fountain", r"\b(?:fountains?|water features?)\b"),
     "shade_tree": ("shade tree", None),                                    # trees.optional marks it in the plan
 }
+
+
+# v29: the first plans priced walls that no area of the plan mentioned. What the plan says when the planner says nothing.
+FEATURE_ZONES = {
+    "seat_walls": ("Stone seat walls", "Two low stone walls to sit on, inside the beds and clear of the walks: each about 12 feet long and 18 inches high, "
+                                       "with a flat stone cap and low plants in front."),
+    "fountain": ("Fountain", "One stone garden fountain, 3 to 4 feet high, as the focal point in a bed, clear of the doors, the walks, the driveway and the plants that stay. It "
+                             "needs an outdoor outlet for the pump."),
+}
+
+
+def feature_sizes(prefs):
+    """The planner's line for them: without it one plan had a single 8 ft wall and a 12 inch fountain, and the picture two walls and a big one."""
+    return [f"{where}, in one of the zones: {design}" for f, (where, design) in FEATURE_ZONES.items() if f in (prefs.get("features") or [])]
+
+
+NAMED = {
+    "seat_walls": r"(?:seat(?:ing)?|sitting|low|curved) (?:\w+ )?walls?|stone walls?(?! of)",
+    "fountain": r"fountains?|water ?falls?|water features?|bubbling (?:rocks?|boulders?)|(?:water|rock) (?:bowl|basin)s?",
+}
+NOT_THERE = re.compile(r"^\W*(?:no|not|missing|without)\b", re.IGNORECASE)
+
+
+def features_named(names, prefs):
+    """Those of them that the reviewer named among the objects it saw (v29)."""
+    said = [PLACE.sub("", str(n)) for n in names if not NOT_THERE.search(str(n))]
+    return [f for f in FEATURE_ZONES if f in (prefs.get("features") or [])
+            and any(re.search(rf"\b(?:{NAMED[f]})\b", n, re.IGNORECASE) for n in said)]
+
+
+def with_feature_zones(plan, prefs):
+    """The plan with an area for each of these features that was asked for (v29)."""
+    zones, said = list(plan.get("zones") or []), " ".join(str(z.get("design")) for z in plan.get("zones") or [] if isinstance(z, dict))
+    for f, (where, design) in FEATURE_ZONES.items():
+        if f in (prefs.get("features") or []) and not re.search(LEFT_OUT_WORDS[f][1], said, re.IGNORECASE):
+            zones.append({"where": where, "design": design})
+    return {**plan, "zones": zones}
 
 
 def left_out_words(features):
@@ -349,6 +396,8 @@ FEATURE_WORDS = {
     "fire_pit": r"fire ?(?:pits?|bowls?)|chairs?|bench(?:es)?|stools?|seat(?:s|ing)?|furniture",
     "lighting": r"lights?|lighting|lamps?|lanterns?|uplights?|spotlights?|bollards?|fixtures?",
     "vegetable_beds": r"raised beds?|vegetable beds?|garden beds?|planters?|planter box(?:es)?",
+    "seat_walls": r"(?:seat(?:ing)?|sitting|stone|low|curved|retaining|garden|masonry) (?:\w+ )?walls?",
+    "fountain": r"fountains?|water features?|basins?|urns?",
     "synthetic_turf": r"turf",
 }
 LANDSCAPING = re.compile(r"\b(?:plants?|planting|perennials?|shrubs?|trees?|grass(?:es)?|flowers?|groundcovers?|boulders?|rocks?|stones?|"
@@ -360,7 +409,7 @@ LANDSCAPING = re.compile(r"\b(?:plants?|planting|perennials?|shrubs?|trees?|gras
 # "path light by the lawn" is a light: what comes after these words is only where it stands. v26.7: "granite path from the
 # sidewalk to the porch" counted as an object, and the second drawing took the path out.
 PLACE = re.compile(r"\s+(?:by|on|in|near|at|next|beside|along|against|under|behind|around|across|between|in front|from|to|toward|"
-                   r"leading|running|through|throughout|connecting|with (?:\w+ ){0,2}edging)\b.*$",
+                   r"leading|running|scattered|multiple|through|throughout|connecting|with (?:\w+ ){0,2}edging)\b.*$",
                    re.IGNORECASE)
 
 
@@ -482,17 +531,19 @@ ADD_ONLY_LANDSCAPING = ("Add only landscaping: plants, mulch, rock, boulders, ed
 
 # v25: objects the picture may not add unless the homeowner asked. The plan used to suggest some of
 # them (arbors, birdbaths, seat walls) as focal points, and the review then failed the design for them.
-SEATS = r"bench(?:es)?|seat(?:ing)?[- ](?:walls?|ledges?)|garden seats?"
+SEATS = r"bench(?:es)?|garden seats?"
+SEAT_WALLS = r"seat(?:ing)?[- ](?:walls?|ledges?)"          # v29: a feature of their own, as is a fountain
+FOUNTAINS = r"fountains?|water features?"
 LIGHTS = (r"(?:path|landscape|bollard|solar|low[- ]voltage)[- ]?light(?:s|ing)?|uplight(?:s|ing)?|spotlights?|"
           r"lanterns?|light fixtures?")
 ORNAMENTS = (r"arbou?rs?|(?:metal|garden|wooden|wood|iron|steel) arch(?:es)?|archways?|trellis(?:es)?|obelisks?|tuteurs?|"
-             r"pergolas?|gazebos?|bird ?baths?|bird ?houses?|bird ?feeders?|fountains?|water features?|statues?|"
+             r"pergolas?|gazebos?|bird ?baths?|bird ?houses?|bird ?feeders?|statues?|"
              r"sculptures?|sundials?|urns?|gnomes?|tree stakes?")
 
 
 # What the picture may never gain, in the brief's own short words (v26), and the feature that allows it.
 NOTHING_ELSE = (("lights", "lighting"), ("furniture", "patio_seating"), ("planters", "vegetable_beds"), ("stakes", None),
-                ("fences", None), ("walls", None), ("arbors", None), ("birdbaths", None), ("sheds", None), ("boxes", None),
+                ("fences", None), ("walls", "seat_walls"), ("arbors", None), ("birdbaths", None), ("sheds", None), ("boxes", None),
                 ("signs", None), ("people", None), ("animals", None), ("cars", None), ("text", None), ("logos", None))
 
 
@@ -515,6 +566,10 @@ def unasked_objects(prefs):
     words = [ORNAMENTS]
     if "patio_seating" not in features and "fire_pit" not in features:
         words.append(SEATS)
+    if not {"seat_walls", "patio_seating", "fire_pit"} & set(features):
+        words.append(SEAT_WALLS)
+    if "fountain" not in features:
+        words.append(FOUNTAINS)
     if "lighting" not in features:
         words.append(LIGHTS)
     pattern = re.compile(r"\b(?:" + "|".join(words) + r")\b", re.IGNORECASE)

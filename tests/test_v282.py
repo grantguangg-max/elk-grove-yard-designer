@@ -40,7 +40,7 @@ def test_features_fit_the_kind_of_yard():
     everything = list(options.FEATURES)
     assert offered("back") == everything and offered("other") == everything
     assert offered("front") == [f for f in everything if f != "fire_pit"]
-    assert offered("left") == offered("right") == [f for f in everything if f not in ("fire_pit", "patio_seating", "shade_tree")]
+    assert offered("left") == offered("right") == [f for f in everything if f not in ("fire_pit", "patio_seating", "shade_tree", "seat_walls", "fountain")]
 
 
 def test_features_the_photo_already_shows_or_has_no_room_for_are_left_out():
