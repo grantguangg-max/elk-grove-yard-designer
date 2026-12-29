@@ -248,6 +248,7 @@ def yard_from(saved, replace_labels=(), built=()):
             "next_door": [points(i) for i in saved if isinstance(i, dict) and i.get("kind") == "next_ground" and i.get("points")],
             "all_plants": [points(p) for p in plants],
             "walks": [points(w) for w in area.walks(saved)],
+            "walk_labels": [str(w.get("label") or "") for w in area.walks(saved)],
             "built": [str(x)[:60] for x in built or []][:6],
             "walk_ends_early": area.walk_ends_early(saved)}
 
@@ -507,6 +508,7 @@ def settled(prefs, yard):
     return {**prefs, "keep": keep, "curb_strip": curb_strip(prefs, yard),
             "built": list((yard or {}).get("built") or []),
             "walk_there": path_kind(prefs) == "front" and (yard or {}).get("walk_ends_early") is False,
+            "walk_line": walk_line(prefs, yard),
             "short_walk": bool((yard or {}).get("walk_ends_early")), "door_at": door_at(yard),
             "side_walk": bool(prefs.get("area") in SIDE_AREAS and walk_goes_through(yard)
                               and "path_walkway" not in (prefs.get("features") or []))}
@@ -536,7 +538,25 @@ def front_walks(prefs, yard):
     """The walk to the front door, unless a new path or patio may take its place."""
     if path_kind(prefs) != "front" or {"path_walkway", "patio_seating"} & set(prefs.get("features") or []):
         return ()
-    return yard.get("walks") or ()
+    return (yard or {}).get("walks") or ()
+
+
+def walk_line(prefs, yard):
+    """Where the walk to the front door is (v29.5). Without it the plan put the walk in the middle of the lawn, and the fountain on the real one."""
+    shapes = front_walks(prefs, yard)
+    if not shapes:
+        return ""
+    xs, ys = ([p[i] for s in shapes for p in s] for i in (0, 1))
+    left, right, across = min(xs), max(xs), max(xs) - min(xs) > 2 * (max(ys) - min(ys))
+    spot = lambda x: "left" if x < 333 else "right" if x > 667 else "middle"  # noqa: E731
+    names = "; ".join(dict.fromkeys(_phrase(x, 60) for x in (yard.get("walk_labels") or [])[:4] if x))
+    where = (f"It runs from side to side in the photo, from the {spot(left)} to the {spot(right)}, about {round(sum(ys) / len(ys) / 10)}% of the way down. "
+             if across and spot(left) != spot(right) else f"It is about {round((left + right) / 20)}% from the left and {round(sum(ys) / len(ys) / 10)}% "
+             "of the way down the photo. ")
+    side = "on the street side of it" if across else "beside it"
+    return (f"The walk to the front door is already there{f' ({names})' if names else ''}. {where}It stays bare and in full view from end to end. All new "
+            f"beds, walls, boulders and other new things go {side}, on today's lawn and beds, and at least 3 feet from it. Only plants under 1 foot "
+            "tall come closer. When there is too little room, the lawn gets smaller, never the walk.")
 
 
 def as_list(value):
@@ -782,6 +802,7 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + (f"The lawn: {lawn_line(prefs)} Say in the picture where it stays.\n" if lawn_line(prefs) else "")
         + (BACK_RULE + "\n" + "".join(line + "\n" for line in back_lines(prefs)) if path_kind(prefs) == "back" else "")
         + yard_block(yard, path_kind(prefs) == "front", asked, prefs.get("side_walk"))
+        + (prefs["walk_line"] + " Never describe another walk, or this one in another place.\n" if prefs.get("walk_line") else "")
         + (NEIGHBOR_RULE + " No zone and no tree goes there.\n" if path_kind(prefs) == "front" else "")
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
@@ -981,6 +1002,10 @@ AREA_RULE = (
 )
 
 
+WALK_MAP_RULE = ("The SECOND image is only a map: the same photo with the existing walk to the front door painted red. In your picture that ground is the "
+                 "bare walk of the photo: nothing new stands on the red part or hides it. Never draw the red color or a line around it.")
+
+
 def plant_lines(plants):
     """The homeowner's keep / replace choices for the plants we found (ADR-0018)."""
     lines = []
@@ -1078,7 +1103,7 @@ KEPT_IN_VIEW = ("The finished picture still shows each of these in full, the sam
                 "stand in front of them. If the new design has a tree in front of one, leave that tree out.")
 
 
-def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, reference=None):
+def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, reference=None, walk_map=False):
     """The brief for the image model (ADR-0032): what stays, what changes, the new design, a few rules.
     Written from this photo, and a third as long as before: the long list of general rules is gone."""
     style, area = STYLES[prefs["style"]], prefs.get("area")
@@ -1088,13 +1113,15 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
     if len(picture) < 80:
         picture = " ".join(f"{_phrase(z['where'], 120)}: {_phrase(z['design'], 400)}." for z in zones) or style["prompt"] + "."
 
-    first = "the first photo" if marked or reference else "this photo"
+    first = "the first photo" if marked or walk_map or reference else "this photo"
     change = _phrase(plan.get("change_area") or "", 260)
     if not change.lower().startswith("only"):
         change = f"only the lawn, beds and bare ground of this {prefs['labels']['area'].lower()}"
     ground = [change + "."]
     if marked:
         ground.append(AREA_RULE)
+    if prefs.get("walk_line") and not marked:
+        ground += [prefs["walk_line"]] + ([WALK_MAP_RULE] if walk_map else [])
     if lawn_line(prefs):
         ground.append(lawn_line(prefs))
     ground += side_lines(prefs) + [line.lstrip("- ") for line in plant_lines({"replace": (plants or {}).get("replace")})]
@@ -1131,7 +1158,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
     if reference:
         rule, label = ((VIEW_REFERENCE_RULE, reference[5:]) if reference.startswith("view:")
                        else (REFERENCE_RULE, reference))
-        design.append(rule.format(which="THIRD" if marked else "SECOND", label=label))
+        design.append(rule.format(which="THIRD" if marked or walk_map else "SECOND", label=label))
 
     rules = [
         "Show the garden about three years after planting: healthy and filled in, little bare ground, crisp edges. Real "
@@ -1586,6 +1613,8 @@ def failed_checks(r):
 def all_problems(reviews):
     """Everything that went wrong in the drawings so far, for a fresh start that shouldn't repeat any of it."""
     out = dict(reviews[-1])
+    if any(r.get("walk_buried") for r in reviews):
+        out["walk_buried"] = True
     for r in reviews[:-1]:
         for k in (*MUST, *POINTS):
             if _fails(r, k):
@@ -1605,6 +1634,8 @@ def friendly_note(r):
         return "The garage or the way into it looks different from your photo."
     if not r.get("house_preserved") or r.get("hidden_revealed"):
         return "Parts of the house look different from your photo."
+    if r.get("walk_buried"):
+        return "In this picture, new plants or features cover part of the walk to your front door. Keep that walk open when you plant."
     if not _ok(r, "paving_preserved"):
         return "Some of the paving in the picture may look different from your photo."
     if not _ok(r, "entry_clear"):
@@ -1671,6 +1702,9 @@ def retry_emphasis(r, prefs, edit=False):
         fixes.append("It changed the paving or things outside the yard. Keep the driveway, the sidewalk at its full "
                      "width, the curb, the street and everything outside this lot exactly as they are, and keep "
                      "plants off them.")
+    if r.get("walk_buried"):
+        fixes.append("It buried the walk to the front door under new things. Draw the bare walk of the photo first, from end to end, and then the "
+                     "new beds beside it. " + str(prefs.get("walk_line") or ""))
     if r.get("added_objects"):
         fixes.append("It added things that are not part of the garden. " + ADD_ONLY_LANDSCAPING)
     if r.get("lawn_missing"):
@@ -1729,7 +1763,7 @@ def feature_prompts(features):
 
 def can_touch_up(r):
     """True when the house and the style are right, and what is wrong can be taken away or put back."""
-    if not r or r.get("scene_moved"):
+    if not r or r.get("scene_moved") or r.get("walk_buried"):       # v29.5: clearing the walk took the whole new bed out
         return False
     good = {**r, "added_objects": False, "hidden_revealed": False, "new_paving": False, "wrong_path": "", "path_missing": False, "walk_replaced": False, "next_door_changed": False, "built_missing": [], "features_missing": [], **{k: True for k in FIXABLE}}
     if r.get("garage_fixable"):
@@ -1769,9 +1803,6 @@ def touch_up_instruction(r, prefs):
                      + NEIGHBOR_RULE)
     if r.get("walk_replaced"):
         lines.append("- The walk to the front door was replaced. Put it back as in the second image. " + OLD_WALK)
-    if r.get("walk_buried"):
-        lines.append("- The existing walk along the house to the front door is buried under new plants or other new things. Take away everything "
-                     "that stands on it or hides it, and show the bare walk again from end to end, as in the second image.")
     if r.get("path_missing"):
         lines.append("- The new path the homeowner asked for is missing. " + walkway_line(prefs))
     if r.get("wrong_path"):
@@ -1873,7 +1904,9 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
     tries = []
     began = time.monotonic()
     area_map = [area.overlay(base, mask)] if mask is not None else []
-    extra = area_map + ([reference["image"]] if reference else [])
+    open_walk = front_walks(prefs, yard) if mask is None and not edit else ()
+    walk_map = [area.overlay(base, area.from_polygons(open_walk, *base.size), area.OVERLAY_RED)] if open_walk else []
+    extra = area_map + walk_map + ([reference["image"]] if reference else [])
     for left in reversed(range(MAX_EDIT_RENDERS if edit else MAX_RENDERS)):
         try:
             if edit:
@@ -1882,7 +1915,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
                 raw, _mime = gemini.edit_image(best["image"], touch_up, extra_images=[photo])
             else:
                 raw, _mime = gemini.edit_image(photo, gemini_instruction(
-                    prefs, plan, emphasis, marked=bool(area_map), plants=plants,
+                    prefs, plan, emphasis, marked=bool(area_map), plants=plants, walk_map=bool(walk_map),
                     reference=_reference_label(reference)), extra_images=extra)
             try:
                 image, fit = align.match_to(base, raw)

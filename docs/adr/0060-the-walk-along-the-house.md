@@ -11,6 +11,9 @@ The first design on the version with walls and fountains (December 29, 2026) had
   for. On 35 pictures of one invented house: 0.61 to 0.88 when buried, up to 0.44 when plants lean over it. Other houses can differ.
   In warm light or when the walk is only a few cells high, it is compared with the driveway's own color instead (needs a garage door in view). That measure
   is rougher: 0.56 to 0.71 when buried, up to 0.42 when open, and a half buried walk passes.
+- **The plan put the walk in the wrong place**, in the middle of the lawn, so the fountain landed on the real one. The plan and the brief now say where the
+  walk runs and which side new things go on, and the drawing gets the photo with the walk painted red as a map. A buried walk starts over: a touch-up
+  cleared the walk but took the whole new design out. Where the walk is still covered, the page says so plainly.
 - **The page said the fountain was missing**, and took it out of the price. It was there, as a stone column with water. The review now also gets a direct
   question, and a wall or fountain is missing only when all three answers miss it. If that happens, the answers go to the log.
 - A feature that really is left out also leaves the summary, the areas and the phases. They used to say both.

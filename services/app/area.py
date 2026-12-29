@@ -24,6 +24,7 @@ MIN_SIDE = 32
 MIN_COVERAGE = 0.005      # at least half a percent of the photo
 MAX_MASK_BYTES = 600_000  # decoded PNG
 OVERLAY_GREEN = (52, 168, 103)
+OVERLAY_RED = (225, 40, 40)          # the walk that stays open
 
 
 class BadMask(ValueError):
@@ -97,10 +98,10 @@ def fit(mask, size):
     return mask if mask.size == size else mask.resize(size, Image.NEAREST)
 
 
-def overlay(base, mask):
-    """JPEG of the photo with the marked area tinted green and outlined: Gemini's map."""
+def overlay(base, mask, color=OVERLAY_GREEN):
+    """JPEG of the photo with the marked area tinted green (or another color) and outlined: Gemini's map."""
     mask = fit(mask, base.size)
-    tint = Image.new("RGB", base.size, OVERLAY_GREEN)
+    tint = Image.new("RGB", base.size, color)
     shaded = Image.composite(Image.blend(base, tint, 0.55), base, mask)
     edge = ImageChops.subtract(mask.filter(ImageFilter.MaxFilter(5)), mask)
     shaded.paste((255, 255, 255), mask=edge)

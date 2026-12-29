@@ -8,6 +8,7 @@ import api
 import compose
 import options
 import worker
+from options import validate_prefs
 from test_v25 import GOOD
 
 LAWN, WALK = {"kind": "area", "label": "lawn"}, {"kind": "walk", "label": "walk by the house"}
@@ -89,10 +90,33 @@ def test_a_buried_front_walk_fails(buried, fails, warm):
     r = worker.measured(GOOD, {**facts, "covered": 0.0, "edges": 0.9}, [])
     assert abs(facts["front_walk"] - buried) < 0.12 and (r.get("walk_buried") is True) == fails
     assert worker.passed(r) != fails and worker._ok(r, "paving_preserved") != fails
-    assert ("buried" in worker.touch_up_instruction(r, {"area": "front", "features": [], "labels": {}})) == fails
+    prefs = {"area": "front", "style": "california_native", "features": [], "labels": {"style": "x"}, "walk_line": "It runs along the house."}
+    assert ("along the house" in worker.retry_emphasis(worker.all_problems([r, GOOD]), prefs)) == fails and not worker.can_touch_up(r)
+    assert ("walk to your front door" in worker.friendly_note(r)) == fails
 
 
 def test_a_front_walk_is_only_measured_when_no_new_way_was_asked_for():
     yard = {"walks": [[[0, 0], [1, 0], [1, 1]]]}
     assert worker.front_walks({"area": "front", "features": ["fountain"]}, yard) == yard["walks"]
     assert worker.front_walks({"area": "front", "features": ["path_walkway"]}, yard) == () == worker.front_walks({"area": "back", "features": []}, yard)
+
+
+LONG = {"walks": [[[200, 500], [800, 500], [800, 530], [200, 530]]], "walk_labels": ["walk along the house"], "labels": ["front lawn"], "plants": []}
+
+
+def test_the_plan_and_the_drawing_know_where_the_walk_is():
+    prefs = {"area": "front", "features": ["fountain"], "keep": []}
+    line = worker.walk_line(prefs, LONG)
+    assert "(walk along the house)" in line and "from the left to the right" in line and "street side" in line
+    assert "street side" not in worker.walk_line(prefs, {**LONG, "walks": [[[500, 500], [540, 500], [540, 900], [500, 900]]]})
+    assert worker.walk_line({**prefs, "features": ["path_walkway"]}, LONG) == "" == worker.walk_line(prefs, None)
+    assert worker.settled(prefs, LONG)["walk_line"] == line
+
+
+def test_the_drawing_gets_a_map_of_the_walk():
+    prefs = validate_prefs({"area": "front", "sqft": 500, "style": "california_native", "features": ["fountain"]})
+    prefs = worker.settled(prefs, LONG)
+    with_map, without = (worker.gemini_instruction(prefs, {}, walk_map=m) for m in (True, False))
+    assert worker.WALK_MAP_RULE in with_map and "Edit the first photo" in with_map and worker.WALK_MAP_RULE not in without and prefs["walk_line"] in without
+    assert prefs["walk_line"] not in worker.gemini_instruction(prefs, {}, marked=True)
+    assert "The THIRD image" in worker.gemini_instruction(prefs, {}, walk_map=True, reference="Back yard")
