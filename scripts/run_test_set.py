@@ -52,7 +52,7 @@ from options import FEATURES, STYLES, validate_prefs  # noqa: E402
 
 OUT = ROOT / "output" / "test-set"
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
-FACTS_VERSION = 10      # raise when the photo check's questions change, so saved answers aren't reused
+FACTS_VERSION = 11      # raise when the photo check's questions change, so saved answers aren't reused
 RENDER_COST = {"gemini-3.1-flash-image": 0.067}.get(CONTEXT["geminiModel"], 0.034)   # one 1K picture, December 2026
 OTHER_COST = 0.02      # the plan, the reviews and the outlines, roughly
 
@@ -74,7 +74,7 @@ def facts_for(jpeg):
     small = Image.open(io.BytesIO(jpeg))
     small.thumbnail((1024, 1024))
     facts = {"check": photo_check.decide(photo_check.ask_model(jpeg)),
-             "outlines": area.clean_polygons(gemini.segment_yard(align.to_jpeg(small, 85)))}
+             "outlines": area.trim_to_lot(area.clean_polygons(gemini.segment_yard(align.to_jpeg(small, 85))), *small.size)}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(facts, indent=1))
     return facts

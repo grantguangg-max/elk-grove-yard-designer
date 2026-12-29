@@ -68,6 +68,9 @@ GARAGE_SAME, GARAGE_HIDDEN, GARAGE_CELLS = (0.80, 0.15), (0.50, 0.25), 200
 LAWN_GONE = 0.06
 # A side yard's own walk, as a share of that walk (v27). Not measured on many pictures yet.
 WALK_LOST = 0.10
+# New plants on the neighbor's lawn (v28.1), as a share of that lawn: 0.14 and 0.17 where a row of shrubs or an olive tree was
+# planted there, 0 in two drawings of the same yard that left it alone.
+NEXT_DOOR, NEXT_DOOR_CELLS = 0.06, 150
 GRAY = 24              # the most a colour of bare concrete differs from another, in sun or in shade
 PAVING_CELLS = 400     # less paving than this (0.8% of a photo) says nothing
 
@@ -230,7 +233,7 @@ def _upper_half(points, size):
     return area.from_polygons([[[left, top], [right, top], [right, middle], [left, middle]]], *size)
 
 
-def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=()):
+def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage=(), plants=(), walks=(), next_door=()):
     """Facts about a picture that is already lined up with the photo.
 
     yard_polygons: outlines (0-1000) of the ground that may change, or None (then only the
@@ -239,7 +242,7 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
     front of one. walks: outlines of the walks of a side yard, which all stay. street: a front yard, where the paving is measured too. edges and covered are None when the
     photo has too little to measure: then the reviewer's own answer stands."""
     facts = {"moved": moved(base, fit), "edges": None, "covered": None, "gone": [], "hidden": [], "half_hidden": [], "part_changed": [], "street": street,
-             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None}
+             "old_ground": None, "new_paving": None, "lawn": None, "garage": None, "walk_lost": None, "next_door": None}
     if facts["moved"]:
         return facts
     design = Image.open(io.BytesIO(design_jpeg)).convert("RGB")
@@ -277,6 +280,9 @@ def fidelity(base, design_jpeg, yard_polygons, fit, street=True, kept=(), garage
             ground = ImageChops.subtract(ground, area.from_polygons([p["points"] for p in kept], a.width, a.height))
         facts["old_ground"] = _old_ground(a, b, ground)
         facts["lawn"] = _lawn(b, lot)
+    if next_door:
+        ground = area.from_polygons(next_door, a.width, a.height).filter(ImageFilter.MinFilter(5))
+        facts["next_door"] = round(_count(ImageChops.darker(ground, changed)) / max(1, _count(ground)), 3) if _count(ground) >= NEXT_DOOR_CELLS else None
     for plant in kept or []:
         mask = area.from_polygons([plant["points"]], a.width, a.height)
         cells = _count(mask)

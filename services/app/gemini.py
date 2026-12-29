@@ -102,9 +102,6 @@ SEGMENT_PROMPT = (
     "mulch and gravel areas. Every separate piece is its own entry, small ones too: the ground on the far side of the "
     "driveway, beside the house or fence, and the strip between the sidewalk and the curb on each side of the "
     "driveway. Leave out ground that lies in front of another house: that is the neighbor's. "
-    # v28: a lawn that ran on past the driveway was outlined up to the next house, and a tree was planted there.
-    "Often no fence marks the lot line in front. Then this lot ends about 4 feet past the outer corner of this home's house or "
-    "garage: when a lawn runs on without a break toward the next house, end the outline there. "
     'Kind "plant": each shrub, hedge or tree that grows on this lot, including ones against the house walls, one '
     "entry per plant (a row of matching small shrubs may be one entry), at most 8; never a weed. "
     'Kind "walk": each existing walkway, path, stepping-stone path, landing or step on this lot that leads to the '
@@ -114,7 +111,10 @@ SEGMENT_PROMPT = (
     'Kind "garage_door": each garage door of this home, and kind "front_door": its front door. For these two the box '
     "matters most: fit it tightly to the door itself, from its top edge down to the ground; the mask is its four "
     "corners. Leave them out if you can't see them. "
-    "Never include the house, garage, porch floor, driveway, sidewalk, curb, street, vehicles, fences, "
+    # v28.1: a lawn runs on to the next house without a line, and asking to stop there didn't help. area.trim_to_lot does it from these.
+    'Kind "home": the whole building of this home, garage and porch included, one entry; kind "next_house": each neighboring '
+    "house that is visible to the left or right of it, one entry each. For these too only the box matters: tight around the building. "
+    "Apart from those boxes, never include the house, garage, porch floor, driveway, sidewalk, curb, street, vehicles, fences, "
     "walls, or anything on a neighbouring property. Trace each outline as a polygon of 8 to 40 points that follows "
     "its real edges (for a plant, from the ground to the top of its leaves); never a plain rectangle. Output a JSON "
     'list of segmentation masks where each entry contains the 2D bounding box in the key "box_2d", the segmentation '
@@ -135,7 +135,7 @@ SEGMENT_SCHEMA = {
             "box_2d": {"type": "ARRAY", "items": {"type": "INTEGER"}},
             "mask": {"type": "ARRAY", "items": {"type": "ARRAY", "items": {"type": "INTEGER"}}},
             "label": {"type": "STRING"},
-            "kind": {"type": "STRING", "enum": ["area", "plant", "walk", "garage_door", "front_door"]},
+            "kind": {"type": "STRING", "enum": ["area", "plant", "walk", "garage_door", "front_door", "home", "next_house"]},
         },
         "required": ["box_2d", "mask", "label", "kind"],
     },

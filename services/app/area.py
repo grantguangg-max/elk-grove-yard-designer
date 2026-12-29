@@ -164,16 +164,16 @@ def _readings(raw, box):
             yield [(x0 + x / 1000 * (x1 - x0), y0 + y / 1000 * (y1 - y0)) for x, y in pts]
 
 
-KINDS = ("area", "plant", "walk", "garage_door", "front_door")
-ID_PREFIX = {"area": "a", "plant": "p", "walk": "w", "garage_door": "g", "front_door": "d"}
-RULERS = ("garage_door", "front_door")   # measured from, never designed or kept (v25.3)
+KINDS = ("area", "plant", "walk", "garage_door", "front_door", "home", "next_house", "next_ground")
+ID_PREFIX = {"area": "a", "plant": "p", "walk": "w", "garage_door": "g", "front_door": "d", "home": "h", "next_house": "n", "next_ground": "x"}
+RULERS = ("garage_door", "front_door", "home", "next_house", "next_ground")   # measured from, never designed or kept (v25.3)
 WALK_SHRINK = 5  # px of the 1024-px photo: a walk outline that spills onto lawn keeps less of it
 
 
 WEED = re.compile(r"\bweeds?\b", re.IGNORECASE)
 
 
-def clean_polygons(items, limit=20, max_plants=8, max_walks=4):
+def clean_polygons(items, limit=24, max_plants=8, max_walks=4):
     """Gemini's segmentation answer -> [{"label", "points"}] as [x, y] over the image (0-1000).
 
     Each area comes with a box_2d [ymin, xmin, ymax, xmax] and a polygon. Models
@@ -219,7 +219,7 @@ def clean_polygons(items, limit=20, max_plants=8, max_walks=4):
         if kind == "plant" and WEED.search(str(item.get("label", ""))):
             continue                          # v26.1: a weed in a dirt lot was kept, and drawn into the design
         default = {"area": "Yard area", "plant": "Plant", "walk": "Walk", "garage_door": "Garage door",
-                   "front_door": "Front door"}[kind]
+                   "front_door": "Front door", "home": "This home", "next_house": "Next house", "next_ground": "Next door"}[kind]
         out.append({"label": str(item.get("label") or default)[:60],
                     "kind": kind, "points": [[round(x), round(y)] for x, y in points]})
         if len(out) >= limit:
@@ -314,12 +314,8 @@ GARAGE_TALL_FT = 7.0
 DOOR_TALL_FT = 6.8
 
 
-def ground_sqft(saved, width, height):
-    """Square feet of the yard areas, measured from the photo, or None without a garage or front door.
-
-    A door's real size gives feet per pixel at the house. Seen from eye height, that and the door's
-    foot give the horizon, and with the horizon every pixel of ground has a known size. Asking a
-    model for the number gave 1,000 for five different homes, and 240 for a bare lot of about 1,500."""
+def _ruler(saved, width, height):
+    """(pixels per foot at the house, where the house meets the ground, the horizon) in pixels, or None."""
     def edges(item):
         xs, ys = [float(p[0]) for p in item["points"]], [float(p[1]) for p in item["points"]]
         return (max(xs) - min(xs)) / 1000 * width, (max(ys) - min(ys)) / 1000 * height, max(ys) / 1000 * height
@@ -331,16 +327,111 @@ def ground_sqft(saved, width, height):
         double = wide >= 1.6 * tall
         # Seen at an angle a door looks narrower; behind a car, shorter. The larger scale is right.
         return max(wide / GARAGE_FT[0 if double else 1], tall / GARAGE_TALL_FT)
-    items = [i for i in saved or [] if isinstance(i, dict)]
+    items = [i for i in saved or [] if isinstance(i, dict) and i.get("points")]
     doors = [i for i in items if i.get("kind") == "garage_door"] or [i for i in items if i.get("kind") == "front_door"]
-    yards = [i["points"] for i in items if i.get("kind", "area") == "area" and len(i.get("points") or []) >= 3]
-    if not doors or not yards:
+    if not doors:
         return None
     ruler = max(doors, key=lambda i: edges(i)[0])
     scale, foot = per_foot(ruler), edges(ruler)[2]
     if scale < 4 or not 0.3 * height < foot < 0.95 * height:
         return None
-    horizon = foot - EYE_FT * scale
+    return scale, foot, foot - EYE_FT * scale
+
+
+SIDE_YARD_FT = (4.0, 10.0)   # from a house to its lot line, when only the houses show where that is (our own numbers)
+NARROW_FT = 16.0             # houses this close have only a strip between the driveway and the lot line
+
+
+def _clip(points, inside, cross):
+    """A polygon cut along one straight line."""
+    out = []
+    for a, b in zip(points, points[1:] + points[:1]):
+        if inside(a):
+            out.append(a)
+        if inside(a) != inside(b):
+            out.append(cross(a, b))
+    return out
+
+
+def _size(points):
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1]))) / 2
+
+
+def trim_to_lot(saved, width, height):
+    """The outlines without the ground that belongs next door (v28.1). A front lawn often runs on to the next house with no line to
+    see, and the model outlines all of it: the design then planted next door, and that ground was in the size and the cost.
+    Only on a side where a neighboring house shows, and only in a photo with a garage or front door to measure from.
+
+    The lot line starts halfway between the two houses and runs toward the viewer, away from the middle of the photo. The strip past
+    the driveway, on the side away from the front door, is left out as a whole when the houses stand close. What was cut off is saved
+    as "next_ground", so the design can be checked for changes there."""
+    items = [i for i in saved or [] if isinstance(i, dict) and i.get("points")]
+    ruler = _ruler(items, width, height)
+    boxes = {k: [_bbox(i["points"]) for i in items if i.get("kind") == k] for k in ("home", "next_house", "garage_door", "front_door")}
+    if not ruler or not boxes["home"] or not boxes["next_house"] or any(i.get("kind") == "next_ground" for i in items):
+        return saved
+    scale, foot, horizon = ruler
+    per_foot, middle = scale / width * 1000, 500.0
+    foot, horizon = foot / height * 1000, horizon / height * 1000
+    home = max(boxes["home"], key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+    lines, strips = [], []
+    for side in (-1, 1):
+        def out(x):
+            return x * side                      # grows away from the house on this side
+        corner = home[0] if side < 0 else home[2]
+        centre = (home[0] + home[2]) / 2
+        near = [b[2] if side < 0 else b[0] for b in boxes["next_house"] if out((b[0] + b[2]) / 2) > out(centre)]
+        if not near:
+            continue
+        gap = max(0.0, min(out(x) for x in near) - out(corner))
+        top = corner + side * min(max(gap / 2, SIDE_YARD_FT[0] * per_foot), SIDE_YARD_FT[1] * per_foot)
+        if out(top) > out(middle):               # else the line would run in front of the house
+            lines.append((side, top, (top - middle) / (foot - horizon)))
+        garages, doors = boxes["garage_door"], boxes["front_door"]
+        if garages and doors and gap <= NARROW_FT * per_foot:
+            edge = max(out(b[2] if side > 0 else b[0]) for b in garages)
+            if all(out((d[0] + d[2]) / 2) < min(out(b[0] if side > 0 else b[2]) for b in garages) for d in doors):
+                strips.append((side, edge))
+    kept, cut = [], []
+    for item in saved:
+        if not isinstance(item, dict) or item.get("kind", "area") != "area" or len(item.get("points") or []) < 3:
+            kept.append(item)
+            continue
+        points = [(float(x), float(y)) for x, y in item["points"]]
+        if any(min(x * side for x, _ in points) >= edge - 20 for side, edge in strips):
+            cut.append(points)
+            continue
+        for side, top, slope in lines:
+            def past(p, side=side, top=top, slope=slope):
+                return (p[0] - top - slope * max(0.0, p[1] - foot)) * side
+
+            def cross(a, b, past=past):
+                share = past(a) / (past(a) - past(b))
+                return a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share
+            beyond = _clip(points, lambda p, past=past: past(p) > 0, cross)
+            if len(beyond) >= 3 and _size(beyond) > 100:        # a sliver is only a loose outline
+                cut.append(beyond)
+                points = _clip(points, lambda p, past=past: past(p) <= 0, cross)
+        if len(points) >= 3 and _size(points) > 300:
+            kept.append({**item, "points": [[round(x), round(y)] for x, y in points]})
+    if not cut or not any(isinstance(i, dict) and i.get("kind", "area") == "area" for i in kept):
+        return saved                             # nothing left to design: the boxes were wrong
+    return kept + [{"label": "Next door", "kind": "next_ground", "id": f"x{n}", "points": [[round(x), round(y)] for x, y in p]}
+                   for n, p in enumerate(cut, 1)]
+
+
+def ground_sqft(saved, width, height):
+    """Square feet of the yard areas, measured from the photo, or None without a garage or front door.
+
+    A door's real size gives feet per pixel at the house. Seen from eye height, that and the door's
+    foot give the horizon, and with the horizon every pixel of ground has a known size. Asking a
+    model for the number gave 1,000 for five different homes, and 240 for a bare lot of about 1,500."""
+    items = [i for i in saved or [] if isinstance(i, dict)]
+    yards = [i["points"] for i in items if i.get("kind", "area") == "area" and len(i.get("points") or []) >= 3]
+    ruler = _ruler(items, width, height)
+    if not ruler or not yards:
+        return None
+    scale, _foot, horizon = ruler
     lens = LENS * max(width, height)
     nearest = 0.85 * EYE_FT * scale               # nothing beyond the house: far ground is all rounding error
     w, h = 1000, round(1000 * height / width)
