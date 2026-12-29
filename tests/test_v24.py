@@ -211,31 +211,34 @@ def test_demo_content_matches_the_site():
     import plants
     demo = json.loads(page("examples/demo.json"))
     examples = json.loads(page("examples/examples.json"))
-    assert demo["before"] == examples["before"]
-    assert {k: v["after"] for k, v in demo["styles"].items()} == {k: v for k, v in examples["after"].items()}
-    fill = json.loads((Path(__file__).resolve().parents[1] / "samples" / "sample-yard.json").read_text())["prefill"]
+    assert demo == make_demo.build()                                    # rerun the script after changes
+    assert demo["before"] == examples["before"] and (WEB / demo["before"]).exists()
     for key, style in demo["styles"].items():
-        assert style == make_demo.style_entry(key, examples["after"][key], fill)   # rerun the script after changes
-        assert all(plants.find(p["name"]) for p in style["plants"])
+        assert examples["after"][key] == style["budgets"]["15k_30k"]["after"]
+        assert all(plants.find(p["name"]) for v in style["budgets"].values() for p in v["plants"])
 
 
 def test_each_sample_budget_has_its_own_picture():
-    """The budget sits by the picture, which follows it: a smaller and a bigger version whose whole ballpark fits (ADR-0040, 0041)."""
+    """The budget sits by the picture, which follows it, and each version's whole ballpark fits its budget (ADR-0044)."""
     import json
     html, js = page("demo.html"), page("demo.js")
     assert html.index('id="demo-compare"') < html.index('name="demo-budget"') < html.index('id="demo-range"')
     offered = re.findall(r'name="demo-budget" value="(\w+)"', html)
     assert offered == [k for k in options.BUDGETS if k != "not_sure"] and all(k in js for k in offered)
-    assert 'b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null' in js and "slider.setAfter(url)" in js
-    assert "A new walk to the front door isn't included at this budget." in js
-    assert "This yard doesn't need $30,000 or more" in js
+    assert "s.budgets[chosenBudget()]" in js and "slider.setAfter(url)" in js
     for key, style in json.loads(page("examples/demo.json"))["styles"].items():
-        for version, budget in (("light", "under_5k"), ("big", "15k_30k")):
-            v = style[version]
-            assert estimate.budget_fit(v["estimate"]["low"], v["estimate"]["high"], budget)["budget_status"] == "within", key
-            assert v["after"] != style["after"] and (WEB / v["after"]).exists() and v["plants"]
-        assert style["light"]["estimate"]["high"] < style["estimate"]["high"] < style["big"]["estimate"]["high"]
-        assert style["estimate"]["low"] <= options.BUDGETS["5k_15k"]["max"]
+        versions = [style["budgets"][b] for b in offered]
+        assert len({v["after"] for v in versions}) == 4 and all((WEB / v["after"]).exists() and v["plants"] for v in versions)
+        for budget, v in zip(offered, versions):
+            assert estimate.budget_fit(v["estimate"]["low"], v["estimate"]["high"], budget)["budget_status"] in ("within", ""), key
+        assert "isn't in this price" in versions[0]["what"]
+        highs = [v["estimate"]["high"] for v in versions]
+        assert highs == sorted(highs) and highs[-1] > 30000
+
+
+def test_the_example_home_is_never_called_real():
+    for name in ("demo.html", "home.js", "index.html", "examples/examples.json", "examples/demo.json"):
+        assert "real sacramento" not in page(name).lower() and "real front yard" not in page(name).lower()
 
 
 def test_the_budget_button_shows_only_when_there_is_a_lighter_version():

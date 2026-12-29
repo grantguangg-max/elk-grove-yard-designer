@@ -55,22 +55,13 @@
 
   function chosenBudget() { var b = $("input[name=demo-budget]:checked"); return b ? b.value : "5k_15k"; }
 
-  // "Under $5k" has its own picture, plan and cost: a smaller first phase (ADR-0040). From $15,000 up, a style with a bigger
-  // version shows that one (ADR-0041). Everything else is the full design.
-  function version(s) {
-    var b = chosenBudget();
-    return (b === "under_5k" ? s.light : b === "15k_30k" || b === "over_30k" ? s.big : null) || s;
-  }
+  // Each style has its own picture, area, cost and plants for every budget (ADR-0044).
+  function version(s) { return s.budgets[chosenBudget()] || s.budgets["5k_15k"]; }
 
-  function versionLine(s, v) {
-    var about = "about " + Number(v.sqft || data.sqft).toLocaleString("en-US") + " sq ft.";
-    if (v === s.light) {
-      return "A smaller first phase: only the strip by the curb and the front of the bed, " + about +
-        " A new walk to the front door isn't included at this budget.";
-    }
-    var text = v === s.big ? v.what + ", " + about : "The full design, " + about;
-    if (chosenBudget() === "over_30k") { return text + " This yard doesn't need $30,000 or more: that budget suits larger yards."; }
-    return v === s.big ? text : text + " Pick another budget to see a smaller or bigger version.";
+  // "330 of 470" for a version that leaves part of the yard as it is, otherwise "470".
+  function areaText(v) {
+    var part = Number(v.sqft || data.sqft), all = Number(data.sqft);
+    return (part < all ? part.toLocaleString("en-US") + " of " : "") + all.toLocaleString("en-US");
   }
 
   // The picture for the latest choice, also when an earlier one finishes loading after it.
@@ -89,8 +80,8 @@
     var v = version(s);
     if (animate) { countTo($("#demo-range"), v.estimate.low, v.estimate.high); }
     else { $("#demo-range").textContent = money(v.estimate.low) + " – " + money(v.estimate.high); }
-    $("#demo-sqft").textContent = Number(v.sqft || data.sqft).toLocaleString("en-US");
-    $("#demo-version").textContent = versionLine(s, v);
+    $("#demo-sqft").textContent = areaText(v);
+    $("#demo-version").textContent = v.what;
     var line = budgetLine(v.estimate.low, v.estimate.high, chosenBudget());
     $("#demo-budget-line").textContent = line.text;
     $("#demo-budget-line").className = "budget-line" + (line.cls ? " " + line.cls : "");
@@ -148,15 +139,16 @@
       slider.show("/" + data.before, "/" + version(s).after).then(function () {
         shown = true;
         showAfter();
-        slider.set(12, false);
-        if (!reduceMotion) { setTimeout(function () { slider.set(62, true); }, 250); }
+        // Sweeps from the old yard to the design and stops where the walk and the seating show.
+        slider.set(reduceMotion ? 28 : 88, false);
+        if (!reduceMotion) { setTimeout(function () { slider.set(28, true); }, 250); }
       });
     } else {
       showAfter();
     }
     if (!showResult.tracked) { showResult.tracked = true; track("demo_result_viewed");
       Object.keys(data.styles).forEach(function (k) {
-        [data.styles[k].light, data.styles[k].big].forEach(function (v) { if (v) { new Image().src = "/" + v.after; } });
+        Object.keys(data.styles[k].budgets).forEach(function (b) { new Image().src = "/" + data.styles[k].budgets[b].after; });
       });
     }
     $("#demo-result").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
@@ -184,7 +176,7 @@
     if (m && d.styles[m[1]]) { current = m[1]; }
     $$("input[name=demo-style]").forEach(function (r) { r.checked = r.value === current; });
     // Warm the cache for the full designs while the photo check plays; the small ones wait until a design is on the page.
-    Object.keys(d.styles).forEach(function (k) { var i = new Image(); i.src = "/" + d.styles[k].after; });
+    Object.keys(d.styles).forEach(function (k) { var i = new Image(); i.src = "/" + d.styles[k].budgets["5k_15k"].after; });
     wire();
     showPhoto();
     track("demo_started");
