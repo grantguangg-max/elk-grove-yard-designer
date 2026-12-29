@@ -1,0 +1,28 @@
+# 0062: A planting map from the homeowner's own measurements
+
+A friend of Grant's who does commercial gardening suggested a 2D map with each plant's place and the distance between plants. It also helps with the City's
+rebate application, which asks for a sketch with measurements, the place of every plant and a legend.
+
+## The photo doesn't set the distances
+
+Grant has no measured yard to test on, so the idea was tested on thousands of made-up yards of known size, "photographed" with a virtual phone. Turning the
+photo's outlines into a map with two tape measurements put things about 2 ft from their real place, and 1 in 10 more than 5 ft off. That was with outlines
+8 pixels off in a 1,600 pixel photo and flat ground. Uneven ground made it worse, and measuring a few more points hardly helped. Too loose to dig by.
+
+## Decision
+
+- The homeowner types about five tape measurements: yard width, house to sidewalk, driveway, walk, and any lawn that stays. Things that stay can be added.
+- `web/plantmap.js` places the plants in the browser. Full-grown circles don't overlap, stay in the beds and keep clear of the house. Tall plants go near
+  the house and low ones near the sidewalk, unless the plan says where a plant goes. Small plants may grow under a tree, clear of the trunk.
+- If some plants don't fit, they move closer, down to 85% of the full spacing, and may lean over the edge of a bed. Then fitting them in comes before tall and low. If they still don't fit, the legend says how many to buy instead.
+- The size of the measured beds goes to the plan API (`?beds=`), so the shopping list, the mulch and the coverage worksheet use the same quantities.
+  The measurements themselves stay in the visitor's browser.
+- No model call and no cost.
+
+## Limits
+
+- Front yards only, with straight edges and a straight walk. Back and side yards, curves and slopes aren't drawn.
+- It is a suggested layout. Groups can sit differently than in the picture, and the page says so.
+- The price and the rebate's lawn area still come from the photo.
+- A map isn't kept when the visitor changes to another browser or device.
+- Checked on made-up yards only, never against a real yard. Whether homeowners find the five measurements easy is unknown.

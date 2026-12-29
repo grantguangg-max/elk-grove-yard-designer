@@ -1148,7 +1148,7 @@ def design_plan(event):
         return json_response(402, {"error": "The printable plan, shopping list and rebate pack come with the Project Pass.",
                                    "needsPass": True})
     try:
-        return json_response(200, plan.full_plan(design))
+        return json_response(200, plan.full_plan(design, plan.measured_beds((event.get("queryStringParameters") or {}).get("beds"))))
     except Exception as err:  # noqa: BLE001 - model or data trouble: say so, don't 500
         log("plan_error", design=design["pk"][7:], error=type(err).__name__)
         raise BadRequest("We couldn't build the shopping list just now. Please try again in a minute.")

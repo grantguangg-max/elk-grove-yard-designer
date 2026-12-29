@@ -1350,3 +1350,22 @@ body.pros .nav .pill { background: var(--green); }
   .pg-more svg { max-width: 200px; }
   .pg-icon { width: 32px; height: 32px; }
 }
+
+/* v29.7: planting map (ADR-0062) */
+.pm-scroll { overflow-x: auto; }
+.pm-scroll svg { display: block; width: 100%; min-width: 600px; font-family: inherit; }
+.pm-legend { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; font-size: 0.86rem; line-height: 1.4; }
+.pm-legend li { display: flex; gap: 12px; break-inside: avoid; }
+.pm-legend div > * { display: block; }
+.pm-legend strong { font-size: 0.95rem; }
+.pm-key { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.84rem; }
+.pm-form { margin: 10px 0; }
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 20px; align-items: start; margin-bottom: 16px; }
+.pm-form label > span { display: block; font-size: 0.88rem; font-weight: 700; margin-bottom: 4px; }
+.pm-form input, .pm-form select { font: inherit; width: 100%; padding: 9px 12px; border: 1px solid var(--field); border-radius: 10px; background: #fff; color: var(--ink); }
+.pm-form small { color: var(--muted); }
+.pm-spot { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end; margin-bottom: 12px; }
+.pm-form .primary { display: block; margin-top: 14px; }
+.pm-form .form-status:empty { display: none; }
+@media (max-width: 700px) { .pm-legend { grid-template-columns: 1fr; } .pm-spot { grid-template-columns: 1fr 1fr; } }
+@media print { .pm-form, .pm-change { display: none !important; } .pm-scroll { overflow: visible; } .pm-scroll svg { min-width: 0; max-height: 6in; } }

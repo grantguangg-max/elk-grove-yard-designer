@@ -51,10 +51,10 @@ def listed(plant):
     return next((p for p in plant_list.catalog() if keys & {plant_list._key(p["name"]), plant_list._key(p["botanical"])}), None)
 
 
-def sized(shop, prefs, features_out=()):
+def sized(shop, prefs, features_out=(), beds=None):
     """The saved list with the quantities that fill this yard's beds. Worked out each time it is shown, so it always follows the
-    design's own size, and lists saved before this get it too without asking the model again."""
-    beds = bed_sqft(prefs or {}, features_out)
+    design's own size, and lists saved before this get it too without asking the model again. beds: measured with a tape (ADR-0062)."""
+    beds = beds or bed_sqft(prefs or {}, features_out)
     if not beds:
         return shop
     rows, fill, accents = [], [], []
