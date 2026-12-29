@@ -169,9 +169,18 @@ LEAF = (("gray", ("silver", "gray", "woolly", "white")), ("blue", ("blue", "stee
 SPIKES = ("spike", "whorl", "candle", "torch", "trumpet", "brush", "plume")
 
 
+def _kin(name):
+    """For the drawing only: a plant on our list of the same kind, "Lavender 'Provence'" like our lavenders, when all of that name are of one type."""
+    for word in re.findall(r"[a-z]{5,}", re.sub(r"['’‘][^'’‘]*['’‘]|\(.*?\)", " ", str(name).lower())):
+        kin = [p for p in plant_list.catalog() if word in [w for n in (p["name"], *p["aka"]) for w in plant_list._key(n).split()]]
+        if kin and (word not in COLOURS or word == "lavender") and len({p["type"] for p in kin}) == 1 and not ("dwarf" in str(name).lower() and kin[0]["type"] == "tree"):
+            return kin[0]
+    return None
+
+
 def drawing(name):
     """How the printable plan draws a plant (ADR-0061): kind, leaf and flower color and flowering months from our list. {} when it isn't on it."""
-    plant = listed(name)
+    plant = listed(name) or _kin(name)
     if not plant:
         return {}
     foliage, bloom = (plant.get("foliage") or "").lower(), plant.get("bloom") if plant.get("type") != "lawn" else None

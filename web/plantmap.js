@@ -69,6 +69,11 @@
     return { y: y, strip: /(parkway|strip)[^.;]*(street|curb|sidewalk)|(street|curb|parkway) strip/.test(t), by: /driveway/.test(t) ? "Driveway" : /walk|path/.test(t) && !/sidewalk/.test(t) ? "Walk" : "" };
   }
 
+  // Built things the picture can show, how they are asked for, and the widest that is drawn.
+  var BUILT = { fountain: { name: "Fountain", feature: "fountain", most: 6 }, seat_wall: { name: "Stone seat wall", feature: "seat_walls", most: 16 }, patio: { name: "Patio", feature: "patio_seating", most: 14 }, fire_pit: { name: "Fire pit", feature: "fire_pit", most: 6 } };
+  // From a point to something that stays or is built. A wall is as long as its half on each side.
+  function off(p, s) { return dist(p, s.half ? { x: clamp(p.x, s.x - s.half, s.x + s.half), y: s.y } : s); }
+
   // Where the design picture shows each plant, in feet of this yard. seen: boxes 0-1000 across, [top, left, bottom, right], read from the
   // picture once: {things: [{kind, name, box}], size}. A door is about 7 ft high, which gives the scale and the eye's height, and the
   // ground between the house and the sidewalk is stretched to the measured depth. null when the picture doesn't show enough.
@@ -76,35 +81,49 @@
     var size = seen && seen.size, W = size ? Number(size[0]) : 0, H = size ? Number(size[1]) : 0, things = seen && Array.isArray(seen.things) ? seen.things : [];
     if (!(W > 0 && H > 0)) { return null; }
     things = things.filter(function (t) { return t && Array.isArray(t.box) && t.box.length === 4 && t.box[2] > t.box[0] && t.box[3] > t.box[1]; }).map(function (t) {
-      return { kind: t.kind, name: t.name, top: t.box[0] / 1000 * H, bottom: t.box[2] / 1000 * H, x: (t.box[1] + t.box[3]) / 2000 * W, wide: (t.box[3] - t.box[1]) / 1000 * W }; });
+      return { kind: t.kind, name: t.name, ends: Array.isArray(t.ends) && t.ends.length === 2 ? [t.ends[0] / 1000 * H, t.ends[1] / 1000 * H] : null, top: t.box[0] / 1000 * H, bottom: t.box[2] / 1000 * H, x: (t.box[1] + t.box[3]) / 2000 * W, wide: (t.box[3] - t.box[1]) / 1000 * W }; });
     function one(kind) { return things.filter(function (t) { return t.kind === kind; }).sort(function (a, b) { return b.wide * (b.bottom - b.top) - a.wide * (a.bottom - a.top); })[0]; }
     var garage = one("garage_door"), door = one("front_door"), side = one("sidewalk"), curb = one("curb"), walk = one("walk"), ruler = garage || door;
-    if (!ruler || !side) { return null; }
-    var foot = ruler.bottom, perFt = (ruler.bottom - ruler.top) / 7, eye = foot - 5.2 * perFt, edge = side.top;
-    if (edge - foot < 0.03 * H) { return null; }
+    if (!ruler) { return null; }
+    var foot = ruler.bottom, perFt = (ruler.bottom - ruler.top) / 7, eye = foot - 5.2 * perFt;
+    // Plants can hide the sidewalk. Then a usual phone lens tells how far the house is, and so where the measured depth ends in the picture.
+    var far = 0.75 * Math.max(W, H) / perFt;
+    function row(feet) { return eye + (foot - eye) * far / Math.max(far - feet, far * 0.15); }
+    if (!side || side.top - foot < 0.03 * H) { side = { top: row(y.D), bottom: row(y.D + SIDEWALK), x: W / 2, wide: W, ends: null }; }
+    // A picture taken from the side has a slanting sidewalk: ends are the heights of its near edge at the box's left and right.
+    function near(x) { var e = side.ends; return e ? Math.max(foot + 0.02 * H, e[0] + (e[1] - e[0]) * clamp((x - side.x) / side.wide + 0.5, 0, 1)) : side.top; }
+    var edge = near(W / 2);
     function scale(row) { return perFt * (row - eye) / (foot - eye); }
     function across(x, row) { return (x - W / 2) / scale(row); }
-    function away(row) { row = clamp(row, foot, edge); return y.D * (1 / (foot - eye) - 1 / (row - eye)) / (1 / (foot - eye) - 1 / (edge - eye)); }
+    function away(row, x) { var end = near(x); row = clamp(row, foot, end); return y.D * (1 / (foot - eye) - 1 / (row - eye)) / (1 / (foot - eye) - 1 / (end - eye)); }
     var path = y.paving.filter(function (v) { return v.name === "Walk"; })[0], drive = y.paving.filter(function (v) { return v.name === "Driveway"; })[0];
     // Left and right are counted from the walk, else from the garage: both are in the picture and in the measurements.
     var shift = path && walk ? path.x + path.w / 2 - across(walk.x, clamp(walk.bottom, foot, edge)) : path && door ? path.x + path.w / 2 - across(door.x, Math.max(door.bottom, eye + (foot - eye) / 2))
       : drive && garage ? drive.x + drive.w / 2 - across(garage.x, garage.bottom) : y.W / 2;
     function spot(x, bottom, w) {
-      var row = Math.max(bottom, foot), out = { x: clamp(across(x, row) + shift, 0, y.W) }, end = curb && curb.top > side.bottom ? curb.top : side.bottom + (side.bottom - side.top) * 2;
-      if (row > (side.top + side.bottom) / 2 && y.strip) { out.y = y.D + SIDEWALK + y.strip * clamp((row - side.bottom) / (end - side.bottom), 0, 1) - w * 0.4; out.y = Math.max(out.y, y.D + SIDEWALK); out.strip = true; }
-      else { out.y = Math.max(0, away(row) - w * 0.4); }
+      var row = Math.max(bottom, foot), out = { x: across(x, row) + shift }, beyond = side.ends ? near(x) + (side.bottom - side.top) * 0.35 : side.bottom, end = curb && curb.top > beyond ? curb.top : beyond + (side.bottom - side.top) * 2;
+      if (row > (near(x) + beyond) / 2 && y.strip) { out.y = y.D + SIDEWALK + y.strip * clamp((row - beyond) / (end - beyond), 0, 1) - w * 0.4; out.y = Math.max(out.y, y.D + SIDEWALK); out.strip = true; }
+      else { out.y = Math.max(0, away(row, x) - w * 0.4); }
       return out;
     }
     var spots = plants.map(function (pl) {
       var tree = pl.look && pl.look.kind === "tree", w = pl.container === "seed" ? 2.5 : Number(pl.mature_width_ft) || 2, out = [];
       things.filter(function (t) { return t.kind === "plant" && t.name === pl.name; }).forEach(function (t) {
+        // Much taller than this plant gets: an old shrub that was taken for it.
+        var tall = pl.look && pl.look.height; if (tall && (t.bottom - t.top) / scale(Math.max(t.bottom, foot)) > tall * 1.8 + 1) { return; }
         // A drift of the same plant is one box: a spot for every plant that would stand in it.
         var n = tree ? 1 : clamp(Math.round(t.wide / scale(Math.max(t.bottom, foot)) / w), 1, 6);
         for (var i = 0; i < n; i += 1) { out.push(spot(t.x + t.wide * ((i + 0.5) / n - 0.5), t.bottom, tree ? 0 : w)); }
       });
-      return out;
+      // Next door, or on the other side of the driveway, where the form has no bed.
+      return out.filter(function (o) { var on = drive && o.x > drive.x + (drive.x ? 2 : -1) && o.x < drive.x + drive.w - (drive.x ? -1 : 2); return o.x > -2 && o.x < y.W + 2 && !on; }).map(function (o) { o.x = clamp(o.x, 0, y.W); return o; });
     });
-    return { spots: spots, rocks: things.filter(function (t) { return t.kind === "boulder"; }).map(function (t) { return spot(t.x, t.bottom, 1); }), found: spots.filter(function (l) { return l.length; }).length };
+    // What gets built takes ground too. Walls are drawn along the sidewalk, 1.5 ft deep.
+    var built = things.filter(function (t) { return BUILT[t.kind]; }).map(function (t) {
+      var most = BUILT[t.kind].most, wide = clamp(t.wide / scale(Math.max(t.bottom, foot)), 2, most), o = spot(t.x, t.bottom, t.kind === "seat_wall" ? 1.5 : wide);
+      return t.kind === "seat_wall" ? { kind: t.kind, x: o.x, y: o.y, w: 1.5, half: Math.max(0, wide / 2 - 0.75) } : { kind: t.kind, x: o.x, y: o.y, w: wide };
+    }).filter(function (o) { return o.y <= y.D && y.beds.some(function (b) { return !b.strip && o.x >= b.x - 1 && o.x <= b.x + b.w + 1; }); }).slice(0, 6);
+    return { spots: spots, built: built, rocks: things.filter(function (t) { return t.kind === "boulder"; }).map(function (t) { return spot(t.x, t.bottom, 1); }), found: spots.filter(function (l) { return l.length; }).length };
   }
 
   // Puts every plant in a bed. Largest first, in groups, never on top of each other: `apart` is the share of full width kept between centers.
@@ -113,7 +132,7 @@
     var left = function (o) { return Object.keys(o.short).reduce(function (n, k) { return n + o.short[k]; }, 0); };
     var best = null, small = y.sqft < 1500;                     // a large yard has room, and trying again takes longer there
     // With a picture, every spot in it is kept first, then only two and one of each kind, before leaving plants out.
-    var tries = shown ? [9, 2, 1].reduce(function (all, hold) { return all.concat((small ? [0.5, 1, 2, 4, 8] : [1, 4]).map(function (hug) { return [3, hold, hug]; }), [[-1, hold, 0]]); }, [])
+    var tries = shown ? [40, 2, 1].reduce(function (all, hold) { return all.concat((small ? [0.5, 1, 2, 4, 8] : [1, 4]).map(function (hug) { return [3, hold, hug]; }), [[-1, hold, 0]]); }, [])
       : (small ? [3, 6, 1.5, -1, 0] : [3, -1, 0]).map(function (pull) { return [pull, 0, 0]; });
     tries.some(function (t) {
       var out = arrange(y, plants, t[0], shown, t[1], t[2]);
@@ -136,12 +155,15 @@
       if (p.x - b.x < keep - 1e-6 || b.x + b.w - p.x < keep - 1e-6 || b.y + b.h - p.y < Math.min(keep, b.h / 2) - (b.strip ? GRID / 2 : 0) - 1e-6) { return false; }
       if (b.strip && (r.tree || r.h > 3 || p.y - b.y < Math.min(keep, b.h / 2) - GRID / 2 - 1e-6)) { return false; }      // low plants only: drivers have to see over them
       if (!b.strip && p.y < (r.tree ? Math.min(r.w / 2, y.D / 2) : Math.max(r.w / 2, HOUSE_GAP)) - 1e-6) { return false; }
-      if (y.spots.some(function (s) { return dist(p, s) < s.w / 2 + (r.tree ? 2 : r.w * edge) - 1e-6; })) { return false; }
+      if (y.spots.some(function (s) { return off(p, s) < s.w / 2 + (r.tree ? 2 : r.w * edge) - 1e-6; })) { return false; }
       return placed.every(function (q) {
         if (q.tree !== r.tree) { return dist(p, q) >= 1.5 + (q.tree ? r.w : q.w) / 2 - 1e-6; }        // small plants grow under a tree, clear of the trunk
         return dist(p, q) >= (q.w + r.w) / 2 * apart - 1e-6;
       });
     }
+    // Which side of the walk: a kind that the picture has on one side stays there while there is room.
+    var middle = y.paving.filter(function (v) { return v.name === "Walk"; })[0];
+    function side(p) { return !middle || p.y > y.D ? 0 : p.x < middle.x + middle.w / 2 ? 1 : 2; }
     // How many neighbors and edges a plant would just touch there: snug spots leave more room for the others.
     function touching(p, r) {
       var b = y.beds[p.bed], n = [p.x - b.x, b.x + b.w - p.x, p.y - b.y, b.y + b.h - p.y].filter(function (e) { return e < r.w / 2 + 0.5; }).length;
@@ -150,13 +172,14 @@
     rows.sort(function (a, b) { return (b.tree - a.tree) || (b.w - a.w) || (a.key - b.key); });
     // The picture comes first: one plant at every spot where it shows that plant, trees before the rest.
     if (shown) {
-      rows.forEach(function (r) {
-        (shown.spots[r.key] || []).slice(0, Math.min(r.n, hold)).forEach(function (t) {
+      // Every kind gets its first spot before any kind gets its second.
+      for (var turn = 0; turn < Math.min(hold, 40); turn += 1) { rows.forEach(function (r) {
+        (turn < r.n ? (shown.spots[r.key] || []).slice(turn, turn + 1) : []).forEach(function (t) {
           var best = null, low = r.tree ? 1e9 : Math.max(4, r.w);       // farther away it wouldn't be that spot anymore
           points.forEach(function (p) { var d = dist(p, t); if (d < low - 1e-9 && !!y.beds[p.bed].strip === !!t.strip && free(p, r, 0.4, 1)) { low = d; best = p; } });
           if (best) { placed.push({ x: best.x, y: best.y, w: r.w, key: r.key, tree: r.tree, bed: best.bed, shown: true }); }
         });
-      });
+      }); }
     }
     // First at full spacing inside the beds. What's left may lean over an edge or touch a neighbor early, down to 85% of the spacing.
     [[0.5, 1], [0.4, 0.92], [0.3, 0.85]].forEach(function (pass) {
@@ -172,7 +195,7 @@
             var s = 1.2 * Math.abs(p.y - (goal.strip && y.strip ? y.D + SIDEWALK + y.strip / 2 : goal.y * y.D));
             if (r.tree) { s += 1.5 * Math.max(0, r.w / 2 - p.x, r.w / 2 - (y.W - p.x)); }            // its crown stays over your own yard
             if (near) { s += 0.6 * Math.max(0, near.x - p.x, p.x - near.x - near.w); }
-            if (mine && pull > 0) { s = Math.min.apply(null, mine.map(function (q) { return dist(p, q); })) - touching(p, r) * hug; }      // the rest of a kind stays close to where the picture has it
+            if (mine && pull > 0) { s = Math.min.apply(null, mine.map(function (q) { return dist(p, q) + (side(p) === side(q) ? 0 : 6); })) - touching(p, r) * hug; }      // the rest of a kind stays close to where the picture has it
             else if (pull <= 0) { s = p.y - y.beds[p.bed].y + 0.35 * (p.x - y.beds[p.bed].x) + 40 * p.bed; }
             else if (group.length) { s = pull * Math.min.apply(null, group.map(function (q) { return dist(p, q); })) + 0.3 * s; }
             else if (others.length) { s -= 0.8 * Math.min(12, Math.min.apply(null, others.map(function (q) { return dist(p, q); }))); }
@@ -208,7 +231,7 @@
 
   // What the plan says is on the ground, for the texture. Only a picture: nothing is worked out from it.
   function says(p) { var a = p.analysis || {}; return (a.materials || []).concat(((p.shopping || {}).materials || []).map(function (m) { return m.item; }), (a.zones || []).map(function (z) { return z.design; })).join(". ").toLowerCase(); }
-  function bedGround(t) { return /mulch|wood chip|bark/.test(t) ? "mulch" : /(dark|black|charcoal|gray|grey)[^.,]{0,20}(gravel|rock|stone)/.test(t) ? "dark" : /gravel|pebble|river rock/.test(t) ? "gravel" : /decomposed granite/.test(t) ? "granite" : "mulch"; }
+  function bedGround(t) { t = t.replace(/(gravel|granite|rock|stone) mulch/g, "$1"); return /mulch|wood chip|bark/.test(t) ? "mulch" : /(dark|black|charcoal|gray|grey)[^.,]{0,20}(gravel|rock|stone)/.test(t) ? "dark" : /gravel|pebble|river rock/.test(t) ? "gravel" : /decomposed granite/.test(t) ? "granite" : "mulch"; }
   function walkGround(t, asked) { return !asked ? "concrete" : /flagstone|natural stone/.test(t) ? "stone" : /stepping|stepper/.test(t) ? "stepping" : /paver/.test(t) ? "paver" : /decomposed granite/.test(t) ? "granite" : /gravel/.test(t) ? "gravel" : "concrete"; }
   var GROUND_NAMES = { mulch: "Bark mulch", dark: "Dark gravel", gravel: "Gravel", granite: "Decomposed granite", concrete: "Concrete", stone: "Flagstone", paver: "Pavers", stepping: "Stepping stones" };
   function has(p, feature) { return ((p.prefs || {}).features || []).indexOf(feature) >= 0 && ((p.estimate || {}).features_out || []).indexOf(feature) < 0; }
@@ -223,7 +246,7 @@
         var best = null, room = 0;
         y.beds.forEach(function (b) { for (var x = b.x + 1; x <= b.x + b.w - 1; x += 0.5) { for (var v = b.y + 1.5; v <= b.y + b.h - 1; v += 0.5) {
           var at = { x: x, y: v }, free = Math.min(x - b.x, b.x + b.w - x, b.y + b.h - v);
-          placed.forEach(function (q) { free = Math.min(free, dist(at, q) - (q.tree ? 1 : q.w / 2)); }); y.spots.forEach(function (s) { free = Math.min(free, dist(at, s) - s.w / 2); }); out.boulders.forEach(function (o) { free = Math.min(free, dist(at, o) - (rocks.length ? o.w / 2 : 5)); });
+          placed.forEach(function (q) { free = Math.min(free, dist(at, q) - (q.tree ? 1 : q.w / 2)); }); y.spots.forEach(function (s) { free = Math.min(free, off(at, s) - s.w / 2); }); out.boulders.forEach(function (o) { free = Math.min(free, dist(at, o) - (rocks.length ? o.w / 2 : 5)); });
           if (rocks.length) { if (free >= 0.8) { free = Math.min(free, 1.5); var near = 100 - dist(at, rocks[n]); if (near > room) { room = near; best = at; at.w = free * 2; } } }      // where the picture has one
           else if (free > room) { room = free; best = at; at.w = Math.min(3, room * 2); }
         } } });
@@ -277,7 +300,7 @@
       var best = null, low = 4;                       // the nearest gap between the plants
       y.beds.forEach(function (b) { if (!!b.strip !== !!o.strip) { return; } for (var x = b.x + 0.75; x <= b.x + b.w - 0.75; x += 0.5) { for (var v = b.y + 0.75; v <= b.y + b.h - 0.75; v += 0.5) {
         var at = { x: x, y: v }, d = dist(at, o);
-        if (d < low && placed.every(function (q) { return dist(at, q) >= (q.tree ? 1.5 : q.w * 0.3 + 0.9); }) && sown.every(function (q) { return dist(at, q) >= 2; })) { low = d; best = at; }
+        if (d < low && y.spots.every(function (s) { return off(at, s) >= s.w / 2 + 0.5; }) && placed.every(function (q) { return dist(at, q) >= (q.tree ? 1.5 : q.w * 0.3 + 0.9); }) && sown.every(function (q) { return dist(at, q) >= 2; })) { low = d; best = at; }
       } } });
       if (best) { sown.push({ x: best.x, y: best.y, key: i, w: 2 }); }
     }); } }); }
@@ -293,6 +316,11 @@
       if (o.sown) { over += '<g transform="translate(' + ft(cx) + " " + ft(foot) + ") scale(" + (Math.round(k * 1000) / 1000) + ')">' + drawn[q.key].markup + "</g>"; if (!sown.slice(0, sown.indexOf(q)).some(function (v) { return v.key === q.key && dist(v, q) < 4; })) { tags.push([cx, foot - k * drawn[q.key].height * 0.35, String(q.key + 1), q.w * S]); } return; }
       if (o.rock) { over += '<g transform="translate(' + ft(cx) + " " + ft(foot) + ')">' + Pics.boulder(Pics.dice("rock" + n), q.w * S) + "</g>"; return; }
       if (o.spot) {
+        if (BUILT[q.kind]) {
+          var bw = (q.w + 2 * (q.half || 0)) * S, at = '<g transform="translate(' + ft(cx) + " " + ft(Y + q.y * S) + ')">';
+          over += at + (q.kind === "seat_wall" ? Pics.wall(bw, q.w * S) : q.kind === "fountain" ? Pics.fountain(bw) : '<ellipse rx="' + ft(bw / 2) + '" ry="' + ft(bw * 0.42) + '" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>' + (q.kind === "fire_pit" ? '<ellipse rx="' + ft(bw / 4) + '" ry="' + ft(bw * 0.2) + '" fill="#3B332C" stroke="#8B8B85" stroke-width="3"/>' : "")) + "</g>";
+          return;
+        }
         if (q.kind === "flat") { over += '<ellipse cx="' + ft(cx) + '" cy="' + ft(Y + q.y * S) + '" rx="' + ft(q.w * S / 2) + '" ry="' + ft(q.w * S * 0.42) + '" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>'; tags.push([cx, Y + q.y * S + 4, "stays"]); return; }
         var old = q.kind === "tree", keep = Pics.plant({ kind: old ? "tree" : "shrub", leaf: "green" }, "stays"), big = old ? 5 * S / 100 : k;
         over += '<g opacity="0.62" transform="translate(' + ft(cx) + " " + ft(foot) + ") scale(" + (Math.round(big * 1000) / 1000) + ')">' + keep.markup + "</g>"; tags.push([cx, foot - big * (old ? 64 : 34), "stays"]); return;
@@ -311,8 +339,14 @@
       add("text", at, text);
     }
     // Numbers that would cover each other move down a little.
+    function badge(g) { return g[2] === "stays" ? 12 : clamp(g[3] * 0.24, 6.5, 12); }
     tags.sort(function (a, b) { return a[1] - b[1]; }).forEach(function (g, i) {
-      tags.slice(0, i).forEach(function (o) { if (Math.abs(o[0] - g[0]) < 22 && Math.abs(o[1] - g[1]) < 22) { g[1] = o[1] + 23; } });
+      var before = tags.slice(0, i), clear = function (x, v) { return before.every(function (o) { return Math.sqrt((o[0] - x) * (o[0] - x) + (o[1] - v) * (o[1] - v)) >= badge(o) + badge(g); }); }, step = 6;
+      for (var turn = 0; turn < 40 && !clear(g[0], g[1]); turn += 1) {
+        var tries = [[0, 1], [1, 0], [-1, 0], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].map(function (d) { var far = step * (1 + Math.floor(turn / 2)); return [g[0] + d[0] * far, g[1] + d[1] * far]; });
+        var hit = tries.filter(function (t2) { return clear(t2[0], t2[1]) && t2[0] > X && t2[0] < X + 760 && (g[1] > H ? t2[1] > H : t2[1] < H - 4); })[0];
+        if (hit) { g[0] = hit[0]; g[1] = hit[1]; }
+      }
     });
     tags.forEach(function (g) {
       if (g[2] === "stays") { words(g[0], g[1], "stays", 13, false, true); return; }
@@ -362,6 +396,10 @@
     rect(0, y.D, y.W, y.strip ? SIDEWALK : 26 / S, "#DEDEDA"); words(X + y.W * S / 2, H + (y.strip ? SIDEWALK * S / 2 + 4 : 18), "Sidewalk");
     if (y.strip) { y.paving.forEach(function (p) { if (p.name === "Driveway") { rect(p.x, y.D + SIDEWALK, p.w, y.strip, "#DEDEDA"); } }); }
     y.spots.forEach(function (s) {
+      if (BUILT[s.kind]) {
+        var long = (s.w + 2 * (s.half || 0)) * S; add("rect", { x: X + s.x * S - long / 2, y: Y + (s.y - s.w / 2) * S, width: long, height: s.w * S, rx: s.half ? 2 : s.w * S / 2, fill: "#CFC7B6", stroke: "#6E5B45", "stroke-width": 1.5 });
+        words(X + s.x * S, Y + (s.half ? s.y - s.w / 2 : s.y) * S + (s.half ? -4 : 4), BUILT[s.kind].name.replace("Stone s", "S"), 11); return;
+      }
       add("circle", { cx: X + s.x * S, cy: Y + s.y * S, r: s.w * S / 2, fill: "#fff", stroke: "#4D7A52", "stroke-width": 2, "stroke-dasharray": "5 4" });
       if (s.w * S >= 34) { words(X + s.x * S, Y + s.y * S + 4, "stays", 11); }
     });
@@ -417,7 +455,8 @@
   function panel(title) { var b = el("section", null, "pm-panel"); b.appendChild(el("h3", title)); return b; }
   // The map with its legends, then the dig plan: the same spots as plain circles with their distances.
   function show(box, m, p) {
-    var plants = p.shopping.plants, y = yard(m), shown = fromPicture(y, plants, p.seen), out = place(y, plants, shown), color = colors(plants), count = {}, sheet = el("div", null, "pm-sheet"), scroll = el("div", null, "pm-scroll"), side = el("div", null, "pm-side");
+    var plants = p.shopping.plants, y = yard(m), shown = fromPicture(y, plants, p.seen), built = ((shown || {}).built || []).filter(function (o) { return has(p, BUILT[o.kind].feature); }), out = null, color = colors(plants), count = {}, sheet = el("div", null, "pm-sheet"), scroll = el("div", null, "pm-scroll"), side = el("div", null, "pm-side");
+    y.spots = y.spots.concat(built); out = place(y, plants, shown);
     var list = el("ul", null, "pm-legend"), a = panel("Plants"), b = panel("Ground and features"), kinds = el("ul", null, "pm-legend"), dig = el("details", null, "pg-more pm-dig"), table = el("table", null, "pl-table"), body = el("tbody");
     var more = extras(y, out.placed, p, shown), pic = picture(y, plants, out.placed, p, more, shown);
     out.placed.forEach(function (q) { count[q.key] = (count[q.key] || 0) + 1; });
@@ -437,10 +476,20 @@
     function row(node, name, note) { var li = el("li"), txt = el("div"); li.appendChild(node); txt.appendChild(el("strong", name)); if (note) { txt.appendChild(el("span", note)); } li.appendChild(txt); kinds.appendChild(li); }
     row(groundSwatch(pic.bed), GROUND_NAMES[pic.bed], "In the beds");
     if (pic.path) { row(groundSwatch(pic.walk), GROUND_NAMES[pic.walk], "Walk"); }
+    // The shopping list can have a second ground. The map doesn't know where it goes, so it says so.
+    [["granite", /decomposed granite/], ["gravel", /gravel|pebble|river rock/]].forEach(function (g) {
+      var listed = ((p.shopping || {}).materials || []).some(function (m) { return g[1].test(String(m.item).toLowerCase()); });
+      if (listed && pic.bed !== g[0] && pic.walk !== g[0] && !(g[0] === "gravel" && pic.bed === "dark")) { row(groundSwatch(g[0]), GROUND_NAMES[g[0]], "In your plan, but not drawn. The design picture shows where."); }
+    });
     if (pic.drive) { row(groundSwatch("concrete"), "Concrete", "Driveway and sidewalk"); }
     if (y.lawn) { row(groundSwatch("lawn"), "Lawn", "Stays"); }
     if (more.boulders.length) { row(swatch('<g transform="translate(45 38)">' + window.YardVizPics.boulder(window.YardVizPics.dice("rock"), 60) + "</g>", "0 0 90 44"), "Boulder × " + more.boulders.length, shown && shown.rocks.length ? "Close to where the picture has them" + (/boulder/.test(says(p)) ? "" : ", but not on your shopping list") : "Suggested spots, where there is room"); }
     if (more.lights.length) { row(swatch('<g transform="translate(45 42) scale(0.4)">' + window.YardVizPics.light() + "</g>", "0 0 90 44"), "Path light × " + more.lights.length, "Suggested spots, beside the walk"); }
+    Object.keys(BUILT).forEach(function (k) {
+      if (!has(p, BUILT[k].feature)) { return; }
+      var n = built.filter(function (o) { return o.kind === k; }).length, P = window.YardVizPics;
+      row(swatch('<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't place it here. Leave room for it.");
+    });
     b.appendChild(kinds); side.appendChild(a); side.appendChild(b); var left = el("div"), notes = panel("Good to know"), checks = el("ul", null, "pm-checks"), lab = (p.prefs && p.prefs.labels) || {};
     [out.placed.length + " plants for about " + y.sqft.toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are drawn full grown. Gaps between young plants are normal for the first years.",
       "Set the pots out and look from the street before you dig."].forEach(function (t2) { checks.appendChild(el("li", t2)); });
