@@ -54,10 +54,12 @@ def test_the_parts_reach_the_least_a_job_costs(sqft):
     for k in ("low", "high"):
         assert abs(sum(p[k] for p in parts) - total[k]) <= 500 * len(parts)
         assert sum(p[k] for p in parts) >= dict(low=3000, high=5000)[k]
+    assert all(p["low"] <= p["high"] for p in parts)
 
 
 def test_a_small_front_yard_is_not_offered_a_wall_or_a_fountain():
     small, big = {"prefill": {"sqft_high": 200}}, {"prefill": {"sqft_high": 500}}
     cases = [("fountain", "front", small, None), ("seat_walls", "front", small, None), ("fountain", "back", small, None), ("fountain", "front", big, None),
-             ("fountain", "front", {}, None), ("fountain", "front", small, None, True), ("fountain", "front", small, {"features": ["fountain"]})]
-    assert why_not(cases) == ["photo", "photo", "", "", "", "", ""]
+             ("fountain", "front", {}, None), ("fountain", "front", small, None, True), ("fountain", "front", small, {"features": ["fountain"], "sqft": 200}),
+             ("fountain", "front", small, {"features": ["fountain"], "sqft": 420}), ("fountain", "front", small, {"features": ["fountain"], "sqft": 420}, True)]
+    assert why_not(cases) == ["photo", "photo", "", "", "", "", "", "photo", ""]
