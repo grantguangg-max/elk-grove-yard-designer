@@ -418,6 +418,6 @@ def full_plan(design):
         "after_url": _presign(design["design_key"]),
         "download_before": _presign(before, f"yardviz-{stamp}-before.jpg"),
         "download_after": _presign(design["design_key"], f"yardviz-{stamp}-design.jpg"),
-        "shopping": shop,
+        "shopping": {**shop, "plants": [{**p, "look": plant_facts.drawing(p.get("name"))} for p in shop.get("plants") or []]},
         "rebate": rebate(design, shop),
     }
