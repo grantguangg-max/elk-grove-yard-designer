@@ -75,7 +75,12 @@ def test_a_picture_that_says_too_little_changes_nothing():
     none = node(f"""var p = {p}, y = M.yard(p.yard), no = [null, undefined, {{}}, {{ size: [1126, 844], things: [] }}, {{ size: [0, 0], things: p.seen.things }},
       {{ size: [1126, 844], things: p.seen.things.filter(function (t) {{ return t.kind !== "sidewalk"; }}) }}, {{ size: [1126, 844], things: [null, {{ box: "x" }}] }}];
       console.log(JSON.stringify(no.map(function (s) {{ return M.fromPicture(y, p.shopping.plants, s); }})));""")
-    assert none == [None] * 7
+    assert none[:5] == [None] * 5 and none[6] is None
+    # Plants can hide the sidewalk: a usual phone lens stands in, and the spots come out close to the same
+    seen = node(f"var p = {p}, y = M.yard(p.yard); console.log(JSON.stringify(M.fromPicture(y, p.shopping.plants, p.seen)));")
+    for a, b in zip(seen["spots"], none[5]["spots"]):
+        for s, t in zip(a, b):
+            assert abs(s["x"] - t["x"]) < 1.5 and (s.get("strip") or abs(s["y"] - t["y"]) < 2)
 
 
 @needs_node
@@ -86,6 +91,53 @@ def test_the_strip_by_the_street_counts_as_bed_without_the_driveway():
     assert strip["strip"] and (strip["x"], strip["w"], strip["h"]) == (18, 30, 3) and strip["y"] == 25
     said = node("console.log(JSON.stringify(%s.map(M.problem)));" % json.dumps([m, {**m, "strip": {"depth": 0.5}}, {**m, "strip": {"depth": 50}}, {k: v for k, v in m.items() if k != "strip"}]))
     assert said[0] == said[3] == "" and said[1] and said[2]          # measurements saved before v29.9 have no strip
+
+
+def _map(things, plants, measured=None, extra=""):
+    m = measured or {"width": 48, "depth": 26, "drive": {"side": "right", "width": 17}, "walk": {"on": True, "left": 20, "width": 4}, "lawn": {"width": 0}, "strip": {"depth": 0}, "spots": []}
+    doors = [["garage_door", [389, 594, 574, 878]], ["walk", [555, 396, 629, 508]]]
+    seen = {"size": [1126, 844], "things": [{"kind": t[0], "box": t[1], **(t[2] if len(t) > 2 else {})} for t in doors + things]}
+    return node(f"var y = M.yard({json.dumps(m)}), plants = {json.dumps(plants)}, s = M.fromPicture(y, plants, {json.dumps(seen)}); {extra}"
+                "y.spots = y.spots.concat(s.built); console.log(JSON.stringify({ s: s, out: M.place(y, plants, s) }));")
+
+
+SHRUB = {"name": "Sage", "quantity": 3, "mature_width_ft": 5, "look": {"kind": "shrub", "height": 4}, "container": "1 gallon", "where": ""}
+
+
+@needs_node
+def test_old_shrubs_and_boxes_past_the_driveway_are_left_out():
+    walk = ["sidewalk", [807, 0, 999, 993]]
+    ok, tall, beyond = ([["plant", b, {"name": "Sage"}]] for b in ([600, 100, 680, 200], [300, 100, 590, 200], [600, 900, 680, 990]))
+    assert [len(_map([walk, *t], [SHRUB])["s"]["spots"][0]) for t in (ok, tall, beyond)] == [1, 0, 0]
+
+
+@needs_node
+def test_a_slanting_sidewalk_is_followed():
+    box = ["plant", [640, 0, 720, 100], {"name": "Sage"}]
+    flat = _map([["sidewalk", [807, 0, 999, 1000]], box], [SHRUB])["s"]["spots"][0][0]
+    slant = _map([["sidewalk", [730, 0, 999, 1000], {"ends": [730, 830]}], box], [SHRUB])["s"]["spots"][0][0]
+    assert slant["y"] > flat["y"] + 1
+
+
+@needs_node
+def test_a_fountain_and_a_wall_take_ground():
+    got = _map([["sidewalk", [807, 0, 999, 1000]], ["fountain", [590, 200, 680, 290]], ["seat_wall", [690, 100, 740, 240]]], [{**SHRUB, "quantity": 8}])
+    built = {b["kind"]: b for b in got["s"]["built"]}
+    assert set(built) == {"fountain", "seat_wall"} and 2 <= built["fountain"]["w"] <= 6
+    for q in got["out"]["placed"]:
+        for b in built.values():
+            half = b.get("half", 0)
+            assert ((q["x"] - min(max(q["x"], b["x"] - half), b["x"] + half)) ** 2 + (q["y"] - b["y"]) ** 2) ** 0.5 >= b["w"] / 2
+
+
+def test_the_question_says_how_a_plant_looks_and_answers_may_repeat_it():
+    asked = map_spots.question(["Toyon", "Odd plant"])
+    assert "Toyon (a " in asked and "Odd plant." in asked
+    box = [100, 200, 300, 400]
+    raw = [{"kind": "plant", "name": "Toyon (a dark-leaved shrub)", "box_2d": box}, {"kind": "sidewalk", "box_2d": [600, 0, 800, 1000], "ends": [610, 700]},
+           {"kind": "sidewalk", "box_2d": [600, 0, 800, 1000], "ends": [10, 700]}]
+    assert map_spots.clean(raw, ["Toyon"]) == [{"kind": "plant", "box": box, "name": "Toyon"}, {"kind": "sidewalk", "box": [600, 0, 800, 1000], "ends": [610, 700]},
+                                               {"kind": "sidewalk", "box": [600, 0, 800, 1000]}]
 
 
 def test_only_sound_boxes_of_this_designs_plants_are_kept():

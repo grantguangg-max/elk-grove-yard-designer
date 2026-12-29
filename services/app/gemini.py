@@ -161,7 +161,7 @@ THINKING_LEVELS = [l.strip() for l in os.environ.get("SEGMENT_THINKING", "low,mi
 _thinking = {"level": None}
 
 
-def segment_yard(photo, timeout=22, prompt=SEGMENT_PROMPT, schema=None):
+def segment_yard(photo, timeout=22, prompt=SEGMENT_PROMPT, schema=None, extra_images=()):
     """Ask Gemini which parts of the photo are replantable yard. Returns its raw list."""
     model = os.environ.get("SEGMENT_MODEL", "gemini-3.8-flash")
     levels = [_thinking["level"]] if _thinking["level"] else THINKING_LEVELS
@@ -170,7 +170,7 @@ def segment_yard(photo, timeout=22, prompt=SEGMENT_PROMPT, schema=None):
         config = {"responseMimeType": "application/json", "responseSchema": schema or SEGMENT_SCHEMA, "temperature": 0.2}
         if level:
             config["thinkingConfig"] = {"thinkingLevel": level}
-        body = {"contents": [{"role": "user", "parts": [_jpeg_part(photo), {"text": prompt}]}],
+        body = {"contents": [{"role": "user", "parts": [_jpeg_part(photo), *(_jpeg_part(i) for i in extra_images), {"text": prompt}]}],
                 "generationConfig": config}
         try:
             result = _post(model, body, timeout, api=API_BETA)

@@ -188,5 +188,17 @@
     while (box.firstChild.firstChild) { node.appendChild(box.firstChild.firstChild); }
     return node;
   }
-  window.YardVizPics = { plant: plant, boulder: boulder, light: light, ground: ground, paving: paving, stepping: stepping, house: house, put: put, dice: dice };
+  // A low stone wall seen a little from above, and a round stone fountain. Both centered on 0,0.
+  function wall(long, deep) {
+    var out = '<ellipse cy="' + n1(deep * 0.8) + '" rx="' + n1(long * 0.52) + '" ry="' + n1(deep * 0.45) + '" fill="#1B130B" opacity="0.25"/><rect x="' + n1(-long / 2) + '" y="' + n1(-deep / 2) + '" width="' + n1(long) + '" height="' + n1(deep * 1.25) + '" rx="2" fill="#8C7B66"/>', R = dice("wall"), x = -long / 2, w;
+    while (x < long / 2 - 1) { w = Math.min(long / 2 - x, deep * R(0.8, 1.5)); out += '<rect x="' + n1(x + 0.6) + '" y="' + n1(deep * 0.12) + '" width="' + n1(Math.max(0.5, w - 1.2)) + '" height="' + n1(deep * 0.55) + '" rx="1.5" fill="' + shade("#B9A78F", R(-0.18, 0.15)) + '"/>'; x += w; }
+    return out + '<rect x="' + n1(-long / 2 - 1) + '" y="' + n1(-deep / 2 - 1) + '" width="' + n1(long + 2) + '" height="' + n1(deep * 0.6) + '" rx="2" fill="#DCCFB8" stroke="#8C7B66"/>';
+  }
+  function fountain(wide) {
+    var r = wide / 2;
+    return [[1, 0.1, "#1B130B", 0.3], [1, 0, "#A79B88", 1], [0.86, -0.05, "#6FA9C4", 1], [0.5, -0.16, "#B9AD9A", 1], [0.4, -0.2, "#9CCBE0", 1]].map(function (e) { return '<ellipse cy="' + n1(r * e[1]) + '" rx="' + n1(r * e[0]) + '" ry="' + n1(r * e[0] * 0.55) + '" fill="' + e[2] + '" opacity="' + e[3] + '"/>'; }).join("") +
+      '<path d="M0 ' + n1(-r * 0.2) + "V" + n1(-r * 0.75) + "M0 " + n1(-r * 0.75) + "Q" + n1(-r * 0.25) + " " + n1(-r * 0.8) + " " + n1(-r * 0.28) + " " + n1(-r * 0.25) + "M0 " + n1(-r * 0.75) + "Q" + n1(r * 0.25) + " " + n1(-r * 0.8) + " " + n1(r * 0.28) + " " + n1(-r * 0.25) + '" fill="none" stroke="#E8F5FB" stroke-width="' + n1(Math.max(1, r * 0.07)) + '" stroke-linecap="round"/>';
+  }
+
+  window.YardVizPics = { wall: wall, fountain: fountain, plant: plant, boulder: boulder, light: light, ground: ground, paving: paving, stepping: stepping, house: house, put: put, dice: dice };
 })();

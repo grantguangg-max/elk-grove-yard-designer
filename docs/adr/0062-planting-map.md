@@ -40,7 +40,7 @@ front"), the sample's made-up measurements put the walk 9 ft from the driveway i
 sage is, wasn't on the map at all.
 
 - When a Pass holder has typed measurements, the small model that outlines yards looks at the finished picture once and boxes each plant, the doors, the
-  walk, the sidewalk, the curb and boulders (`services/app/map_spots.py`). The boxes are saved with the design. It should cost well under a cent; at most
+  walk, the sidewalk, the curb and boulders (`services/app/map_spots.py`). The boxes are saved with the design. It costs under a cent; at most
   10 a day for a person and 100 a day in total. If it fails or the quota is used, the map goes by the plan's words, as before.
 - `fromPicture()` in `web/plantmap.js` turns a box into a place: a door is about 7 ft high, which gives the scale and the eye's height; the ground between
   the house and the sidewalk is stretched to the measured depth; left and right are counted from the walk or the garage. The typed measurements still set every distance.
@@ -50,4 +50,19 @@ sage is, wasn't on the map at all.
 
 What still can't match: the list fills the beds at full-grown size, so the map has more and larger plants than a picture of a young garden; the house is a
 stand-in; walks and beds are straight; plants the picture shows but the list doesn't have aren't on the map. A photo taken from the side makes left and right
-less exact. The sample's boxes were marked by hand. The model's own boxes haven't been checked on a real design yet.
+less exact. The sample's boxes were marked by hand.
+
+### First test on real designs, and what it changed
+
+Four of Grant's saved front yards, 4 looks, 1.53 cents (about 0.4 cents a look; Google's price doubles on January 1). Of 51 plant boxes 42 were right, 7 wrong
+and 2 unclear, and some kinds in the picture were missed. One yard didn't use its picture at all, because plants hid the sidewalk. Since then:
+
+- The model gets the photo from before as well, so it can tell an old shrub from a new plant and find a hidden sidewalk. Each plant on the list comes with a few
+  words on how it looks, because the model doesn't know every cultivar by name.
+- Without a sidewalk box, the curb gives the distance to the house, and without a curb a usual phone lens does. That is rougher: on the sample yard plants came out
+  up to about 5 ft off with the lens alone, about 1 ft with the curb.
+- A photo from the side has a slanting sidewalk, so the model gives the height of its edge at both ends.
+- Boxes much taller than the plant gets, and boxes on or past the driveway, are left out. A plant without room at its spot stays on its side of the walk.
+- A fountain, seat walls, a patio and a fire pit that the design has are drawn where the picture has them and take ground from the plants. If one can't be
+  placed, or the list has a second ground such as decomposed granite, the legend says so.
+- Number tags look for a free spot in any direction and don't slide onto the sidewalk.
