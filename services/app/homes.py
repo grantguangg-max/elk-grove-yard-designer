@@ -230,6 +230,7 @@ def later(home_id):
 
 def adopt(user, designs):
     """Designs made as a guest join the account's home when it's saved (ADR-0017)."""
+    designs = [d for d in designs or [] if not (d.get("prefs") or {}).get("not_home")]      # ADR-0070
     if not designs:
         return
     home_id = ensure(user)

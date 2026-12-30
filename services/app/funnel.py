@@ -30,6 +30,8 @@ EXTRAS = [
     ("match_used", "Matched a connected area"),
     ("plant_change", "Changed plants on a design"),
     ("photo_two_areas", "Photo showed two areas (corner lot)"),
+    ("photo_not_home", "Photo wasn't a home yard, asked first"),
+    ("not_home_design", "Continued with a photo that isn't a home yard"),
     ("view_added", "Added a second view of an area"),
     ("home_plan", "Opened the whole-home plan"),
     ("home_quote", "Asked for whole-home quotes"),

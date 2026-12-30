@@ -6,7 +6,7 @@ Order, cheapest first, each step able to stop:
   3. Claude Haiku looks at the photo (~$0.003): is it a yard, how much of the
      frame is yard, light/framing, front or back, sun, size estimate, things
      worth keeping, and privacy flags (people, house number, license plate).
-The pass/warn/reject rules are in code (decide()), not left to the model.
+The pass/warn/ask/reject rules are in code (decide()), not left to the model.
 look() fingerprints the photo so a second photo of the same spot can be told
 apart from a new view of the yard (ADR-0021).
 """
@@ -76,6 +76,7 @@ SYSTEM = (
 
 QUESTION = """Look at this photo and return one JSON object with exactly these keys:
 "is_yard": true if it shows the outdoor yard, garden or landscaped area of a home; false otherwise.
+"other_ground": when is_yard is false: true only if the photo was taken outdoors, from the ground, and clearly shows ground that could be planted (lawn, planting beds, bare soil or gravel), such as the entrance or courtyard of a workplace, school, shop or apartment building. false for indoor photos, a person, animal or object up close, a roof or balcony, a street or parking lot that is all paving, and a screenshot, drawing or document. When it is true, answer all the other questions for that ground, and for the building beside it as if it were the house. When is_yard is true: false.
 "yard_fraction": number 0-1, share of the image that shows ground-level yard or garden area that could be landscaped.
 "area_guess": "front", "back", "side" (a narrow side yard between the house and a fence) or "unsure".
 "lighting": "good", "dim" or "harsh".
@@ -169,20 +170,24 @@ def feature_ideas(answer, area, high):
 
 
 def decide(answer):
-    """Turn the model's observations into pass / warn / reject, with messages."""
+    """Turn the model's observations into pass / warn / ask / reject, with messages."""
     def num(key, default=0.0):
         try:
             return float(answer.get(key, default))
         except (TypeError, ValueError):
             return default
 
-    if not answer.get("is_yard"):
+    # ADR-0070: outdoor ground that isn't a home's yard gets a question instead of a no.
+    not_home = not answer.get("is_yard") and answer.get("other_ground") is True
+    if not answer.get("is_yard") and not not_home:
         reason = str(answer.get("reason_if_not") or "")[:200]
         return {"verdict": "reject", "message": (
             "This photo doesn't look like a yard. " + reason +
             " Please upload a photo of your front or back yard.").replace("  ", " ").strip()}
-    if num("yard_fraction", 1) < (MIN_SIDE_FRACTION if answer.get("area_guess") == "side" else MIN_YARD_FRACTION):
+    if num("yard_fraction", 0 if not_home else 1) < (MIN_SIDE_FRACTION if answer.get("area_guess") == "side" else MIN_YARD_FRACTION):
         return {"verdict": "reject", "message": (
+            "Only a small part of this photo shows ground we could plant. Please try another photo, with the lawn or "
+            "planting beds filling most of the frame." if not_home else
             "Only a small part of this photo shows the yard. Step back or turn so the yard fills "
             "most of the frame, then try again.")}
 
@@ -215,7 +220,8 @@ def decide(answer):
     seen = answer.get("yard_facts") if isinstance(answer.get("yard_facts"), dict) else {}
     things = answer.get("built_things") if isinstance(answer.get("built_things"), list) else []
     return {
-        "verdict": "warn" if warnings or privacy else "ok",
+        "verdict": "ask" if not_home else "warn" if warnings or privacy else "ok",
+        **({"not_home": True} if not_home else {}),
         # v27: named here, before anything is drawn, because a later look at the picture never noticed two lost raised beds.
         "built": [str(x).strip()[:60] for x in things if str(x).strip()][:6],
         "warnings": warnings,

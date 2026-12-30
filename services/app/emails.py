@@ -85,6 +85,9 @@ def _rows(pairs):
     )
 
 
+NOT_HOME = "the photo doesn't look like a home yard, so the design and the ballpark may not be accurate"
+
+
 def quote_request(to, partner_name, request, design, before, after, reply_to):
     """Sent to a landscaper the homeowner picked, and to YardViz itself."""
     estimate = design.get("estimate", {})
@@ -109,6 +112,7 @@ def quote_request(to, partner_name, request, design, before, after, reply_to):
         ("Homeowner's design notes", prefs.get("notes")),
         ("Notes for landscapers", request.get("notes")),
         ("YardViz ballpark", f'${estimate.get("low", 0):,}-${estimate.get("high", 0):,}' if estimate else ""),
+        ("Please note", NOT_HOME if prefs.get("not_home") else ""),
         ("Landscapers chosen", request.get("partner_names")),
     ]
     greeting = f"Hi {partner_name}," if partner_name else "Hi,"
@@ -261,7 +265,8 @@ def _money(n):
 def design_ready(to, facts, unsubscribe_url):
     """Service email: the design someone started has finished."""
     more = "Try another style any time." if facts.get("pass") else "Try another style any time; you get 3 free designs a day."
-    cost = f"Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.\n" if facts.get("high") else ""
+    rough = " A rough guess: the photo doesn't look like a home yard, so the design may not be accurate." if facts.get("not_home") else ""
+    cost = f"Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.{rough}\n" if facts.get("high") else ""
     rebate = (f"Replacing your lawn? City of Sacramento water customers may get up to {_money(facts['rebate'])} back: "
               f"{site()}/rebate.html\n") if facts.get("rebate") else ""
     foot_t, foot_h = _footer(unsubscribe_url)
@@ -273,7 +278,7 @@ def design_ready(to, facts, unsubscribe_url):
     html = (
         f"<p>Hi,</p><p>Your <strong>{esc(facts['style'])}</strong> design for your {esc(facts['area'])} is ready.</p>"
         f'<p><a href="{esc(facts["url"])}">See your design</a></p>'
-        + (f"<p>Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.</p>" if facts.get("high") else "")
+        + (f"<p>Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.{esc(rough)}</p>" if facts.get("high") else "")
         + (f'<p>Replacing your lawn? City of Sacramento water customers may get up to {_money(facts["rebate"])} back. '
            f'<a href="{esc(site())}/rebate.html">See if you qualify</a>.</p>' if facts.get("rebate") else "")
         + f"<p>We keep it until {esc(facts['kept_until'])}. {more}</p>"

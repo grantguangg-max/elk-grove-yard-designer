@@ -261,12 +261,15 @@
   function viewPhrase(a, v) { return v.label ? v.label + " view" : viewName(a, v).toLowerCase(); }
   function findView(a, id) { return viewsOf(a).filter(function (v) { return v.id === id; })[0] || null; }
 
+  // ADR-0070: a photo of a workplace isn't a view of the home, and doesn't match one.
+  function notHome() { return !!(state.check && state.check.not_home); }
+
   function renderViews(a) {
     var h = a.id === "other-new" ? null : homeArea(a.id);
     var views = viewsOf(h).filter(function (v) { return v.versions > 0; });
     var editing = !!state.formEdit && state.formEdit.area === a.id;
     var set = $("#view-set");
-    set.hidden = !views.length || editing;
+    set.hidden = !views.length || editing || notHome();
     var box = $("#view-list");
     box.textContent = "";
     if (set.hidden) { onViewChange(); return; }
@@ -564,7 +567,7 @@
 
   function renderMatch(a, initial, prefs) {
     prefs = prefs || state.matchPrefs || null;
-    var src = matchSource(a);
+    var src = notHome() ? null : matchSource(a);
     if (state.matchOn) { setMatch(false); }  // undo what the previous area's match added
     state.matchSource = src;
     $("#match-box").hidden = !src;
@@ -997,7 +1000,7 @@
 
   // ---------- step 1: photo ----------
   function resetPhoto() {
-    state.photo = null; state.check = null; state.blob = null;
+    state.photo = null; state.check = null; state.blob = null; state.anyway = false;
     $(".photo-row").hidden = true;
     $("#cover-tool").hidden = true;
     $("#design-form").hidden = true;
@@ -1088,6 +1091,7 @@
 
   function onPhotoChosen(file) {
     var statusEl = $("#photo-status");
+    state.anyway = false;
     $(".file-name").textContent = file.name;
     $("#design-form").hidden = true;
     setStatus(statusEl, "Preparing your photo…");
@@ -1127,9 +1131,18 @@
     state.photo = result.photoId || null;
     if (state.me.guest) { state.me.guest_started = true; }
     showCheck(result);
-    if (result.verdict === "ok" || (result.verdict === "warn" && !(result.privacy || []).length)) {
-      openQuick(result);
-    }
+    var usable = result.verdict === "ok" || result.verdict === "warn" || (result.verdict === "ask" && state.anyway);
+    if (usable && !(result.privacy || []).length) { openQuick(result); }
+  }
+
+  // ADR-0070: the photo shows ground we could plant, but not a home's yard. Nothing is made until they say so.
+  function wireAsk() {
+    $("#ask-go").addEventListener("click", function () {
+      if (!state.check || !state.photo) { return; }
+      state.anyway = true;
+      checked(state.check);
+    });
+    $("#ask-other").addEventListener("click", function () { $("#step-photo input[type=file]").click(); });
   }
 
 
@@ -1144,6 +1157,7 @@
     var list = $(".check-warnings", panel);
     list.innerHTML = "";
     $(".privacy-box", panel).hidden = true;
+    $("#ask-box").hidden = true;
     if (result.verdict === "checking") {
       status.className = "check-status checking";
       status.textContent = "Checking your photo…";
@@ -1157,6 +1171,17 @@
       $("#design-form").hidden = true;
       return;
     }
+    if (result.verdict === "ask" && !state.anyway) {
+      status.className = "check-status bad";
+      status.textContent = "This doesn't look like a home yard.";
+      $(".check-tip", panel).textContent = "";
+      var left = state.me ? state.me.designs_left_today : 0;
+      $("#ask-cost").textContent = state.me && state.me.guest ? "your free design" : left > 0 ? "1 of today's " + left + " designs" : "one of your designs";
+      $("#ask-box").hidden = false;
+      $("#design-form").hidden = true;
+      return;
+    }
+    if (result.not_home) { warnings.unshift("This doesn't look like a home yard, so the design may not look right."); }
     status.className = "check-status good";
     status.textContent = warnings.length ? "✓ We can use this photo, with a few notes:" : result.tip ? "✓ We can use this photo." : "✓ Your photo looks great.";
     warnings.forEach(function (w) {
@@ -1819,7 +1844,7 @@
     state.editArea = null;
     var guess = guessArea(fill.area);
     // A photo from a spot you've designed before (ADR-0021): that area and view.
-    state.viewGuess = !prefs && !state.nextArea && check.view_guess && homeArea(check.view_guess.area) ? check.view_guess : null;
+    state.viewGuess = !prefs && !check.not_home && !state.nextArea && check.view_guess && homeArea(check.view_guess.area) ? check.view_guess : null;
     if (state.viewGuess) { guess = state.viewGuess.area; }
     var selected = prefs ? (prefs.area === "other" ? slugArea(prefs.area_label) : prefs.area)
       : (state.nextArea || guess || "front");
@@ -1827,7 +1852,7 @@
     renderAreaPicker(selected, guess);
     var seen = state.viewGuess ? homeArea(state.viewGuess.area) : null;
     var seenView = seen ? findView(seen, state.viewGuess.view) : null;
-    $("#area-guess").hidden = !guess || !!prefs;
+    $("#area-guess").hidden = !guess || !!prefs || notHome();
     $("#area-guess").textContent = seenView ? "This looks like a spot you've designed before: your " + seen.label.toLowerCase() +
       (viewsOf(seen).length > 1 ? " (" + viewName(seen, seenView) + ")" : "") + ". Change it if it's a new spot."
       : guess ? "From your photo, this looks like " +
@@ -2202,6 +2227,7 @@
       resetPhoto();
       state.photo = photoId;
       state.check = check;
+      state.anyway = !!check.not_home;      // they said yes when they made the design they are changing
       state.localWarnings = [];
       $(".photo-row").hidden = false;
       $(".preview").src = check.photoUrl;
@@ -2247,7 +2273,7 @@
       }
       var checked = function (name) { return $$("input[name=" + name + "]:checked", form).map(function (c) { return c.value; }); };
       var body = {
-        photoId: state.photo,
+        photoId: state.photo, anyway: !!state.anyway,
         area: f.area.value, sqft: sqft, sqftFromEstimate: state.estimateValue === sqft,
         style: f.style.value, budget: f.budget.value,
         uses: checked("uses"), features: checked("features"), keep: checked("keep"),
@@ -2348,7 +2374,7 @@
         setStatus($("#problem-status"), "");
         return showView("problem");
       }
-      showProgress(d.status);
+      showProgress(d.status, !!(d.prefs || {}).not_home);
       if (Date.now() - startedAt > POLL_LIMIT_MS) {
         $("#progress-text").textContent = "This is taking longer than usual. Refresh this page in a few minutes; your design will appear here.";
         return;
@@ -2371,13 +2397,13 @@
     "Checking the drawing against your photo…"
   ];
 
-  function showProgress(status) {
+  function showProgress(status, once) {
     var now = $("#progress-now");
     if (!state.progressStarted) { state.progressStarted = Date.now(); }
     var i = Math.min(PROGRESS_NOW.length - 1, Math.floor((Date.now() - state.progressStarted) / 9000));
     // The first drawing that passes our check ends it. Some designs need two or three.
     now.textContent = Date.now() - state.progressStarted > 80000
-      ? "Still working. When a drawing doesn't pass our check, we draw it again, so this can take a few minutes." : PROGRESS_NOW[i];
+      ? once ? "Still working. This can take a few minutes." : "Still working. When a drawing doesn't pass our check, we draw it again, so this can take a few minutes." : PROGRESS_NOW[i];
     var order = ["queued", "processing", "done"];
     var reached = order.indexOf(status);
     $$(".progress-steps li").forEach(function (li, i) {
@@ -2419,6 +2445,7 @@
     maskImg.hidden = true;
     if (d.mask_url) { maskImg.src = d.mask_url; }
 
+    $("#not-home-note").hidden = !p.not_home;
     var note = $("#quality-note");
     var failed = q.checked && !q.passed;
     note.hidden = !(failed || q.look_for);
@@ -3171,6 +3198,7 @@
     if (this.files[0]) { $("#photo-tips").open = false; onPhotoChosen(this.files[0]); }
   });
   wireCover();
+  wireAsk();
   wireDesignForm();
   wireKeep();
   wireResultActions();

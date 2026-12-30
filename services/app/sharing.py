@@ -202,6 +202,8 @@ def render(share_id, design):
         basis = f" for about {int(sqft):,} sq ft" if sqft else ""
         cost = (f'<div class="card sh-card estimate"><h2>Ballpark cost</h2><p class="range">{_money(est["low"])} – {_money(est["high"])}</p>'
                 f'<p class="hint">A rough installed range{e(basis)} in the {e(style)} style. Real quotes vary.</p></div>')
+    rough = ('<p class="notice">The photo doesn\'t look like a home yard, so this design, its plants and its cost may not be '
+             'accurate.</p>') if prefs.get("not_home") else ""
     pin_text = f"{area} makeover: {style} style, Greater Sacramento. Made with YardViz."
     share_links = (
         f'<a class="sh-btn" href="https://www.facebook.com/sharer/sharer.php?u={quote(link, safe="")}" target="_blank" rel="noopener">Facebook</a>'
@@ -250,6 +252,7 @@ def render(share_id, design):
       <span class="compare-tag compare-tag-after">After</span>
     </div>
     <p class="hint">Drag the line to compare. A YardViz design concept, shown about three years after planting, not a construction plan.</p>
+    {rough}
     <div class="sh-share" aria-label="Share this design">
       <button type="button" class="sh-btn sh-native" hidden>Share…</button>
       <button type="button" class="sh-btn sh-copy" data-url="{link}">Copy link</button>
