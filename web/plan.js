@@ -70,7 +70,7 @@
   function render(p) {
     if (!sample) { track("plan_opened"); }
     var lab = (p.prefs && p.prefs.labels) || {}, a = p.analysis || {}, e = p.estimate || {}, shop = p.shopping || {}, reb = p.rebate || {};
-    document.title = (lab.area || "Yard") + " plan: " + (lab.style || "") + " — YardViz";
+    document.title = (lab.area || "Yard") + " plan: " + (lab.style || "") + " | YardViz";
     $("#pl-title").textContent = (lab.area || "Yard") + ": " + (lab.style || "");
     $("#pl-meta").textContent = ["About " + Number(p.prefs.sqft).toLocaleString() + " sq ft" + (e.measured ? " in the photo, " + Number(shop.bed_sqft).toLocaleString("en-US") + " sq ft of beds measured" : ""), "Budget: " + (lab.budget || "—"),
       "Made " + new Date(p.created_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })].join(" · ");
