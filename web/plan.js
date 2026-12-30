@@ -106,7 +106,7 @@
     $("#pl-care").textContent = a.care || "";
     if (a.phasing) { $("#pl-phasing").hidden = false; $("#pl-phasing").textContent = "Doing it in phases: " + a.phasing; }
 
-    var known = {}, tick = window.YardVizHowTo.ticks(p.id || "sample"), art = window.YardVizArt, buys = shop.plants || [], bought = [];
+    var known = {}, tick = window.YardVizHowTo.ticks(p.id || "sample"), art = window.YardVizArt, photos = window.YardVizPhotos, buys = shop.plants || [], bought = [];
     (a.plants || []).forEach(function (pl) { known[pl.name] = pl; });
     function shopped() {
       var n = bought.filter(function (b) { return b.checked; }).length, total = buys.reduce(function (t, pl) { return t + (pl.container === "seed" ? 0 : Number(pl.quantity) || 0); }, 0);
@@ -115,7 +115,7 @@
     function pick(name) { var b = tick("buy-" + name, "Bought: " + name, shopped); bought.push(b); return b; }
     buys.forEach(function (pl) {
       var li = el("li"), pic = el("div", null, "pg-pic"), of = known[pl.name] || {}, look = pl.look || {}, facts = el("ul", null, "pg-facts");
-      pic.appendChild(art.plant(look));
+      pic.appendChild(photos.plant(look, function () { return art.plant(look); }));
       pic.appendChild(el("span", pl.container === "seed" ? "Seed" : "× " + num(pl.quantity), "pg-qty"));
       li.appendChild(pic);
       var head = el("h4"); head.appendChild(document.createTextNode(pl.name)); if (pl.botanical_name) { head.appendChild(el("span", pl.botanical_name, "pl-bot")); }
@@ -141,6 +141,7 @@
       $("#pl-mats").appendChild(li);
     });
     $("#pl-mats-box").hidden = !(shop.materials || []).length;
+    $("#pl-photos").hidden = !photos.some(buys);
     if (buys.length) { shopped(); } else { $("#pl-count").textContent = "No plants listed for this design."; }
     if ((shop.tips || []).length) {
       var tips = el("ul");

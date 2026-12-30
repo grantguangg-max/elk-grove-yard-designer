@@ -179,12 +179,12 @@ def _kin(name):
 
 
 def drawing(name):
-    """How the printable plan draws a plant (ADR-0061): kind, leaf and flower color and flowering months from our list. {} when it isn't on it."""
+    """How the printable plan shows a plant (ADR-0061, 0068): its id for the photo, and kind, leaf and flower color and flowering months from our list. {} when it isn't on it."""
     plant = listed(name) or _kin(name)
     if not plant:
         return {}
     foliage, bloom = (plant.get("foliage") or "").lower(), plant.get("bloom") if plant.get("type") != "lawn" else None
-    look = {"kind": plant["type"], "height": plant["height"], "leaf": next((key for key, words in LEAF if any(w in foliage + " " for w in words)), "green")}
+    look = {"id": plant["id"], "kind": plant["type"], "height": plant["height"], "leaf": next((key for key, words in LEAF if any(w in foliage + " " for w in words)), "green")}
     if bloom:
         named = [COLOURS[w] for w in re.findall(r"[a-z]+", bloom["what"].lower()) if w in COLOURS]
         a, b = MONTHS[bloom["from"] - 1], MONTHS[bloom["to"] - 1]

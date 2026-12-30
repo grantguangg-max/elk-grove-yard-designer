@@ -7,7 +7,7 @@ from test_v297 import WEB
 
 DEMO = json.loads((WEB / "examples/demo.json").read_text())
 SAMPLE = json.loads((WEB / "examples/sample-plan.json").read_text())
-PAGES = ["index", "demo", "rebate", "landscapers", "design", "pass", "terms", "privacy", "verified", "unsubscribed", "404"]
+PAGES = ["index", "demo", "rebate", "landscapers", "design", "pass", "terms", "privacy", "verified", "unsubscribed", "404", "photo-credits"]
 
 
 def page(name):
@@ -22,7 +22,7 @@ def test_the_footer_reaches_every_part_of_the_site(name):
         assert f'href="{link}"' in footer, (name, link)
 
 
-@pytest.mark.parametrize("name", ["index", "demo", "terms", "privacy", "404"])
+@pytest.mark.parametrize("name", ["index", "demo", "terms", "privacy", "404", "photo-credits"])
 def test_the_menu_is_the_homepages(name):
     html = page(name)
     nav = html[html.index('<nav class="nav"'):html.index("</nav>")]

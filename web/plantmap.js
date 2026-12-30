@@ -404,7 +404,10 @@
 
   // A close look at a plant or a material for the legend.
   function swatch(markup, box) { var n = sv("svg", { viewBox: box, "aria-hidden": "true" }); return window.YardVizPics.put(n, markup); }
-  function groundSwatch(kind) {
+  // Legend pictures are photos where we have one (ADR-0068): Grant found the drawings too far from the real plant.
+  function featurePic(kind, markup, box) { return window.YardVizPhotos.ground(kind, function () { return swatch(markup, box); }); }
+  function groundSwatch(kind) { return window.YardVizPhotos.ground(kind, function () { return groundDrawing(kind); }); }
+  function groundDrawing(kind) {
     var P = window.YardVizPics, id = "pms" + (serial += 1);
     return swatch(kind === "stone" || kind === "paver" ? P.paving(kind, 0, 0, 90, 44) : kind === "stepping" ? "<defs>" + P.ground("mulch", id) + '</defs><rect width="90" height="44" fill="url(#' + id + ')"/><g transform="translate(90 0) rotate(90)">' + P.stepping(4, 0, 36, 90) + "</g>"
       : "<defs>" + P.ground(kind, id) + '</defs><rect width="90" height="44" fill="url(#' + id + ')"/>', "0 0 90 44");
@@ -555,7 +558,7 @@
     plants.forEach(function (pl, i) {
       var li = el("li"), txt = el("div"), n = count[i] || 0, tree = pl.look && pl.look.kind === "tree", d = art(pl, i), look = mapped(pl) || pl.container === "seed";
       li.appendChild(el("span", String(i + 1), "pm-key"));
-      li.appendChild(swatch(look ? '<rect x="-60" y="-120" width="120" height="140" fill="#E4EEDC"/>' + d.markup : '<rect x="-60" y="-120" width="120" height="140" fill="#E4EEDC"/>', "-42 " + (-d.height * (tree ? 0.98 : 0.94)) + " 84 " + (d.height > 60 ? 50 : 38)));
+      li.appendChild(window.YardVizPhotos.plant(pl.look, function () { return swatch(look ? '<rect x="-60" y="-120" width="120" height="140" fill="#E4EEDC"/>' + d.markup : '<rect x="-60" y="-120" width="120" height="140" fill="#E4EEDC"/>', "-42 " + (-d.height * (tree ? 0.98 : 0.94)) + " 84 " + (d.height > 60 ? 50 : 38)); }));
       li.appendChild(txt);
       txt.appendChild(el("strong", pl.name + (mapped(pl) ? "\u00a0×\u00a0" + n : "")));
       txt.appendChild(el("span", !mapped(pl) ? (pl.container === "seed" ? (shown && shown.spots[i].length ? "Seed: scatter it around these spots" : "Seed: scatter it in the gaps") : "Not on the map. Plant it " + (pl.where || "where the plan says") + ".")
@@ -576,12 +579,12 @@
     });
     if (pic.drive) { row(groundSwatch("concrete"), "Concrete", pic.path && pic.walk === "concrete" ? "Walk, driveway and sidewalk" : "Driveway and sidewalk"); }
     if (y.lawn) { row(groundSwatch("lawn"), "Lawn", "Stays"); }
-    if (more.boulders.length) { row(swatch('<g transform="translate(45 38)">' + window.YardVizPics.boulder(window.YardVizPics.dice("rock"), 60) + "</g>", "0 0 90 44"), "Boulder × " + more.boulders.length, shown && shown.rocks.length ? "Close to where the picture has them" + (/boulder/.test(says(p)) ? "" : ", but not on your shopping list") : "Suggested spots, where there is room"); }
-    if (more.lights.length) { row(swatch('<g transform="translate(45 42) scale(0.4)">' + window.YardVizPics.light() + "</g>", "0 0 90 44"), "Path light × " + more.lights.length, "Suggested spots, beside the walk"); }
+    if (more.boulders.length) { row(featurePic("boulder", '<g transform="translate(45 38)">' + window.YardVizPics.boulder(window.YardVizPics.dice("rock"), 60) + "</g>", "0 0 90 44"), "Boulder × " + more.boulders.length, shown && shown.rocks.length ? "Close to where the picture has them" + (/boulder/.test(says(p)) ? "" : ", but not on your shopping list") : "Suggested spots, where there is room"); }
+    if (more.lights.length) { row(featurePic("light", '<g transform="translate(45 42) scale(0.4)">' + window.YardVizPics.light() + "</g>", "0 0 90 44"), "Path light × " + more.lights.length, "Suggested spots, beside the walk"); }
     Object.keys(BUILT).forEach(function (k) {
       if (!has(p, BUILT[k].feature)) { return; }
       var n = built.filter(function (o) { return o.kind === k; }).length, P = window.YardVizPics;
-      row(swatch('<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't tell where it is in the picture. Leave room for it before you plant.");
+      row(featurePic(k, '<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't tell where it is in the picture. Leave room for it before you plant.");
     });
     b.appendChild(kinds); side.appendChild(a); side.appendChild(b); var left = el("div"), notes = panel("Good to know"), checks = el("ul", null, "pm-checks"), lab = (p.prefs && p.prefs.labels) || {};
     [out.placed.length + " plants for about " + Number(p.shopping.bed_sqft || y.sqft).toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are drawn full grown. Gaps between young plants are normal for the first years.",
