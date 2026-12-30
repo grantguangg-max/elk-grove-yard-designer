@@ -772,6 +772,14 @@ button.adm-danger:hover { background: #FBE7E1; }
   .pl-images img { max-height: 2.9in; object-fit: cover; }
   .pl-checks { gap: 3px; margin: 4px 0 6px; }
 }
+/* The first page's text runs in two even columns and the rebate pack is a little tighter, so neither leaves a few lines on a page of their own. */
+@media print {
+  #pl-doc > .pl-page:not(.hp-area) > .pl-two { display: block; columns: 2; column-gap: 24px; }
+  #pl-doc > .pl-page:not(.hp-area) > .pl-two h2 { break-after: avoid; }
+  #pl-doc > .pl-page:not(.hp-area) > .pl-two > div:first-child h2:first-child { margin-top: 0; }
+  #pl-rebate .pl-fine, .pl-end .pl-fine { margin: 4px 0; line-height: 1.35; }
+  #pl-rebate .pl-steps { line-height: 1.35; }
+}
 @media print { .pl-worksheet .pl-bot { display: none; } .pl-worksheet td, .pl-worksheet th { padding-top: 3px; padding-bottom: 3px; } }
 
 /* ---------- v16: guests, sample yard, save card ---------- */

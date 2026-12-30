@@ -362,17 +362,18 @@ def rebate(design, shop):
         # Designs since v21.1 say whether the water use was checked (WUCOLS); a rating only the
         # AI gave isn't counted. Older designs don't say, and keep counting as before.
         maybe = listed.get(p.get("name"), {}).get("water_checked") is False and w in ("very low", "low", "")
+        seed = p.get("container") == "seed"          # a packet, not a plant: the shopping list and the map leave it out of their totals too
         eligible = w not in ("moderate", "high", "not rated") and not maybe  # "" = an older design without a rating
         if eligible:
             coverage += total
-            count += qty
+            count += 0 if seed else qty
         elif maybe:
             unchecked.append(p.get("name"))
         else:
             thirsty.append(p.get("name"))
         rows.append({"name": p.get("name"), "botanical_name": p.get("botanical_name", ""), "water": w,
                      "each_sqft": each, "quantity": qty, "total_sqft": total,
-                     "eligible": eligible, **({"unchecked": True} if maybe else {})})
+                     "eligible": eligible, **({"unchecked": True} if maybe else {}), **({"seed": True} if seed else {})})
     pct = int(round(100 * coverage / grass)) if grass else None
     checks = []
     if grass:

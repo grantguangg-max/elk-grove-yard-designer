@@ -23,3 +23,8 @@ fountain that takes about 0.1, six Lomandra in the plan's words and twelve on th
 ## Limits
 
 The features' ground is still a planning guess (`FEATURE_SQFT`). Two loose materials with no word on where they go are left as a guess.
+
+## Follow-up: a seed packet isn't a plant
+
+The sample's shopping list and map said 24 plants and its rebate check 25, because the check counted a packet of poppy seed. Now the check, in one plan and in the whole-home plan, leaves
+packets out, so they don't make up the City's five plants either. The worksheet still lists the seed, as "1 packet", and its small coverage still counts.

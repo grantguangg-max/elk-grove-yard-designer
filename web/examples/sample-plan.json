@@ -288,7 +288,7 @@
    {
     "label": "At least 5 plants",
     "ok": true,
-    "detail": "25 eligible plants on the list."
+    "detail": "24 eligible plants on the list."
    },
    {
     "label": "Only very low or low water plants",
@@ -354,7 +354,8 @@
     "each_sqft": 0.8,
     "quantity": 1,
     "total_sqft": 1,
-    "eligible": true
+    "eligible": true,
+    "seed": true
    }
   ],
   "lawn_choice": "Replace all of the lawn"
