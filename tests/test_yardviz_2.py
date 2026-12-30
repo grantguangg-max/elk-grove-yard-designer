@@ -174,3 +174,7 @@ def test_the_back_yard_sample_keeps_its_lawn_in_words_too():
 
 def test_the_map_doesnt_say_full_grown_at_every_age():
     assert "drawn full grown" not in (WEB / "plantmap.js").read_text()
+
+
+def test_a_removed_price_leaves_one_comma():
+    assert plan.strip_amounts("Phase 2, about $4,000\u2013$12,000, when the budget allows: the patio.") == "Phase 2, when the budget allows: the patio."

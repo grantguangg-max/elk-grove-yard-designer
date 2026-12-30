@@ -204,7 +204,7 @@ def strip_amounts(text):
     """Phasing in words only: the costs come from the estimate, so a model's own figures can't disagree."""
     out = _AMOUNT.sub("", str(text or ""))
     out = re.sub(r",\s*([:;.])", r"\1", re.sub(r"\s+([,.;:])", r"\1", re.sub(r"\s{2,}", " ", out)))
-    return out.strip()
+    return re.sub(r",(?:\s*,)+", ",", out).strip()          # "Phase 2, about $4,000, when" left two commas
 
 
 def _rated(plants):
