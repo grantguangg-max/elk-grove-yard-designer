@@ -990,7 +990,7 @@
       var text = document.createElement("span"), more = document.createElement("small"), made = new Date(d.created_at * 1000);
       text.textContent = (d.area || "Yard") + " · " + (d.style || "");
       more.textContent = made.toLocaleDateString() + ", " + made.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
-        (d.cost ? " · " + money(d.cost[0]) + "–" + money(d.cost[1]) : "");
+        (d.cost ? " · " + money(d.cost[0]) + "–" + money(d.cost[1]) + (d.measured ? ", measured" : "") : "");
       text.appendChild(more);
       if (d.mapped) { var tag = document.createElement("small"); tag.className = "has-map"; tag.textContent = "Planting map ready"; text.appendChild(tag); }
       a.appendChild(text);
@@ -2561,6 +2561,8 @@
               " ft apart.") + " The Project Pass has this for every plant."
       : "How many of each and pot sizes come with the Project Pass.";
     $("#estimate-range").textContent = money(e.low) + " – " + money(e.high);
+    $("#estimate-measured").hidden = !e.measured;
+    $("#estimate-measured").textContent = measuredNote(e);
     $("#estimate-basis").textContent = e.basis ? "Based on " + e.basis + "." : "";
     fillList($("#estimate-parts"), d.estimate_parts, function (li, part) {
       var label = document.createElement("span");
@@ -2578,7 +2580,8 @@
     }
     var fit = $("#fit-budget"), left = state.me ? state.me.designs_left_today : 0;
     // Only when the low end is over: that is when the server has a lighter version to make (estimate.fit_budget).
-    var gap = budgetStatus(e, d.prefs) === "over";
+    // The lighter version is made for the photo's size, so a yard that is only over by the tape has none to offer (ADR-0076).
+    var gap = budgetStatus(e, d.prefs) === "over" && !(e.measured && e.photo_low <= e.budget_max);
     fit.hidden = !gap || !!d.prefs.budget_fit;
     if (gap) {
       $("#fit-budget-btn").textContent = "Redesign this to fit my " + d.prefs.labels.budget + " budget";
@@ -3012,6 +3015,11 @@
     'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   var REBATE_DEADLINE = Date.UTC(2027, 2, 1, 8);  // the City's Feb 28, 2027 deadline, end of day in Pacific time
   var rebateSeen = null;
+
+  // The cost follows the tape once the yard is measured, and the photo's own number stays for reference (ADR-0076).
+  function measuredNote(e) {
+    return !e.measured ? "" : "Updated using your measurements" + (e.photo_low ? ". From the photo alone it was " + money(e.photo_low) + " – " + money(e.photo_high) : "") + ".";
+  }
 
   function renderRebate(d) {
     var box = $("#rebate-offer");

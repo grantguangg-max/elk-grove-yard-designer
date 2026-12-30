@@ -242,7 +242,7 @@ def test_the_example_home_is_never_called_real():
 
 
 def test_the_budget_button_shows_only_when_there_is_a_lighter_version():
-    assert 'var gap = budgetStatus(e, d.prefs) === "over";' in page("design.js")
+    assert 'var gap = budgetStatus(e, d.prefs) === "over" && !(e.measured && e.photo_low <= e.budget_max);' in page("design.js")
     prefs = {"sqft": 550, "change": "balanced", "style": "california_native", "lawn": "no_lawn", "features": ["path_walkway"]}
     for budget, status, offered in (("under_5k", "over", True), ("5k_15k", "partial", False), ("15k_30k", "within", False)):
         p = {**prefs, "budget": budget}

@@ -86,15 +86,18 @@ def preview(plants, prefs, features_out=()):
     return best
 
 
+def planted_beds(beds, prefs, features_out=()):
+    """The part of the measured beds that gets plants: the tape measured the ground; a fountain or a patio still takes its part of it."""
+    taken = sum(FEATURE_SQFT.get(f, 0) for f in (prefs or {}).get("features") or [] if f != "path_walkway" and f not in (features_out or ()))
+    return int(round(beds - min(taken, beds * MAX_FEATURE_SHARE)))
+
+
 def sized(shop, prefs, features_out=(), beds=None, fit=None):
     """The saved list with the quantities that fill this yard's beds. Worked out each time it is shown, so it always follows the
     design's own size, and lists saved before this get it too without asking the model again. beds: measured with a tape (ADR-0062).
     fit: {place on the list: how many the planting map had room for}, which can only lower a quantity."""
     usual = bed_sqft(prefs or {}, features_out)
-    if beds:                                    # the tape measured the ground; a fountain or a patio still takes its part of it
-        taken = sum(FEATURE_SQFT.get(f, 0) for f in (prefs or {}).get("features") or [] if f != "path_walkway" and f not in (features_out or ()))
-        beds = int(round(beds - min(taken, beds * MAX_FEATURE_SHARE)))
-    beds = beds or usual
+    beds = (planted_beds(beds, prefs, features_out) if beds else 0) or usual
     if not beds:
         return shop
     rows, fill, accents = [], [], []

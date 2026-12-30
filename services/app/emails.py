@@ -86,6 +86,11 @@ def _rows(pairs):
     )
 
 
+def _measured(est):
+    """The beds the homeowner measured, which the ballpark then follows (ADR-0076)."""
+    return f' in the photo, {int(est["planted_sqft"]):,} sq ft of beds measured by the homeowner' if est.get("measured") else ""
+
+
 def quote_request(to, partner_name, request, design, before, after, reply_to):
     """Sent to a landscaper the homeowner picked, and to YardViz itself."""
     estimate = design.get("estimate", {})
@@ -98,7 +103,7 @@ def quote_request(to, partner_name, request, design, before, after, reply_to):
         ("ZIP code", request["zip"]),
         ("Timeline", request.get("timeline")),
         ("Budget", lab["budget"]),
-        ("Area", f'{lab["area"]}, about {prefs["sqft"]} sq ft'),
+        ("Area", f'{lab["area"]}, about {prefs["sqft"]} sq ft{_measured(estimate)}'),
         ("Style", lab["style"]),
         ("Lawn", lab["lawn"]),
         ("Uses", ", ".join(lab["uses"])),
@@ -161,7 +166,7 @@ def home_quote_request(to, partner_name, request, views, total, attachments, rep
         d, est = v["design"], v["design"].get("estimate") or {}
         prefs, lab = d.get("prefs") or {}, (d.get("prefs") or {}).get("labels") or {}
         areas.append((f"{n}. {v['name']}", ", ".join(x for x in [
-            lab.get("style", ""), f"about {prefs.get('sqft')} sq ft" if prefs.get("sqft") else "",
+            lab.get("style", ""), f"about {prefs.get('sqft')} sq ft{_measured(est)}" if prefs.get("sqft") else "",
             f"budget {lab.get('budget')}" if lab.get("budget") else "",
             f"ballpark ${int(est.get('low', 0)):,}-${int(est.get('high', 0)):,}" if est.get("high") else "",
             ("keep: " + ", ".join(prefs.get("keep") or [])) if prefs.get("keep") else ""] if x)))

@@ -84,14 +84,15 @@ def build(home, picks, presign):
         out_views, plant_rows = [], {}
         a_low = a_high = a_sqft = a_grass = a_cover = a_count = 0
         for view, design in views:
-            prefs, est = design.get("prefs") or {}, design.get("estimate") or {}
+            prefs = design.get("prefs") or {}
+            sized, est = plan.costed(design)            # a front yard measured with a tape counts at that size here too (ADR-0076)
             analysis = design.get("analysis") or {}
             ready = plan.has_list(design)
             # v24.3: a list saved earlier may name a plant the design keeps; it's left off.
             list_ = (plan.saved_shopping(design) if ready else None) or {"plants": [], "materials": []}
             if not ready:
                 pending.append(view_name(area, view, len(views)))
-            reb = plan.rebate(design, list_) if prefs.get("sqft") else {"grass_sqft": 0, "coverage_sqft": 0, "worksheet": []}
+            reb = plan.rebate({**design, "prefs": sized}, list_) if prefs.get("sqft") else {"grass_sqft": 0, "coverage_sqft": 0, "worksheet": []}
             low, high = _int(est.get("low")), _int(est.get("high"))
             a_low, a_high = a_low + low, a_high + high
             a_sqft += _int(prefs.get("sqft"))
@@ -128,6 +129,8 @@ def build(home, picks, presign):
                 "id": view["id"], "label": view["label"], "design_id": design["pk"][7:],
                 "style": (prefs.get("labels") or {}).get("style", ""), "sqft": _int(prefs.get("sqft")),
                 "low": low, "high": high, "grass_sqft": _int(reb.get("grass_sqft")),
+                **({"measured_sqft": _int(est.get("planted_sqft")), "photo_low": _int(est.get("photo_low")), "photo_high": _int(est.get("photo_high"))}
+                   if est.get("measured") else {}),
                 "summary": analysis.get("design_summary", ""),
                 "materials": [str(x) for x in analysis.get("materials") or []][:5],
                 "after_url": presign(design["design_key"]) if design.get("design_key") else None,

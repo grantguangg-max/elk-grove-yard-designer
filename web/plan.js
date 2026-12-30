@@ -102,7 +102,7 @@
     var rounded = (p.estimate_parts || []).length > 1 && (sum("low") !== e.low || sum("high") !== e.high);
     // The page's words about a first phase are the plan's own, written for the photo's price.
     if (e.measured && !a.phasing) { $("#pl-budget").textContent = budgetText.replace(", so the plan below starts with a first phase", ""); }
-    $("#pl-cost-note").textContent = (e.measured && e.photo_low ? "This follows the beds you measured. From the photo alone it was " + money(e.photo_low) + " – " + money(e.photo_high) + ", and your design page still shows that. " : "") + (rounded ? "Each line is rounded, so together they can differ a little from the total. " : "") + (e.note || "");
+    $("#pl-cost-note").textContent = (e.measured && e.photo_low ? "This follows the beds you measured. From the photo alone it was " + money(e.photo_low) + " – " + money(e.photo_high) + ". " : "") + (rounded ? "Each line is rounded, so together they can differ a little from the total. " : "") + (e.note || "");
     $("#pl-care").textContent = a.care || "";
     if (a.phasing) { $("#pl-phasing").hidden = false; $("#pl-phasing").textContent = "Doing it in phases: " + a.phasing; }
 
@@ -235,8 +235,9 @@
     $("#pl-doc").hidden = false;
     window.YardVizPack.render($("#pl-pack"), p, { layout: !why && (sample ? p.yard : window.YardVizMap.saved(p.id)), why: why, rough: rough, home: "#" + (sample ? "sample" : "d=" + id) });
     var pack = $("#pl-to-pack"); pack.hidden = !(reb.grass_sqft > 0) || !!rough;
+    var packed = false;
     function which() {
-      var on = /&pack$/.test(window.location.hash); document.body.classList.toggle("pk-on", on); $("#pl-pack").hidden = !on;
+      var on = /&pack$/.test(window.location.hash); if (on && !sample && !packed && !pack.hidden) { packed = true; track("rebate_pack_opened"); } document.body.classList.toggle("pk-on", on); $("#pl-pack").hidden = !on;
       $("#pl-print").textContent = on ? "Print or save the rebate pack" : "Print or save as PDF";
       pack.textContent = on ? "Back to the full plan" : "Rebate pack"; pack.href = "#" + (sample ? "sample" : "d=" + id) + (on ? "" : "&pack");
       return on;

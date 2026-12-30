@@ -117,7 +117,7 @@
     sec.appendChild(el("p", "Area", "pl-brand"));
     sec.appendChild(el("h2", a.label, "pl-h2-big"));
     var bits = [many ? a.views.length + " views · designed as one garden" : (a.views[0].style || ""),
-                "about " + Number(a.sqft).toLocaleString() + " sq ft"];
+                "about " + Number(a.sqft).toLocaleString() + " sq ft" + (a.views.some(function (v) { return v.measured_sqft; }) ? " in the photo" + (many ? "s" : "") : "")];
     if ((a.connects_to || []).length) { bits.push("meets your " + a.connects_to.join(" and ").toLowerCase()); }
     sec.appendChild(el("p", bits.filter(Boolean).join(" · "), "pl-meta"));
 
@@ -163,6 +163,12 @@
     if (many) { cb.appendChild(row([a.label, range(a.low, a.high)], "hp-total")); }
     ct.appendChild(cb);
     right.appendChild(ct);
+    a.views.forEach(function (v, i) {        // ADR-0076
+      if (v.measured_sqft) {
+        right.appendChild(el("p", (many ? viewName(a, v, i) + ": updated" : "Updated") + " using your measurements, " + Number(v.measured_sqft).toLocaleString("en-US") +
+          " sq ft of beds." + (v.photo_low ? " From the photo alone it was " + range(v.photo_low, v.photo_high) + "." : ""), "pl-fine"));
+      }
+    });
     if (many) {
       right.appendChild(el("p", "Each view's size comes from its own photo. Photos that overlap may count a strip twice, " +
         "so check the total square feet (about " + Number(a.sqft).toLocaleString() + " here) before you get quotes.", "pl-fine"));
@@ -244,7 +250,7 @@
     box.appendChild(el("h3", "Steps, in order"));
     var ol = el("ol", null, "pl-steps");
     ["Check your water bill: only City of Sacramento water customers qualify.",
-     "Apply by February 28, 2027 with lawn photos, a plant coverage worksheet for each area and the City's landscape plan sketch. The sketch needs measurements, the place of every plant and a legend: draw it with this plan as a guide.",
+     "Apply by February 28, 2027 with lawn photos, a plant coverage worksheet for each area and the City's landscape plan sketch. The sketch needs measurements, the place of every plant and a legend. For a front yard you've measured, that design's own plan has a draft. Draw the other areas with this plan as a guide.",
      "Wait for approval and the pre-inspection before removing any grass.",
      "Do the work within 120 days of approval: water-wise plants and mulch (no artificial turf), and a smart irrigation controller unless you hand-water. Phasing areas? Apply for the ones you'll finish in that window.",
      "Send itemized receipts and a photo, then book the final inspection. The rebate check usually comes within about 12 weeks of it."

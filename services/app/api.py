@@ -75,6 +75,7 @@ import uuid
 from decimal import Decimal
 from pathlib import Path
 
+from boto3.dynamodb.types import TypeDeserializer
 from botocore.exceptions import ClientError
 
 import emails
@@ -512,21 +513,22 @@ def _recent_designs(user):
         found = client("dynamodb").batch_get_item(RequestItems={
             os.environ["TABLE_NAME"]: {
                 "Keys": [{"pk": {"S": k["pk"]}} for k in keys],
-                "ProjectionExpression": "pk, #s, created_at, style_label, area_label, design_key, estimate, yard.#w",
-                "ExpressionAttributeNames": {"#s": "status", "#w": "width"},
+                "ProjectionExpression": "pk, #s, created_at, style_label, area_label, design_key, estimate, prefs, yard",
+                "ExpressionAttributeNames": {"#s": "status"},
             }
         })["Responses"].get(os.environ["TABLE_NAME"], [])
         by_id = {f["pk"]["S"][7:]: f for f in found}
         for i in ids:
             f = by_id.get(i)
             if f:
-                cost = f.get("estimate", {}).get("M", {})
+                cost = _list_cost(f)
                 done = f.get("status", {}).get("S") == "done"
                 designs.append({
                     "id": i,
                     # v29.1: two designs of one day in one style read the same.
                     "thumb": _presign_get(f["design_key"]["S"]) if done and f.get("design_key", {}).get("S") else None,
-                    "cost": [int(float(cost[k]["N"])) for k in ("low", "high")] if done and all("N" in cost.get(k, {}) for k in ("low", "high")) else None,
+                    "cost": [int(cost[k]) for k in ("low", "high")] if done and cost.get("low") is not None and cost.get("high") is not None else None,
+                    "measured": bool(done and cost.get("measured")),       # the cost follows the tape (ADR-0076)
                     "status": f.get("status", {}).get("S"),
                     "created_at": int(f.get("created_at", {}).get("N", "0")),
                     "style": f.get("style_label", {}).get("S"),
@@ -534,6 +536,12 @@ def _recent_designs(user):
                     "mapped": "yard" in f,       # measured for the planting map (ADR-0072)
                 })
     return designs
+
+
+def _list_cost(f):
+    """The ballpark of a design read with the low-level client, following the tape when the yard was measured."""
+    read = TypeDeserializer().deserialize
+    return plan.costed({k: read(f[k]) for k in ("prefs", "estimate", "yard") if k in f})[1]
 
 
 def start_pass_checkout(event):
@@ -1173,16 +1181,16 @@ def unshare_design(event):
 
 
 def _estimate_parts(design):
-    prefs = design.get("prefs") or {}
+    prefs, cost = plan.costed(design)
     try:
-        return estimate.parts(prefs, design.get("estimate")) if design.get("status") == "done" else []
+        return estimate.parts(prefs, cost or None) if design.get("status") == "done" else []
     except (KeyError, ValueError, TypeError):
         return []
 
 
 def _grass(design):
     try:
-        return estimate.grass_sqft(design.get("prefs") or {})
+        return estimate.grass_sqft(plan.costed(design)[0])
     except (KeyError, ValueError, TypeError):
         return 0
 
@@ -1213,10 +1221,25 @@ def design_plan(event):
         query = event.get("queryStringParameters") or {}
         beds, fit = plan.measured_beds(query.get("beds")), plan.fitted(query.get("fit"))
         # With `fit` the page asks again for the same plan: the picture was looked at the first time.
+        if beds and fit and beds == plan.tape(design)[0]:
+            _keep_fit(design, query["fit"])
         return json_response(200, plan.full_plan(_with_map_spots(design, user) if beds and not fit else design, beds, fit))
     except Exception as err:  # noqa: BLE001 - model or data trouble: say so, don't 500
         log("plan_error", design=design["pk"][7:], error=type(err).__name__)
         raise BadRequest("We couldn't build the shopping list just now. Please try again in a minute.")
+
+
+def _keep_fit(design, fit):
+    """How many plants had room on the map, kept with the measurements: the design page, the whole-home plan and quote requests can't draw the map,
+    and would otherwise count more plants than the plan does (ADR-0076). New measurements replace it."""
+    yard = design["yard"]
+    if yard.get("fit") == fit:
+        return
+    try:
+        table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET yard.fit = :f", ConditionExpression="yard.#at = :at",
+                            ExpressionAttributeNames={"#at": "at"}, ExpressionAttributeValues={":f": fit, ":at": yard["at"]})
+    except ClientError as err:
+        log("map_fit_not_kept", design=design["pk"][7:15], code=_code(err))
 
 
 def save_yard(event):
@@ -1225,12 +1248,15 @@ def save_yard(event):
     design = _owned(event, user, "DESIGN", "Design")
     if design.get("status") != "done" or not plan.is_front(design.get("prefs") or {}):
         raise BadRequest("The planting map works for finished front yard designs.")
+    funnel_first = not design.get("yard")
     try:
         yard = plan.clean_yard(_body(event))
     except (ValueError, TypeError):
         raise BadRequest("Check the measurements and try again.")
     if int((design.get("yard") or {}).get("at", 0)) <= yard["at"]:      # an older copy from another browser never wins
         table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET yard = :y", ExpressionAttributeValues={":y": _to_dynamo(yard)})
+    if funnel_first:
+        funnel.count("yard_measured", user["pk"])
     return json_response(200, {"ok": True})
 
 
@@ -1309,7 +1335,7 @@ def request_quote(event):
     after = s3.get_object(Bucket=bucket, Key=design["design_key"])["Body"].read()
     design = {**design, "after_subtype": "png" if design["design_key"].endswith(".png") else "jpeg"}
     failed = _send_quote(chosen, request, user,
-                         lambda to, partner_name: emails.quote_request(to, partner_name, request, design, before, after,
+                         lambda to, partner_name: emails.quote_request(to, partner_name, request, {**design, "estimate": plan.costed(design)[1]}, before, after,
                                                                        reply_to=user["email"]))
     log("quote_requested", design=design["pk"][7:], partners=len(chosen), match_me=request["match_me"], failed=failed)
     funnel.count("quote_requested", user["pk"])
@@ -1684,7 +1710,7 @@ QUOTE_TIMELINES = ("Within 1 month", "1-3 months", "3-6 months", "Just exploring
 
 def _with_budget_fit(design):
     """The estimate with v24's budget comparison, worked out again for designs made before it."""
-    est = design.get("estimate")
+    est = plan.costed(design)[1] or design.get("estimate")
     if not est or "budget_gap_min" in est:
         return est
     import estimate
@@ -1895,7 +1921,7 @@ def whole_home_quote(event):
             attachments.append((f"{n}-{slug}-design.jpg", after, "jpeg"))
         except ClientError as err:
             log("home_quote_photo_missing", design=design["pk"][7:15], code=_code(err))
-        parts.append({"name": name, "design": design})
+        parts.append({"name": name, "design": {**design, "estimate": plan.costed(design)[1]}})
     failed = _send_quote(chosen, request, user,
                          lambda to, partner_name: emails.home_quote_request(to, partner_name, request, parts, total,
                                                                             attachments, reply_to=user["email"]))

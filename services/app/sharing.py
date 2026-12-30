@@ -184,7 +184,7 @@ def render(share_id, design):
     area, style = _labels(design)
     import plan  # v24.3: kept plants marked, phasing without its own prices
     a = plan.public_analysis(design)
-    est = design.get("estimate") or {}
+    est = plan.costed(design)[1]
     prefs = design.get("prefs") or {}
     link = url(share_id)
     title = f"This {area.lower()}, redesigned in the {style} style"
@@ -200,7 +200,7 @@ def render(share_id, design):
     cost = ""
     if est.get("low") and est.get("high"):
         sqft = prefs.get("sqft")
-        basis = f" for about {int(sqft):,} sq ft" if sqft else ""
+        basis = f" for {int(est['planted_sqft']):,} sq ft of measured beds" if est.get("measured") else f" for about {int(sqft):,} sq ft" if sqft else ""
         cost = (f'<div class="card sh-card estimate"><h2>Ballpark cost</h2><p class="range">{_money(est["low"])} – {_money(est["high"])}</p>'
                 f'<p class="hint">A rough installed range{e(basis)} in the {e(style)} style. Real quotes vary.</p></div>')
     why = rough_reason(prefs)
