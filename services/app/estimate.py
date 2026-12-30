@@ -92,6 +92,9 @@ def _factor(prefs, measured):
 NOT_HOME_NOTE = "A rough guess: our prices are for home yards, and this photo doesn't look like one. "
 
 
+HIGHLIGHT_NOTE = "It covers the area you highlighted, at the size you typed, without taking out any paving or lawn. "
+
+
 def compute(prefs, beds=None, short_wall=None):
     """beds: the ground to plant as measured with a tape (ADR-0066). short_wall: what the design was priced with, whatever the tape says."""
     sqft = int(prefs["sqft"])
@@ -129,7 +132,7 @@ def compute(prefs, beds=None, short_wall=None):
                  + (", lower for a side yard or strip" if prefs.get("area") in AREA_FACTOR else "")
                  + (", lawn removal" if share else "")
                  + (", plus your features" if prefs["features"] else ""),
-        "note": (NOT_HOME_NOTE if prefs.get("not_home") else "") + "Planning estimate only, not a bid. Real quotes depend on site conditions, "
+        "note": (NOT_HOME_NOTE if prefs.get("not_home") else "") + (HIGHLIGHT_NOTE if prefs.get("highlighted") else "") + "Planning estimate only, not a bid. Real quotes depend on site conditions, "
                 "demolition, irrigation, materials and labor.",
     }
 

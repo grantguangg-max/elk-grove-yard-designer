@@ -28,6 +28,7 @@ import emails
 import estimate
 import passes
 from common import client, log, now, table
+from options import rough_reason
 
 DAY = 86400
 STEPS = {2: 2 * DAY, 6: 6 * DAY}
@@ -246,7 +247,7 @@ def _design_facts(design):
         "area": (labels.get("area") or "yard").lower(),
         "low": int(est.get("low", 0) or 0),
         "high": int(est.get("high", 0) or 0),
-        "not_home": bool(prefs.get("not_home")),
+        "rough": rough_reason(prefs),
         "rebate": int(min(5000, grass * 2.5)) if grass else 0,
         "kept_until": time.strftime("%B %-d, %Y", time.gmtime(int(design.get("expires_at", now())) - 8 * 3600)),
     }

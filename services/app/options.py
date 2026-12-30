@@ -516,6 +516,12 @@ LAWN_NAME = re.compile(r"^(?:(?!on\b|in\b|by\b|near\b|beside\b|around\b)[\w'-]+\
                        re.IGNORECASE)
 
 
+def rough_reason(prefs):
+    """Why this design may not be accurate, for the pages and the emails, or "" (ADR-0070, ADR-0071)."""
+    return ("the photo doesn't look like a home yard" if prefs.get("not_home") else
+            "the photo shows little ground to plant" if prefs.get("highlighted") else "")
+
+
 def lawn_line(prefs):
     """What stays of the lawn, for the planner and the image model. "" when all of it goes or there is none."""
     return "" if "synthetic_turf" in (prefs.get("features") or []) else LAWN_STAYS.get(prefs.get("lawn"), "")

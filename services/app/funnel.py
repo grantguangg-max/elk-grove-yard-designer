@@ -32,6 +32,8 @@ EXTRAS = [
     ("photo_two_areas", "Photo showed two areas (corner lot)"),
     ("photo_not_home", "Photo wasn't a home yard, asked first"),
     ("not_home_design", "Continued with a photo that isn't a home yard"),
+    ("photo_needs_area", "Photo with little ground, asked to highlight an area"),
+    ("highlighted_design", "Highlighted an area in a photo with little ground"),
     ("view_added", "Added a second view of an area"),
     ("home_plan", "Opened the whole-home plan"),
     ("home_quote", "Asked for whole-home quotes"),
