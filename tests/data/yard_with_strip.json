@@ -1,0 +1,626 @@
+{
+ "id": "sample",
+ "created_at": 1797811200,
+ "prefs": {
+  "area": "front",
+  "sqft": 700,
+  "style": "california_native",
+  "budget": "5k_15k",
+  "change": "makeover",
+  "lawn": "replace_all",
+  "features": [
+   "path_walkway"
+  ],
+  "uses": [
+   "curb_appeal"
+  ],
+  "sun": "full_sun",
+  "upkeep": "minimal",
+  "colors": "cool",
+  "avoid": [],
+  "notes": "",
+  "keep": [],
+  "labels": {
+   "area": "Front yard",
+   "style": "California native",
+   "budget": "$5,000-$15,000",
+   "uses": [
+    "Curb appeal"
+   ],
+   "features": [
+    "Path or walkway"
+   ],
+   "lawn": "Replace all of the lawn",
+   "sun": "Full sun (6+ hours)",
+   "upkeep": "Almost never",
+   "colors": "Cool purples and blues",
+   "avoid": [],
+   "change": "Full makeover"
+  }
+ },
+ "analysis": {
+  "design_summary": "The front lawn becomes a layered California native garden: Cleveland sage and deer grass beside the walk, a western redbud for spring color to the right of the porch with California fuchsia beside it, and creeping sage along the sidewalk and in the strip by the street. A flagstone walk leads from the sidewalk to the front door. Shredded bark mulch ties the beds together.",
+  "zones": [
+   {
+    "where": "beside the walk",
+    "design": "Cleveland sage and deer grass, kept below the window sills"
+   },
+   {
+    "where": "right of the porch",
+    "design": "one western redbud as the focal tree, with California fuchsia and a few boulders around it; the large shrub by the window stays"
+   },
+   {
+    "where": "along the sidewalk and in the strip by the street",
+    "design": "a low border of 'Bee's Bliss' creeping sage, with California poppies seeded between the plants for spring color; the young street tree stays"
+   },
+   {
+    "where": "from the sidewalk to the front door",
+    "design": "a flagstone walk with a bed on each side"
+   }
+  ],
+  "materials": [
+   "Flagstone walk",
+   "Shredded bark mulch, 3 inches deep",
+   "Drip irrigation with a smart controller"
+  ],
+  "care": "Water new plants deeply once a week for the first summer, then every two to three weeks. Cut back the sages and fuchsia lightly in late fall; leave the redbud unpruned except for dead wood.",
+  "phasing": "Phase 1, about $6,500–$13,500: remove the lawn, add drip irrigation, and plant the main bed beside the walk and the redbud to the right of the porch, with mulch throughout. Phase 2, about $3,500–$9,500, when the budget allows: the flagstone walk and the creeping sage along the sidewalk and the street; those areas stay mulched until then.",
+  "plants": [
+   {
+    "name": "Bee's Bliss sage",
+    "water": "low",
+    "why": "Low gray-green groundcover with lavender spring flowers"
+   },
+   {
+    "name": "Cleveland sage",
+    "water": "low",
+    "why": "Fragrant purple flowers that bees love"
+   },
+   {
+    "name": "Deer grass",
+    "water": "low",
+    "why": "Fine texture and movement behind the sage"
+   },
+   {
+    "name": "Western redbud",
+    "water": "low",
+    "why": "Magenta spring flowers on a small native tree"
+   },
+   {
+    "name": "California fuchsia",
+    "water": "low",
+    "why": "Red-orange late-summer flowers for hummingbirds"
+   },
+   {
+    "name": "California poppy",
+    "water": "very low",
+    "why": "Reseeds for orange spring color"
+   }
+  ]
+ },
+ "estimate": {
+  "low": 10000,
+  "high": 23000,
+  "sqft": 700,
+  "budget": "$5,000-$15,000",
+  "over_budget": true,
+  "basis": "$12-$25 per sq ft for this style, lawn removal, plus your features",
+  "note": "Planning estimate only, not a bid. Real quotes depend on site conditions, demolition, irrigation, materials and labor.",
+  "budget_status": "partial",
+  "budget_max": 15000,
+  "budget_gap_min": 0,
+  "budget_gap_max": 8000
+ },
+ "estimate_parts": [
+  {
+   "label": "Planting, mulch and materials",
+   "low": 8500,
+   "high": 17500
+  },
+  {
+   "label": "Lawn removal (about 420 sq ft of grass)",
+   "low": 500,
+   "high": 1500
+  },
+  {
+   "label": "Path or walkway",
+   "low": 1200,
+   "high": 4000
+  }
+ ],
+ "image_size": [
+  1126,
+  844
+ ],
+ "before_url": "/examples/before.jpg",
+ "after_url": "/examples/after-california_native.jpg",
+ "download_before": "/examples/before.jpg",
+ "download_after": "/examples/after-california_native.jpg",
+ "shopping": {
+  "version": 2,
+  "plants": [
+   {
+    "name": "Bee's Bliss sage",
+    "botanical_name": "Salvia 'Bee's Bliss'",
+    "quantity": 8,
+    "container": "1 gallon",
+    "mature_width_ft": 6.0,
+    "where": "along the sidewalk and the street",
+    "spacing_ft": 6.0,
+    "look": {
+     "kind": "groundcover",
+     "height": 1.0,
+     "leaf": "gray",
+     "flower": "purple",
+     "spike": false,
+     "months": "April to June"
+    }
+   },
+   {
+    "name": "Cleveland sage",
+    "botanical_name": "Salvia clevelandii",
+    "quantity": 6,
+    "container": "5 gallon",
+    "mature_width_ft": 5.0,
+    "where": "beside the walk",
+    "spacing_ft": 5.0,
+    "look": {
+     "kind": "shrub",
+     "height": 4.0,
+     "leaf": "gray",
+     "flower": "purple",
+     "spike": true,
+     "months": "May to June"
+    }
+   },
+   {
+    "name": "Deer grass",
+    "botanical_name": "Muhlenbergia rigens",
+    "quantity": 5,
+    "container": "1 gallon",
+    "mature_width_ft": 4.0,
+    "where": "beside the walk",
+    "spacing_ft": 4.0,
+    "look": {
+     "kind": "grass",
+     "height": 4.0,
+     "leaf": "gray",
+     "flower": "tan",
+     "spike": true,
+     "months": "August to October"
+    }
+   },
+   {
+    "name": "Western redbud",
+    "botanical_name": "Cercis occidentalis",
+    "quantity": 1,
+    "container": "15 gallon",
+    "mature_width_ft": 12.0,
+    "where": "right of the porch",
+    "look": {
+     "kind": "tree",
+     "height": 12.0,
+     "leaf": "blue",
+     "flower": "pink",
+     "spike": false,
+     "months": "March to April"
+    }
+   },
+   {
+    "name": "California fuchsia",
+    "botanical_name": "Epilobium canum",
+    "quantity": 4,
+    "container": "1 gallon",
+    "mature_width_ft": 3.0,
+    "where": "near the redbud",
+    "spacing_ft": 3.0,
+    "look": {
+     "kind": "perennial",
+     "height": 2.0,
+     "leaf": "gray",
+     "flower": "red",
+     "spike": true,
+     "months": "August to October"
+    }
+   },
+   {
+    "name": "California poppy",
+    "botanical_name": "Eschscholzia californica",
+    "quantity": 1,
+    "container": "seed",
+    "mature_width_ft": 1.0,
+    "where": "front edges, scattered",
+    "look": {
+     "kind": "annual",
+     "height": 1.0,
+     "leaf": "blue",
+     "flower": "orange",
+     "spike": false,
+     "months": "March to June"
+    }
+   }
+  ],
+  "materials": [
+   {
+    "item": "Shredded bark mulch, 3 inches deep",
+    "quantity": 6.0,
+    "unit": "cubic yards",
+    "note": "for about 600 sq ft, 3 in deep"
+   },
+   {
+    "item": "Flagstone, 1.5-inch, for the walk",
+    "quantity": 1,
+    "unit": "ton",
+    "note": "a first guess: measure before you buy"
+   },
+   {
+    "item": "Drip irrigation kit with smart controller",
+    "quantity": 1,
+    "unit": "kit"
+   },
+   {
+    "item": "Landscape edging",
+    "quantity": 60,
+    "unit": "linear feet",
+    "note": "a first guess: measure before you buy"
+   }
+  ],
+  "tips": [
+   "Plant in October or November so roots settle in with the winter rain.",
+   "Buy about 10% extra of the smaller plants, for the ones that don't make it: 1 more Deer grass, for example.",
+   "Scatter poppy seed in fall on bare mulch; it won't germinate under thick mulch."
+  ],
+  "bed_sqft": 600,
+  "photo_bed_sqft": 600
+ },
+ "rebate": {
+  "grass_sqft": 420,
+  "estimate": 1050,
+  "coverage_sqft": 549,
+  "coverage_pct": 131,
+  "coverage_target": 60,
+  "checks": [
+   {
+    "label": "At least 60% plant coverage at maturity",
+    "ok": true,
+    "detail": "About 131% of the 420 sq ft converted, counting only very low and low water plants."
+   },
+   {
+    "label": "At least 5 plants",
+    "ok": true,
+    "detail": "24 eligible plants on the list."
+   },
+   {
+    "label": "Only very low or low water plants",
+    "ok": true,
+    "detail": "All plants on the list are very low or low water."
+   },
+   {
+    "label": "No artificial turf",
+    "ok": true,
+    "detail": "This design has none."
+   }
+  ],
+  "worksheet": [
+   {
+    "name": "Bee's Bliss sage",
+    "botanical_name": "Salvia 'Bee's Bliss'",
+    "water": "low",
+    "each_sqft": 28.3,
+    "quantity": 8,
+    "total_sqft": 226,
+    "eligible": true
+   },
+   {
+    "name": "Cleveland sage",
+    "botanical_name": "Salvia clevelandii",
+    "water": "low",
+    "each_sqft": 19.6,
+    "quantity": 6,
+    "total_sqft": 118,
+    "eligible": true
+   },
+   {
+    "name": "Deer grass",
+    "botanical_name": "Muhlenbergia rigens",
+    "water": "low",
+    "each_sqft": 12.6,
+    "quantity": 5,
+    "total_sqft": 63,
+    "eligible": true
+   },
+   {
+    "name": "Western redbud",
+    "botanical_name": "Cercis occidentalis",
+    "water": "low",
+    "each_sqft": 113.1,
+    "quantity": 1,
+    "total_sqft": 113,
+    "eligible": true
+   },
+   {
+    "name": "California fuchsia",
+    "botanical_name": "Epilobium canum",
+    "water": "low",
+    "each_sqft": 7.1,
+    "quantity": 4,
+    "total_sqft": 28,
+    "eligible": true
+   },
+   {
+    "name": "California poppy",
+    "botanical_name": "Eschscholzia californica",
+    "water": "very low",
+    "each_sqft": 0.8,
+    "quantity": 1,
+    "total_sqft": 1,
+    "eligible": true,
+    "seed": true
+   }
+  ],
+  "lawn_choice": "Replace all of the lawn"
+ },
+ "yard": {
+  "width": 48,
+  "depth": 20,
+  "drive": {
+   "side": "left",
+   "width": 18
+  },
+  "walk": {
+   "on": true,
+   "left": 20,
+   "width": 3.5
+  },
+  "lawn": {
+   "width": 0
+  },
+  "strip": {
+   "depth": 3
+  },
+  "spots": [
+   {
+    "x": 28.5,
+    "y": 2.5,
+    "w": 5,
+    "kind": "shrub"
+   },
+   {
+    "x": 41,
+    "y": 26.5,
+    "w": 1,
+    "kind": "tree"
+   }
+  ]
+ },
+ "seen": {
+  "size": [
+   1126,
+   844
+  ],
+  "things": [
+   {
+    "kind": "garage_door",
+    "box": [
+     417,
+     229,
+     559,
+     473
+    ]
+   },
+   {
+    "kind": "front_door",
+    "box": [
+     377,
+     524,
+     545,
+     573
+    ]
+   },
+   {
+    "kind": "walk",
+    "box": [
+     578,
+     537,
+     690,
+     666
+    ]
+   },
+   {
+    "kind": "sidewalk",
+    "box": [
+     690,
+     0,
+     736,
+     1000
+    ]
+   },
+   {
+    "kind": "curb",
+    "box": [
+     838,
+     444,
+     883,
+     1000
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Western redbud",
+    "box": [
+     243,
+     710,
+     602,
+     897
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Cleveland sage",
+    "box": [
+     527,
+     608,
+     634,
+     706
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Deer grass",
+    "box": [
+     578,
+     662,
+     640,
+     742
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California fuchsia",
+    "box": [
+     547,
+     875,
+     630,
+     981
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     732,
+     457,
+     835,
+     710
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     737,
+     746,
+     806,
+     924
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     634,
+     626,
+     688,
+     702
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "Bee's Bliss sage",
+    "box": [
+     640,
+     782,
+     688,
+     870
+    ]
+   },
+   {
+    "kind": "boulder",
+    "box": [
+     581,
+     768,
+     616,
+     813
+    ]
+   },
+   {
+    "kind": "boulder",
+    "box": [
+     586,
+     844,
+     628,
+     895
+    ]
+   },
+   {
+    "kind": "boulder",
+    "box": [
+     608,
+     484,
+     629,
+     551
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     572,
+     480,
+     622,
+     551
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     628,
+     457,
+     685,
+     506
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     622,
+     697,
+     690,
+     777
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     624,
+     866,
+     687,
+     986
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     701,
+     631,
+     788,
+     764
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     768,
+     448,
+     847,
+     542
+    ]
+   },
+   {
+    "kind": "plant",
+    "name": "California poppy",
+    "box": [
+     758,
+     759,
+     827,
+     848
+    ]
+   }
+  ]
+ }
+}

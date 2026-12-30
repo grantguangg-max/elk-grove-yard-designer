@@ -11,7 +11,8 @@ from test_api import sent  # noqa: F401  (a fixture)
 from test_plan_funnel import _design, email_id, model  # noqa: F401
 from test_v297 import WEB, needs_node, node
 
-SAMPLE = json.loads((WEB / "examples/sample-plan.json").read_text())
+# The sample plan until December 29, 2026: a driveway on the left and a strip by the street, which the example home doesn't have.
+SAMPLE = json.loads((WEB.parent / "tests/data/yard_with_strip.json").read_text())
 
 
 @needs_node
@@ -25,7 +26,7 @@ console.log(JSON.stringify([M.start(right, 340, 620), M.start(left, 340, 620), M
 
 
 @needs_node
-def test_the_sample_map_matches_its_picture():
+def test_a_map_matches_its_picture():
     """In the picture: the walk right of the driveway, sage and deer grass beside it, the redbud to the right, creeping sage by the street."""
     out = node(f"var p = {json.dumps(SAMPLE)}, y = M.yard(p.yard), s = M.fromPicture(y, p.shopping.plants, p.seen);"
                "console.log(JSON.stringify({ y: y, out: M.place(y, p.shopping.plants, s), seen: s }));")

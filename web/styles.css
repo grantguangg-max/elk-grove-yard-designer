@@ -69,7 +69,7 @@ h1, h2, h3 { line-height: 1.15; }
 .nav { display: flex; align-items: center; gap: 26px; font-weight: 600; font-size: 0.95rem; }
 .nav a { color: var(--text); text-decoration: none; }
 .nav a:hover { color: var(--green); }
-.nav .pill { background: var(--ink); color: #fff; padding: 9px 18px; border-radius: 999px; }
+.nav .pill { background: var(--green); color: #fff; padding: 9px 18px; border-radius: 999px; }
 .nav .pill:hover { background: var(--green-dark); color: #fff; }
 @media (max-width: 720px) { .nav a:not(.pill) { display: none; } }
 .account { display: flex; gap: 14px; align-items: center; font-size: 0.92rem; color: var(--muted); }
@@ -182,6 +182,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 
 footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 0.92rem; background: var(--bg); }
 .cta-band + footer { border-top: 0; }
+@media (max-width: 720px) { footer { padding-bottom: 96px; } }  /* the chat button stays clear of the links */
 footer p { margin: 0 0 10px; }
 
 /* ---------- before/after slider (compare.js) ---------- */
@@ -231,6 +232,9 @@ footer p { margin: 0 0 10px; }
 }
 
 /* ---------- plain pages and the app ---------- */
+/* Short pages: the footer sits at the bottom of the window */
+body:has(> main.page), body:has(> main.notfound) { min-height: 100vh; display: flex; flex-direction: column; }
+body > main.page, body > main.notfound { flex: 1 0 auto; }
 .page { padding: 44px 0 72px; }
 .page h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -0.03em; font-weight: 800; margin: 0 0 10px; }
 .page > .wrap > section > h2, .page h2 { font-size: 1.2rem; }
@@ -769,8 +773,16 @@ button.adm-danger:hover { background: #FBE7E1; }
 .fit-budget .hint { margin: 6px 0 0; }
 @media print {
   html:has(body.pl) { font-size: 13.5px; }
-  .pl-images img { max-height: 2.9in; object-fit: cover; }
+  .pl-images img { max-height: 2.5in; object-fit: cover; }
   .pl-checks { gap: 3px; margin: 4px 0 6px; }
+}
+/* The first page's text runs in two even columns and the rebate pack is a little tighter, so neither leaves a few lines on a page of their own. */
+@media print {
+  #pl-doc > .pl-page:not(.hp-area) > .pl-two { display: block; columns: 2; column-gap: 24px; }
+  #pl-doc > .pl-page:not(.hp-area) > .pl-two h2 { break-after: avoid; }
+  #pl-doc > .pl-page:not(.hp-area) > .pl-two > div:first-child h2:first-child { margin-top: 0; }
+  #pl-rebate .pl-fine, .pl-end .pl-fine { margin: 4px 0; line-height: 1.35; }
+  #pl-rebate .pl-steps { line-height: 1.35; }
 }
 @media print { .pl-worksheet .pl-bot { display: none; } .pl-worksheet td, .pl-worksheet th { padding-top: 3px; padding-bottom: 3px; } }
 
@@ -1143,8 +1155,6 @@ button.danger:hover { background: #963A21; border-color: #963A21; }
   body.home .yvc-button span { display: none; }
   body.sticky-on .yvc-button { bottom: 84px; }
 }
-body.home .nav .pill { background: var(--green); }
-body.home .nav .pill:hover { background: var(--green-dark); }
 .budget-line.near { color: var(--sun-ink); }
 
 /* ---------- v24: ballpark and the two ways forward, right under the design (ADR-0026) ---------- */
@@ -1205,7 +1215,6 @@ body.home .nav .pill:hover { background: var(--green-dark); }
 .pros-grid li { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px; }
 .pros-grid h3 { margin: 0 0 6px; }
 .pros-grid p { margin: 0; }
-body.pros .nav .pill { background: var(--green); }
 .pl-warn-note { background: var(--sun-soft); color: var(--sun-ink); padding: 8px 12px; border-radius: 10px; font-weight: 600; }
 .pl-budget { font-weight: 700; color: var(--sun-ink); margin: 0 0 8px; }
 
@@ -1341,6 +1350,8 @@ body.pros .nav .pill { background: var(--green); }
   .pg-chips, .pg-sizes select, .pg-sizes input, .pg-more summary { display: none; }
   details::details-content { content-visibility: visible; block-size: auto; }
   .pg-plants { gap: 8px; }
+  .pg-plants:has(> li:nth-child(7)) { grid-template-columns: repeat(4, 1fr); }      /* seven or more plants still leave room for the materials */
+  #pl-doc h3 { break-after: avoid; }
   .pg-plants > li { font-size: 0.72rem; padding-bottom: 6px; line-height: 1.35; }
   .pg-pic svg { height: 74px; }
   .pg-plants h4 { margin: 6px 10px 2px; font-size: 0.85rem; }

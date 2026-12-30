@@ -70,7 +70,7 @@
   function render(p) {
     if (!sample) { track("plan_opened"); }
     var lab = (p.prefs && p.prefs.labels) || {}, a = p.analysis || {}, e = p.estimate || {}, shop = p.shopping || {}, reb = p.rebate || {};
-    document.title = (lab.area || "Yard") + " plan: " + (lab.style || "") + " — YardViz";
+    document.title = (lab.area || "Yard") + " plan: " + (lab.style || "") + " | YardViz";
     $("#pl-title").textContent = (lab.area || "Yard") + ": " + (lab.style || "");
     $("#pl-meta").textContent = ["About " + Number(p.prefs.sqft).toLocaleString() + " sq ft" + (e.measured ? " in the photo, " + Number(shop.bed_sqft).toLocaleString("en-US") + " sq ft of beds measured" : ""), "Budget: " + (lab.budget || "—"),
       "Made " + new Date(p.created_at * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })].join(" · ");
@@ -199,7 +199,7 @@
             nm.appendChild(el("span", w.unchecked ? "water use to be confirmed in WUCOLS, Region 2: not counted yet"
               : (w.water || "not rated") + " water: not eligible", "pl-warn"));
           }
-          wb.appendChild(row([nm, w.each_sqft + " sq ft", String(w.quantity), w.eligible ? w.total_sqft + " sq ft" : "(not counted)"]));
+          wb.appendChild(row([nm, w.each_sqft + " sq ft", w.seed ? w.quantity + (w.quantity === 1 ? " packet" : " packets") : String(w.quantity), w.eligible ? w.total_sqft + " sq ft" : "(not counted)"]));
         });
         wb.appendChild(row(["Total plant coverage", "", "", Number(reb.coverage_sqft).toLocaleString() + " sq ft"]));
         wb.appendChild(row(["Grass (lawn) conversion area", "", "", Number(reb.grass_sqft).toLocaleString() + " sq ft"]));

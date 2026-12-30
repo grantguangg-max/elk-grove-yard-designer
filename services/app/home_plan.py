@@ -97,7 +97,7 @@ def build(home, picks, presign):
             a_sqft += _int(prefs.get("sqft"))
             a_grass += _int(reb.get("grass_sqft"))
             a_cover += _int(reb.get("coverage_sqft"))
-            a_count += sum(_int(w.get("quantity")) for w in reb.get("worksheet") or [] if w.get("eligible"))
+            a_count += sum(_int(w.get("quantity")) for w in reb.get("worksheet") or [] if w.get("eligible") and not w.get("seed"))
             for w in reb.get("worksheet") or []:
                 if not w.get("eligible") and w.get("name"):
                     (unchecked if w.get("unchecked") else thirsty).append(w["name"])

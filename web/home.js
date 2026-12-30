@@ -12,7 +12,7 @@
   var facts = {
     california_native: ["Low water", "Low upkeep", "Spring blooms"],
     modern_low_maintenance: ["Low water", "Very low upkeep", "Looks good all year"],
-    pollinator_cottage: ["Low water", "Some seasonal pruning", "Blooms spring to fall"],
+    pollinator_cottage: ["Mostly low water", "Some seasonal pruning", "Blooms spring to fall"],
     family_lawn_lite: ["Moderate water", "Moderate upkeep", "Room to play"]
   };
   var images = {

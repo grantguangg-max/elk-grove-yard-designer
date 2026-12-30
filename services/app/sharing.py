@@ -271,7 +271,7 @@ def render(share_id, design):
   <footer>
     <div class="wrap">
       <p class="small">Shared by the homeowner. This link stops working on {_date(design["expires_at"])}. YardViz is an independent design tool, not a contractor. See something that shouldn't be here? Email <a href="mailto:grant@yardviz.com?subject={quote("Report shared design " + share_id)}">grant@yardviz.com</a>.</p>
-      <p class="small"><a href="/">Home</a> · <a href="/rebate.html">Sacramento lawn rebate</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy policy</a></p>
+      <p class="small"><a href="/">Home</a> · <a href="/demo.html">Sample yard</a> · <a href="/rebate.html">Sacramento lawn rebate</a> · <a href="/landscapers.html">For landscapers</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="mailto:grant@yardviz.com">grant@yardviz.com</a> · © 2026 YardViz</p>
     </div>
   </footer>
   <script src="/compare.js" defer></script>

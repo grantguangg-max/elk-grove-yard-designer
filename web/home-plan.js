@@ -53,7 +53,7 @@
 
   function render(p) {
     var t = p.total || {};
-    document.title = "Whole-home plan — YardViz";
+    document.title = "Whole-home plan | YardViz";
     $("#hp-title").textContent = p.name || "My home";
     $("#hp-meta").textContent = [t.areas + (t.areas === 1 ? " area" : " areas"), t.views + (t.views === 1 ? " view" : " views"),
       "about " + Number(t.sqft || 0).toLocaleString() + " sq ft",

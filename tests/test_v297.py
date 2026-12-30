@@ -80,7 +80,7 @@ def test_measurements_that_cannot_be_right_are_explained():
 def test_the_sample_map_has_every_plant_on_its_list():
     p = json.loads((WEB / "examples/sample-plan.json").read_text())
     out = node(f"var p = {json.dumps(p)}, y = M.yard(p.yard); console.log(JSON.stringify({{ sqft: y.sqft, short: M.place(y, p.shopping.plants, M.fromPicture(y, p.shopping.plants, p.seen)).short }}));")
-    assert out["sqft"] == p["shopping"]["bed_sqft"] and not any(out["short"].values())
+    assert out["sqft"] - quantities.FEATURE_SQFT["patio_seating"] == p["shopping"]["bed_sqft"] and not any(out["short"].values())
 
 
 @needs_node

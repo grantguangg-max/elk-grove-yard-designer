@@ -102,7 +102,7 @@ def test_pro_choice_is_counted(sent):  # noqa: F811
 
 @pytest.mark.parametrize("low,high,budget,status,gap_min,gap_max", [
     (5500, 15000, "5k_15k", "within", 0, 0),
-    (10000, 23000, "5k_15k", "partial", 0, 8000),     # the sample plan: only $10,000-$15,000 fits
+    (10000, 23000, "5k_15k", "partial", 0, 8000),     # only $10,000-$15,000 fits
     (15000, 34000, "5k_15k", "edge", 0, 19000),       # the review's case: only the lowest estimate fits
     (16000, 30000, "5k_15k", "over", 1000, 15000),    # the minimum gap
     (15000, 34000, "not_sure", "", 0, 0),
@@ -173,12 +173,12 @@ def test_a_failed_design_can_be_removed_from_its_page():
 
 # ---------- v24.1: the launch plan's checks ----------
 
-def test_sample_plan_starts_with_a_first_phase():
+def test_the_sample_plan_fits_its_budget_and_has_a_first_phase():
     import json
     plan = json.loads(page("examples/sample-plan.json"))
     fit = estimate.budget_fit(plan["estimate"]["low"], plan["estimate"]["high"], plan["prefs"]["budget"])
     assert {k: plan["estimate"][k] for k in fit} == fit
-    assert plan["analysis"]["phasing"].startswith("Phase 1, about $6,500")
+    assert plan["analysis"]["phasing"].startswith("Phase 1, about $7,500") and fit["budget_status"] == "within"
     assert 'id="pl-budget"' in page("plan.html") and "starts with a first phase" in page("plan.js")
 
 
