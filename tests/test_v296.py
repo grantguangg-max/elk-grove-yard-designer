@@ -16,7 +16,7 @@ ART = (WEB / "plantart.js").read_text()
 
 def test_the_drawing_comes_from_our_plant_list():
     sage = plant_facts.drawing("Cleveland sage")
-    assert sage == {"kind": "shrub", "height": sage["height"], "leaf": "gray", "flower": "purple", "spike": True, "months": "May to June"}
+    assert sage == {"id": "cleveland-sage", "kind": "shrub", "height": sage["height"], "leaf": "gray", "flower": "purple", "spike": True, "months": "May to June"}
     assert plant_facts.drawing("Western redbud")["kind"] == "tree"
     assert plant_facts.drawing("Some plant nobody listed") == {}
 

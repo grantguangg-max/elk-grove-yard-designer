@@ -176,6 +176,7 @@
     "where": "by the porch and at the left edge",
     "spacing_ft": 6.0,
     "look": {
+     "id": "john-dourley-manzanita",
      "kind": "shrub",
      "height": 3.0,
      "leaf": "blue",
@@ -193,6 +194,7 @@
     "where": "beside the driveway",
     "spacing_ft": 5.0,
     "look": {
+     "id": "cleveland-sage",
      "kind": "shrub",
      "height": 4.0,
      "leaf": "gray",
@@ -210,6 +212,7 @@
     "where": "left of the walk",
     "spacing_ft": 4.0,
     "look": {
+     "id": "deer-grass",
      "kind": "grass",
      "height": 4.0,
      "leaf": "gray",
@@ -226,6 +229,7 @@
     "mature_width_ft": 12.0,
     "where": "between the front door and the garage",
     "look": {
+     "id": "western-redbud",
      "kind": "tree",
      "height": 12.0,
      "leaf": "blue",
@@ -243,6 +247,7 @@
     "where": "beside the driveway, near the sidewalk",
     "spacing_ft": 3.0,
     "look": {
+     "id": "california-fuchsia",
      "kind": "perennial",
      "height": 2.0,
      "leaf": "gray",
@@ -260,6 +265,7 @@
     "where": "right of the walk, near the sidewalk",
     "spacing_ft": 1.0,
     "look": {
+     "id": "blue-eyed-grass",
      "kind": "perennial",
      "height": 1.0,
      "leaf": "green",
@@ -276,6 +282,7 @@
     "mature_width_ft": 1.0,
     "where": "along the walk, scattered",
     "look": {
+     "id": "california-poppy",
      "kind": "annual",
      "height": 1.0,
      "leaf": "blue",
