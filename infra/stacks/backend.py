@@ -542,7 +542,7 @@ class Backend(Construct):
             metric_value="1",
         )
         alarms.append(cloudwatch.Alarm(
-            self, "GeminiErrorsAlarm", alarm_description="Gemini image edits are failing (check key and billing)",
+            self, "GeminiErrorsAlarm", alarm_description="Gemini image edits are failing (check the spending cap, key and billing)",
             metric=gemini_errors.metric(statistic="Sum", period=Duration.minutes(5)),
             threshold=1, evaluation_periods=1,
             comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,

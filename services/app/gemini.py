@@ -7,6 +7,7 @@ role can read and decrypt it. See ADR-0009.
 import base64
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -45,6 +46,19 @@ def _jpeg_part(data):
     return {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(data).decode("ascii")}}
 
 
+SPENDING_CAP = re.compile(r"spend(ing)?[ -](cap|limit)", re.I)
+
+
+def _reason(body):
+    """Google's own explanation of an error, short enough for one log line."""
+    text = body.decode("utf-8", "replace")
+    try:
+        text = str(json.loads(text)["error"]["message"])
+    except (ValueError, KeyError, TypeError):
+        pass
+    return " ".join(text.split())[:300]
+
+
 def _post(model, body, timeout, api=API):
     request = urllib.request.Request(
         api.format(model=model), data=json.dumps(body).encode("utf-8"), method="POST",
@@ -54,9 +68,12 @@ def _post(model, body, timeout, api=API):
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read())
     except urllib.error.HTTPError as err:
-        detail = err.read()[:300].decode("utf-8", "replace")
+        detail = _reason(err.read())
+        if err.code == 429 and SPENDING_CAP.search(detail):
+            # Our own monthly cap (ADR-0069). It lasts until somebody raises it or the month ends, so a retry can't help.
+            raise GeminiError(f"HTTP 429: {detail}") from err
         if err.code in (408, 429, 500, 502, 503, 504):
-            raise GeminiTransient(f"HTTP {err.code}") from err
+            raise GeminiTransient(f"HTTP {err.code}: {detail}") from err
         raise GeminiError(f"HTTP {err.code}: {detail}") from err
     except (urllib.error.URLError, TimeoutError) as err:
         raise GeminiTransient(str(err)) from err

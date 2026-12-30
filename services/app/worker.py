@@ -51,6 +51,7 @@ TRANSIENT = {
 }
 MAX_RENDERS = 3         # v27: the first good one ends it, so most designs still take one or two
 MAX_EDIT_RENDERS = 2    # changing the plants in a finished design
+RETRY_SECONDS = 45      # wait before the one retry; the page stops checking after 6 minutes (ADR-0069)
 LAST_START = 120        # seconds: no new drawing after this, so the worker's 5 minutes are never cut short
 
 
@@ -78,10 +79,22 @@ def handler(event, context):
             if attempt >= 2:
                 _finish(design_id, "failed", "Our design service is busy. Please try again in a few minutes.")
                 log("design_failed", design=design_id, reason=str(err))
+                if isinstance(err.__cause__, gemini.GeminiTransient):
+                    log("gemini_error", design=design_id, detail=str(err)[:300])  # sends the alarm email (ADR-0069)
             else:
                 log("design_retry", design=design_id, reason=str(err))
                 failures.append({"itemIdentifier": record["messageId"]})
+                _retry_soon(record)
     return {"batchItemFailures": failures}
+
+
+def _retry_soon(record):
+    """Without this the message waits out the queue's 10 minutes, and the page has stopped checking by then."""
+    try:
+        client("sqs").change_message_visibility(QueueUrl=os.environ["QUEUE_URL"], ReceiptHandle=record["receiptHandle"],
+                                                VisibilityTimeout=RETRY_SECONDS)
+    except Exception as err:  # the retry still comes, only later
+        log("retry_soon_failed", error=type(err).__name__)
 
 
 def process(design_id):
