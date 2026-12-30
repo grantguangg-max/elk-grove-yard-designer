@@ -646,7 +646,7 @@
               <p class="ns-kicker"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> Optional · free</p>
               <h3>I'd like a landscaper to do it</h3>
               <ul class="ns-list">
-                <li id="pro-who">Licensed local landscapers: we're signing them up now</li>
+                <li id="pro-who">None have joined yet: we're signing up licensed local landscapers now</li>
                 <li>Your design, plants and budget go with your request</li>
                 <li>Or show this design to any landscaper you already know</li>
                 <li>No obligation, and you hire anyone directly</li>
@@ -666,7 +666,7 @@
             <h2 id="quote-title">Want a landscaper? Join the waitlist</h2>
             <button type="button" class="secondary" id="quote-open" aria-expanded="false" aria-controls="quote-form">Join the waitlist</button>
           </div>
-          <p class="hint" id="quote-intro">Free and no obligation. We're still signing up licensed (CSLB C-27) landscapers. Send your request now, and we'll introduce you when one who serves your area joins (up to three).</p>
+          <p class="hint" id="quote-intro">Free and no obligation. No landscapers have joined yet. We're still signing up licensed (CSLB C-27) landscapers. Send your request now, and we'll introduce you when one who serves your area joins (up to three).</p>
           <div id="quote-done" hidden>
             <p class="ok-text" id="quote-done-text">You're on the waitlist. Check your email for a confirmation.</p>
           </div>
@@ -707,13 +707,13 @@
             <button type="button" class="secondary" data-use="maybe" aria-pressed="false">Maybe</button>
             <button type="button" class="secondary" data-use="no" aria-pressed="false">No</button>
           </div>
+          <p class="form-status" id="ask-status" role="status" aria-live="polite"></p>
           <form class="ask-form" id="ask-form" novalidate hidden>
             <label for="ask-missing">What's missing? <span class="optional">(optional)</span></label>
             <textarea id="ask-missing" name="missing" rows="2" maxlength="300" aria-describedby="ask-hint"></textarea>
             <p class="hint" id="ask-hint">Only YardViz sees this. Please leave out names, addresses and phone numbers.</p>
-            <button type="submit" class="primary" id="ask-send">Send</button>
+            <button type="submit" class="primary" id="ask-send" disabled>Send comment</button>
           </form>
-          <p class="form-status" id="ask-status" role="status" aria-live="polite"></p>
         </section>
 
         <!-- v22: the plan at a glance, with the rebate and the locked quantities where they matter -->

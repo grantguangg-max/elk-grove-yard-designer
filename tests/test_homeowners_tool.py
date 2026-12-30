@@ -71,7 +71,7 @@ def test_the_answer_goes_with_the_design_and_grants_own_stay_out(sent, model, mo
 
 def test_the_question_is_on_the_design_page_and_in_the_privacy_page():
     html = (WEB / "design.html").read_text()
-    card = html[html.index('id="ask-card"'):html.index('id="ask-status"')]
+    card = html[html.index('id="ask-card"'):html.index('id="plan-card"')]
     assert "Would you use this plan?" in card and "What's missing?" in card and 'maxlength="300"' in card
     assert re.findall(r'data-use="(\w+)"', card) == list(api.ANSWERS)
     assert html.index('id="next-step"') < html.index('id="ask-card"') < html.index('id="plan-card"')
@@ -108,3 +108,21 @@ def test_the_test_copy_shows_its_version():
     space = {"__file__": str(WEB.parent / "infra/stacks/preview_stack.py")}
     exec("import subprocess\nfrom pathlib import Path\n" + code[code.index("def version()"):code.index("BEACON =")], space)
     assert f"version {space['version']()}." in space["BANNER"] and "@media print { [data-test-copy] { display: none } }" in space["BANNER"]
+
+
+def test_every_page_rounds_the_rebate_down():
+    """141 sq ft is $352.50: the design page said $353 and the plan $352 (ChatGPT's test, December 30)."""
+    assert int(141 * plan.REBATE_RATE) == 352
+    assert "Math.floor(d.grass_sqft * 2.5)" in (WEB / "design.js").read_text() and "Math.floor(n)" in (WEB / "rebate.js").read_text()
+
+
+def test_a_cost_that_is_partly_over_is_near_the_budget_on_every_page():
+    for name in ("design", "plan", "demo"):
+        js = (WEB / f"{name}.js").read_text()
+        assert "of this range fits" not in js and '"Near " + ' in js and "The high end is about" in js
+
+
+def test_the_cost_picture_names_the_lines_it_leaves_out():
+    parts = [p["label"].lower() for p in json.loads((WEB / "examples/sample-plan.json").read_text())["estimate_parts"]]
+    assert len(parts) == 6 and "tree" in " ".join(parts[4:]) and "patio" in " ".join(parts[4:])       # the picture shows the first four
+    assert "Two more lines in this example, a shade tree and a patio" in (WEB / "index.html").read_text()

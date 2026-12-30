@@ -91,8 +91,7 @@
     var theBudget = "the budget (" + String(e.budget || "").replace(/^Under /, "under ") + ")";
     var budgetText = !e.budget_status ? ""
       : e.budget_status === "within" ? "Fits " + theBudget + "."
-      : e.budget_status === "partial" ? "Only " + money(e.low) + " – " + money(e.budget_max) + " of this range fits " + theBudget +
-        ", so the plan below starts with a first phase."
+      : e.budget_status === "partial" ? "Near " + theBudget + ". The high end is about " + money(e.budget_gap_max) + " over it, so the plan below starts with a first phase."
       : e.budget_status === "edge" ? "Only the lowest estimate fits " + theBudget + ", so the plan below starts with a first phase."
       : "Over " + theBudget + " by at least " + money(e.budget_gap_min) + ", so the plan below starts with a first phase.";
     $("#pl-budget").textContent = budgetText;

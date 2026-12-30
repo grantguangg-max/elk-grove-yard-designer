@@ -33,8 +33,7 @@
     var b = BUDGETS[key], max = b[1], yours = "your budget (" + b[0].replace(/^Under /, "under ") + ")";
     if (max === null || high <= max) { return { text: "Fits " + yours + ".", cls: "" }; }
     if (low < max) {
-      return { text: "Only " + money(low) + " – " + money(max) + " of this range fits " + yours +
-        ". The high end is about " + money(high - max) + " over, so the plan would start with a first phase.", cls: "near" };
+      return { text: "Near " + yours + ". The high end is about " + money(high - max) + " over it, so the plan would start with a first phase.", cls: "near" };
     }
     if (low === max) { return { text: "Only the lowest estimate fits " + yours + ".", cls: "over" }; }
     return { text: "Over " + yours + " by at least " + money(low - max) + ".", cls: "over" };
