@@ -262,6 +262,8 @@
   function findView(a, id) { return viewsOf(a).filter(function (v) { return v.id === id; })[0] || null; }
 
   // ADR-0070: a photo of a workplace isn't a view of the home, and doesn't match one.
+  // ADR-0071: outdoors, but little open ground. The visitor highlights the area; YardViz doesn't pick one.
+  function needsArea() { return !!(state.check && state.check.needs_area); }
   function notHome() { return !!(state.check && state.check.not_home); }
 
   function renderViews(a) {
@@ -1093,7 +1095,7 @@
     var statusEl = $("#photo-status");
     state.anyway = false;
     $(".file-name").textContent = file.name;
-    $("#design-form").hidden = true;
+    $("#design-form").hidden = $("#step-area").hidden = true;
     setStatus(statusEl, "Preparing your photo…");
     preparePhoto(file).then(function (prepared) {
       state.canvas = prepared.canvas;
@@ -1132,7 +1134,13 @@
     if (state.me.guest) { state.me.guest_started = true; }
     showCheck(result);
     var usable = result.verdict === "ok" || result.verdict === "warn" || (result.verdict === "ask" && state.anyway);
-    if (usable && !(result.privacy || []).length) { openQuick(result); }
+    if (usable && !(result.privacy || []).length) { nextStep(result); }
+  }
+  function nextStep(result) {
+    if (!result.needs_area) { openQuick(result); return; }
+    state.formReady = false;
+    state.replace = {};
+    openArea(result, null, null);
   }
 
   // ADR-0070: the photo shows ground we could plant, but not a home's yard. Nothing is made until they say so.
@@ -1173,15 +1181,20 @@
     }
     if (result.verdict === "ask" && !state.anyway) {
       status.className = "check-status bad";
-      status.textContent = "This doesn't look like a home yard.";
+      status.textContent = !result.needs_area ? "This doesn't look like a home yard."
+        : result.not_home ? "This doesn't look like a home yard, and we see little ground to plant." : "We see only a little ground to plant in this photo.";
+      $("#ask-how").hidden = !result.needs_area;
+      $("#ask-go").textContent = result.needs_area ? "Highlight the area" : "Continue anyway";
       $(".check-tip", panel).textContent = "";
       var left = state.me ? state.me.designs_left_today : 0;
       $("#ask-cost").textContent = state.me && state.me.guest ? "your free design" : left > 0 ? "1 of today's " + left + " designs" : "one of your designs";
       $("#ask-box").hidden = false;
       $("#design-form").hidden = true;
+      $("#step-area").hidden = true;
       return;
     }
-    if (result.not_home) { warnings.unshift("This doesn't look like a home yard, so the design may not look right."); }
+    if (result.needs_area) { warnings.unshift("Only the area you highlight changes. The design may not look right."); }
+    else if (result.not_home) { warnings.unshift("This doesn't look like a home yard, so the design may not look right."); }
     status.className = "check-status good";
     status.textContent = warnings.length ? "✓ We can use this photo, with a few notes:" : result.tip ? "✓ We can use this photo." : "✓ Your photo looks great.";
     warnings.forEach(function (w) {
@@ -1285,7 +1298,7 @@
     $("#open-cover").addEventListener("click", openCover);
     $("#privacy-ok").addEventListener("click", function () {
       $(".privacy-box").hidden = true;
-      openQuick(state.check);
+      nextStep(state.check);
     });
   }
 
@@ -1496,7 +1509,7 @@
     var covered = areaTool.coverage();
     var status = $("#area-status");
     if (covered < 0.005) {
-      status.textContent = "Nothing marked yet. Paint the areas to redesign, or let us mark them.";
+      status.textContent = needsArea() ? "Nothing highlighted yet. Paint with your finger or mouse." : "Nothing marked yet. Paint the areas to redesign, or let us mark them.";
     } else {
       status.textContent = "Marked " + Math.max(1, Math.round(covered * 100)) + "% of the photo. Paint or erase to adjust.";
     }
@@ -1654,7 +1667,7 @@
     $("#area-mark").hidden = !mark;
     if (mark) {
       areaTool.resize();
-      showTips(false);
+      if (!needsArea()) { showTips(false); }
     }
   }
 
@@ -1666,8 +1679,15 @@
     step.hidden = false;
     state.areaCheck = check;
     state.areaPrefs = prefs;
-    var wanted = state.editRoute || "mark";
+    var wanted = state.editRoute || "mark", only = needsArea();
+    if (only) { wanted = "mark"; }
     state.editRoute = null;
+    $("#step-area .route-choice").hidden = $("#area-help").hidden = $("#area-legend").hidden = $("#area-kept").hidden = $("#area-auto").hidden = only;
+    $("#area-kicker").textContent = only ? "Before your choices" : "Optional · from More choices";
+    $("#area-title").textContent = only ? "Highlight the area" : "What should change?";
+    $("#area-intro").textContent = only ? "Paint over the ground where you want plants, even if it's paved now. Everything you don't paint stays exactly as in your photo."
+      : "Paint over the lawn and beds you want changed.";
+    $("#area-next").textContent = only && !state.formReady ? "Continue" : "Done: back to my choices";
     $$("input[name=route]").forEach(function (r) { r.checked = r.value === wanted; });
     $("#area-mark").hidden = wanted !== "mark";
     areaTool.outlines = plantsBy("replace").map(function (pl) { return pl.points; });
@@ -1680,12 +1700,12 @@
       updateStatus();
       if (maskUrl) {
         areaTool.loadMaskUrl(maskUrl).then(function (ok) {
-          if (ok) { updateStatus(); } else { suggestArea(); }
+          if (ok || only) { updateStatus(); } else { suggestArea(); }
         });
-      } else {
+      } else if (!only) {
         suggestArea();
       }
-      if (wanted === "mark") { showTips(false); }
+      if (wanted === "mark" && !only) { showTips(false); }
     };
     photo.src = src;
     if (photo.complete && photo.naturalWidth && photo.onload) { photo.onload(); }
@@ -1714,7 +1734,7 @@
     });
     $("#area-next").addEventListener("click", function () {
       if (areaRoute() === "mark" && areaTool.coverage() < 0.005) {
-        $("#area-status").textContent = "Please mark at least one area to redesign.";
+        $("#area-status").textContent = needsArea() ? "Please highlight the area you want designed first." : "Please mark at least one area to redesign.";
         return;
       }
       if (state.formReady) { backToForm(); return; }  // marking from "More choices": back to the choices, as they were
@@ -1861,7 +1881,7 @@
     setRadio(form, "sideUse", (prefs && prefs.side_use) || "path");
     // No proper walk to the front door in the photo: suggest one (the homeowner can untick it).
     state.pathSuggested = false;
-    if (!prefs && (fill.area || "front") === "front" && (fill.entry_walk === "none" || fill.entry_walk === "narrow")) {
+    if (!prefs && !check.needs_area && (fill.area || "front") === "front" && (fill.entry_walk === "none" || fill.entry_walk === "narrow")) {
       setChecks(form, "features", (last.features || []).concat(["path_walkway"]));
       state.pathSuggested = fill.entry_walk === "none"
         ? "Path suggested from your photo: there's no walk from the street to your front door. Untick it if you'd rather not."
@@ -1886,16 +1906,23 @@
       sqft.value = (prefs && prefs.sqft) || mid;
     } else {
       hint.hidden = true;
-      sqft.value = (prefs && prefs.sqft) || 600;
+      sqft.value = (prefs && prefs.sqft) || (check.needs_area ? "" : 600);
+    }
+    if (check.needs_area) {      // the photo can't tell how big the highlighted part is, and the price follows the size
+      state.estimateValue = null;
+      if (!prefs) { sqft.value = ""; }
+      hint.hidden = false;
+      hint.textContent = "About how big is the area you highlighted? It drives the cost estimate. For scale: a parking space is about 160 sq ft.";
+      openMore();
     }
 
-    var hasLawn = fill.has_lawn !== false;
+    var hasLawn = fill.has_lawn !== false && !check.needs_area;
     $("#lawn-set").hidden = !hasLawn;
     setRadio(form, "lawn", (prefs && prefs.lawn !== "no_lawn" && prefs.lawn) || "replace_part");
 
     var keepBox = $("#keep-options");
     keepBox.innerHTML = "";
-    var candidates = fill.keep_candidates || [];
+    var candidates = check.needs_area ? [] : fill.keep_candidates || [];      // what they highlighted changes
     candidates.forEach(function (name) {
       var label = document.createElement("label");
       label.className = "chip";
@@ -2126,10 +2153,11 @@
       ? "You marked " + Math.max(1, Math.round(areaTool.coverage() * 100)) + "% of the photo. Anything you didn't mark stays exactly as in your photo."
       : "YardViz decides: we redesign the lawn and beds and keep the house, garage and driveway.") +
       (plantsLine ? " " + plantsLine : "");
-    $("#route-plants").hidden = loaded && kept + replaced === 0;
+    if (needsArea()) { $("#route-summary").textContent = "You highlighted " + Math.max(1, Math.round(areaTool.coverage() * 100)) + "% of the photo. Everything else stays exactly as in your photo."; }
+    $("#route-plants").hidden = needsArea() || (loaded && kept + replaced === 0);
     $("#route-plants").textContent = replaced ? "Change which plants" : "Replace some plants";
     $("#route-mark").textContent = mark ? "Edit my marking" : "Mark the area myself";
-    $("#route-auto").hidden = !mark;
+    $("#route-auto").hidden = !mark || needsArea();
   }
 
   function updateMoreSummary() {
@@ -2192,6 +2220,7 @@
       if (areaRoute() === "mark" && areaTool.ready) {  // already marked: show it again, as it was
         $("#design-form").hidden = true;
         $("#step-area").hidden = false;
+        $("#area-next").textContent = "Done: back to my choices";
         areaTool.resize();
         $("#step-area").scrollIntoView({ behavior: "smooth", block: "start" });
         return;
@@ -2227,14 +2256,16 @@
       resetPhoto();
       state.photo = photoId;
       state.check = check;
-      state.anyway = !!check.not_home;      // they said yes when they made the design they are changing
+      state.anyway = !!(check.not_home || check.needs_area);      // they said yes when they made the design they are changing
       state.localWarnings = [];
       $(".photo-row").hidden = false;
       $(".preview").src = check.photoUrl;
       $(".file-name").textContent = "Your earlier photo";
       showCheck(check);
       $(".privacy-box").hidden = true;
-      if (state.editRoute === "mark" || state.editMaskUrl || (state.editReplaceLabels || []).length) {
+      if (check.needs_area) {
+        openArea(check, state.editPrefs, state.editMaskUrl);
+      } else if (state.editRoute === "mark" || state.editMaskUrl || (state.editReplaceLabels || []).length) {
         openPlants(check, state.editPrefs, state.editMaskUrl);
       } else {
         setRoute("auto");
@@ -2374,7 +2405,7 @@
         setStatus($("#problem-status"), "");
         return showView("problem");
       }
-      showProgress(d.status, !!(d.prefs || {}).not_home);
+      showProgress(d.status, !!((d.prefs || {}).not_home || (d.prefs || {}).highlighted));
       if (Date.now() - startedAt > POLL_LIMIT_MS) {
         $("#progress-text").textContent = "This is taking longer than usual. Refresh this page in a few minutes; your design will appear here.";
         return;
@@ -2445,7 +2476,8 @@
     maskImg.hidden = true;
     if (d.mask_url) { maskImg.src = d.mask_url; }
 
-    $("#not-home-note").hidden = !p.not_home;
+    $("#not-home-note").hidden = !(p.not_home || p.highlighted);
+    $("#rough-why").textContent = p.not_home ? "This photo doesn't look like a home yard" : "This photo shows little ground to plant";
     var note = $("#quality-note");
     var failed = q.checked && !q.passed;
     note.hidden = !(failed || q.look_for);

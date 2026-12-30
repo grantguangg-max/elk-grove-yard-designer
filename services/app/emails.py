@@ -6,6 +6,7 @@ from email.mime.text import MIMEText
 from email.utils import formataddr
 
 from common import client, esc
+from options import rough_reason
 
 
 def sender():
@@ -85,9 +86,6 @@ def _rows(pairs):
     )
 
 
-NOT_HOME = "the photo doesn't look like a home yard, so the design and the ballpark may not be accurate"
-
-
 def quote_request(to, partner_name, request, design, before, after, reply_to):
     """Sent to a landscaper the homeowner picked, and to YardViz itself."""
     estimate = design.get("estimate", {})
@@ -112,7 +110,7 @@ def quote_request(to, partner_name, request, design, before, after, reply_to):
         ("Homeowner's design notes", prefs.get("notes")),
         ("Notes for landscapers", request.get("notes")),
         ("YardViz ballpark", f'${estimate.get("low", 0):,}-${estimate.get("high", 0):,}' if estimate else ""),
-        ("Please note", NOT_HOME if prefs.get("not_home") else ""),
+        ("Please note", f"{rough_reason(prefs)}, so the design and the ballpark may not be accurate" if rough_reason(prefs) else ""),
         ("Landscapers chosen", request.get("partner_names")),
     ]
     greeting = f"Hi {partner_name}," if partner_name else "Hi,"
@@ -265,7 +263,7 @@ def _money(n):
 def design_ready(to, facts, unsubscribe_url):
     """Service email: the design someone started has finished."""
     more = "Try another style any time." if facts.get("pass") else "Try another style any time; you get 3 free designs a day."
-    rough = " A rough guess: the photo doesn't look like a home yard, so the design may not be accurate." if facts.get("not_home") else ""
+    rough = f" A rough guess: {facts['rough']}, so the design may not be accurate." if facts.get("rough") else ""
     cost = f"Ballpark cost: {_money(facts['low'])}–{_money(facts['high'])}.{rough}\n" if facts.get("high") else ""
     rebate = (f"Replacing your lawn? City of Sacramento water customers may get up to {_money(facts['rebate'])} back: "
               f"{site()}/rebate.html\n") if facts.get("rebate") else ""

@@ -114,7 +114,7 @@
               <ul class="check-warnings"></ul>
               <!-- ADR-0070: outdoor ground that isn't a home's yard. The visitor decides. -->
               <div class="ask-box" id="ask-box" role="group" aria-label="Continue with this photo?" hidden>
-                <p>The design may not look right, and it will use <span id="ask-cost">one of your designs</span>. Do you want to continue?</p>
+                <p><span id="ask-how" hidden>You can highlight the area you want designed. </span>The design may not look right, and it will use <span id="ask-cost">one of your designs</span>. Do you want to continue?</p>
                 <div class="button-row">
                   <button type="button" class="secondary" id="ask-go">Continue anyway</button>
                   <button type="button" class="link" id="ask-other">Choose another photo</button>
@@ -161,8 +161,8 @@
 
         <!-- Step 3: what should change: let YardViz decide, or mark the area -->
         <div class="card step" id="step-area" hidden>
-          <p class="step-kicker">Optional · from More choices</p>
-          <h2>What should change?</h2>
+          <p class="step-kicker" id="area-kicker">Optional · from More choices</p>
+          <h2 id="area-title">What should change?</h2>
           <div class="route-choice" role="radiogroup" aria-label="How to pick what changes">
             <label class="route-card">
               <input type="radio" name="route" value="auto">
@@ -183,7 +183,7 @@
           </div>
           <div id="area-mark">
             <div class="area-head">
-              <p class="muted area-intro">Paint over the lawn and beds you want changed.</p>
+              <p class="muted area-intro" id="area-intro">Paint over the lawn and beds you want changed.</p>
               <button type="button" class="link area-help" id="area-help">How to mark</button>
             </div>
             <div class="area-wrap" id="area-wrap">
@@ -191,8 +191,8 @@
               <canvas class="area-canvas" id="area-canvas" aria-label="Paint the areas to redesign"></canvas>
               <span class="area-badge" id="area-badge" hidden></span>
             </div>
-            <p class="area-legend"><span class="sw sw-green"></span> Area to redesign <span class="sw sw-yellow"></span> Plants you're replacing <span class="sw sw-kept"></span> Plants you're keeping</p>
-            <p class="area-kept"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span><strong>Always kept:</strong> house, garage, driveway, cars, the walk to your door, and the plants you kept</span></p>
+            <p class="area-legend" id="area-legend"><span class="sw sw-green"></span> Area to redesign <span class="sw sw-yellow"></span> Plants you're replacing <span class="sw sw-kept"></span> Plants you're keeping</p>
+            <p class="area-kept" id="area-kept"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> <span><strong>Always kept:</strong> house, garage, driveway, cars, the walk to your door, and the plants you kept</span></p>
             <div class="area-tools">
               <div class="area-seg" role="group" aria-label="Tool">
                 <button type="button" class="area-tool" data-tool="paint" aria-pressed="true">Paint</button>
@@ -534,7 +534,7 @@
         </div>
         <p class="hint">Drag the line to compare. Plants are shown about three years after planting. This is a YardViz design concept to help you picture options, not a construction plan.</p>
         <label class="mask-toggle" id="mask-toggle" hidden><input type="checkbox" id="mask-show"> Show the areas I marked</label>
-        <p class="notice" id="not-home-note" hidden>This photo doesn't look like a home yard, so this design and its plan may not be accurate. Treat the cost as a rough guess. We left out the lawn rebate figures.</p>
+        <p class="notice" id="not-home-note" hidden><span id="rough-why"></span>, so this design and its plan may not be accurate. Treat the cost as a rough guess. We left out the lawn rebate figures.</p>
         <p class="notice" id="quality-note" hidden></p>
         <!-- v22: one main action; the rest under More -->
         <div class="button-row result-actions">

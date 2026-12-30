@@ -7,7 +7,7 @@ if the user would like to continue, notify the design may not look right, and a 
 
 - The photo check has one more question, `other_ground`: was the photo taken outdoors, and does it show ground that could be planted? If yes, the answer is
   "ask" instead of "reject". Indoor photos, close-ups, paved streets and screenshots still get a no, and so does a photo where that ground
-  fills under a quarter of the frame. A no costs the visitor nothing.
+  fills under a quarter of the frame (since ADR-0071 that one can be highlighted). A no costs the visitor nothing.
 - The page asks before anything is made: the design may not look right and uses one design. The API makes no design from such a photo without that yes
   (`anyway`), so an old page or a direct call can't skip the question.
 - The yes is saved with the design's choices as `not_home`, so a new version, a budget version and a plant change carry it too.

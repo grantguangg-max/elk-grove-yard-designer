@@ -21,6 +21,7 @@ from urllib.parse import quote
 from botocore.exceptions import ClientError
 
 from common import client, log, now, table
+from options import rough_reason
 
 SHARE_ID_LEN = 12
 SHARE_TEXT = ("My photo doesn't show my house number, license plates or people's faces, "
@@ -202,8 +203,8 @@ def render(share_id, design):
         basis = f" for about {int(sqft):,} sq ft" if sqft else ""
         cost = (f'<div class="card sh-card estimate"><h2>Ballpark cost</h2><p class="range">{_money(est["low"])} – {_money(est["high"])}</p>'
                 f'<p class="hint">A rough installed range{e(basis)} in the {e(style)} style. Real quotes vary.</p></div>')
-    rough = ('<p class="notice">The photo doesn\'t look like a home yard, so this design, its plants and its cost may not be '
-             'accurate.</p>') if prefs.get("not_home") else ""
+    why = rough_reason(prefs)
+    rough = f'<p class="notice">{e(why[0].upper() + why[1:])}, so this design, its plants and its cost may not be accurate.</p>' if why else ""
     pin_text = f"{area} makeover: {style} style, Greater Sacramento. Made with YardViz."
     share_links = (
         f'<a class="sh-btn" href="https://www.facebook.com/sharer/sharer.php?u={quote(link, safe="")}" target="_blank" rel="noopener">Facebook</a>'

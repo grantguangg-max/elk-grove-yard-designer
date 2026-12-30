@@ -42,7 +42,7 @@ from common import client, log, now, table
 from options import (ADD_ONLY_LANDSCAPING, BACK_LIVING, BACK_RULE, BACK_VIEWS, back_lines, CHANGE, COLORS, CURB_RULE, ENTRY_RULE, FEATURES, LAWN, NEIGHBOR_RULE, NO_STRIP,
                      PET_TOXIC_WORDS, PLANT_THE_STRIP, NO_NEW_PAVING, SIDE_AREAS, SIDE_RULE, SIDE_USES, SIDE_WALK_STAYS, SEEN_FEATURES, STYLES, all_new_ground, asked_objects, describe, lawn_line, left_out_words, loose_path, may_add_paving,
                      mentions_unasked, new_path, nothing_else, path_kind, truly_added, walkway_line, with_feature_zones, feature_prompt, feature_sizes, features_named,
-                     on_this_lot, tree_seen, without_features, without_lawn, TREE_NAME)
+                     on_this_lot, rough_reason, tree_seen, without_features, without_lawn, TREE_NAME)
 
 TRANSIENT = {
     "ThrottlingException", "ServiceUnavailableException", "ModelNotReadyException",
@@ -125,12 +125,16 @@ def process(design_id):
 
         cost = estimate.compute(prefs)
         match = _load_match(s3, bucket, prefs)
-        yard = _load_yard(design, base)
+        marked = _load_mask(s3, bucket, design.get("mask_key"))
+        highlighted = bool(prefs.get("highlighted"))       # ADR-0071: only what they highlighted, whatever the outlines say
+        if highlighted and marked is None:
+            raise Rejected("We couldn't read the area you highlighted. Please highlight it again.")
+        yard = None if highlighted else _load_yard(design, base)
         prefs = settled(prefs, yard)
-        plan = plan_design(base_jpeg, prefs, cost, design.get("photo_summary", ""), match=match, yard=yard)
+        plan = plan_design(base_jpeg, prefs, cost, design.get("photo_summary", ""), match=match, yard=yard,
+                           area_map=area.overlay(base, marked) if highlighted else None)
         if plan.get("is_yard") is False:
             raise Rejected("This photo doesn't look like a yard. Please upload a photo of your front or back yard.")
-        marked = _load_mask(s3, bucket, design.get("mask_key"))
         kept = _load_mask(s3, bucket, design.get("keep_mask_key"))
         plants = {"replace": list(design.get("replace_labels") or []), "keep": list(design.get("keep_labels") or []),
                   "walks": list(design.get("walk_labels") or [])}
@@ -800,16 +804,16 @@ def placed(plan, prefs):
     return plan
 
 
-def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
+def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None, area_map=None):
     """The plan, cleaned up, and without a new tree where there is no room for one (v26.7). Also used by
     scripts/run_test_set.py."""
     parts, asked = trees.room(yard), trees.asked(prefs)
-    plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard)
+    plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, area_map=area_map)
     if prefs.get("side_walk") and plan.get("is_yard") is not False and on_the_paving(plan, yard):
         # Asked once more here too: what is left after taking beds out is a thin plan.
         log("plan_on_paving")
         try:
-            plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=PAVED_AGAIN)
+            plan = make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=PAVED_AGAIN, area_map=area_map)
         except Exception as err:  # noqa: BLE001 - the first plan still works without those beds
             log("plan_on_paving_retry_failed", error=type(err).__name__)
     plan = clean_plan(plan, prefs, yard)
@@ -821,7 +825,7 @@ def plan_design(photo, prefs, cost, photo_summary, match=None, yard=None):
         # Asked once more, with everything that was wrong: a plan written without a tree is better than one with sentences taken out.
         log("plan_again", walk=WALK_AGAIN in again, tree=NO_TREE_AGAIN in again)
         try:
-            plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=again), prefs, yard)
+            plan = clean_plan(make_plan(photo, prefs, cost, photo_summary, match=match, yard=yard, again=again, area_map=area_map), prefs, yard)
         except Exception as err:  # noqa: BLE001 - the first plan is still good without them
             log("plan_again_failed", error=type(err).__name__)
         # The new plan is checked for both, whatever was wrong with the first.
@@ -854,7 +858,16 @@ NOT_HOME_RULE = ("The building in the photo is not a house. It stays exactly the
                  "size, and no house, garage, porch or driveway is added.")
 
 
-def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""):
+# ADR-0071: a photo with little open ground. The person highlighted where they want plants, sometimes on paving.
+HIGHLIGHT_PLAN = ("The SECOND image is the same photo with the area to design shaded green and outlined in white. The homeowner chose exactly "
+                  "that area. Every zone, plant and material is inside it, and \"change_area\" describes it by landmarks. Where it is paved "
+                  "today, that paving is taken out and becomes planting: this comes before any rule here about keeping paving. Nothing "
+                  "outside the shaded area changes. Choose fewer and smaller plants when the area is small.\n")
+HIGHLIGHT_RULE = ("Everything inside the shaded area becomes the new planting, also where it is paved in the photo: take that paving out. All "
+                  "paving outside the shaded area stays exactly as it is.")
+
+
+def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again="", area_map=None):
     avoid_pets = "pet_toxic" in prefs["avoid"] or "pets" in prefs["uses"]
     budget_line = (
         f"Our ballpark for this plan is ${cost['low']:,}-${cost['high']:,}; the homeowner's budget is "
@@ -883,12 +896,13 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
         + (NOT_HOME_PLAN if prefs.get("not_home") else "")
+        + (HIGHLIGHT_PLAN if area_map else "")
         + budget_line + "\n\n"
         "Return one JSON object with exactly these keys:\n"
         # v28: asked "from the house or toward it", it answered wrong for both test yards, and the seating went by the house.
         + ('"house_seen": this home\'s own back wall in the photo, with its doors and windows, in under 15 words; "" if the photo '
            'shows the yard, fences or neighbors but no wall of this home.\n' if path_kind(prefs) == "back" else "")
-        + ('"is_yard": true.\n' if prefs.get("not_home") else
+        + ('"is_yard": true.\n' if rough_reason(prefs) else
            '"is_yard": false only if the photo clearly is not a home\'s yard; else true.\n') +
         '"design_summary": 2 or 3 sentences describing the redesign for this yard.\n'
         '"plants": up to 8 objects {"name": common name, "why": short reason it suits this yard and '
@@ -936,15 +950,16 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + (f"\n- The homeowner wants a path. {walkway_line(prefs)} Make it its own zone, with its size and material."
            if walkway_line(prefs) else "")
     )
+    images = [photo] + ([area_map] if area_map else [])
     question += again + "\n\nAnswer with compact JSON on one line, with no indentation."
     try:
-        plan = ai.ask_json([photo], PLAN_SYSTEM, question, max_tokens=PLAN_TOKENS, temperature=0.4, label="plan")
+        plan = ai.ask_json(images, PLAN_SYSTEM, question, max_tokens=PLAN_TOKENS, temperature=0.4, label="plan")
     except ValueError as err:
         # Cut off or unreadable (v20.1): once more, asking for shorter fields, before failing the design.
         log("plan_retry", reason=type(err).__name__, detail=str(err)[:120])
-        plan = ai.ask_json([photo], PLAN_SYSTEM, question + PLAN_SHORTER, max_tokens=PLAN_TOKENS, temperature=0.2,
+        plan = ai.ask_json(images, PLAN_SYSTEM, question + PLAN_SHORTER, max_tokens=PLAN_TOKENS, temperature=0.2,
                            label="plan_retry")
-    if prefs.get("not_home"):
+    if rough_reason(prefs):
         plan["is_yard"] = True      # already asked and answered: the planner doesn't refuse it a second time
     return plan
 
@@ -1243,6 +1258,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
 
     rules = [
         *([NOT_HOME_RULE] if prefs.get("not_home") else []),
+        *([HIGHLIGHT_RULE] if prefs.get("highlighted") else []),
         "Show the garden about three years after planting: healthy and filled in, little bare ground, crisp edges. Real "
         "plants at their true size, in groups of the same plant.",
         "Nothing grows, sits or spills onto the driveway, walks, patio, steps or sidewalk. Boulders and shrubs sit fully "
@@ -1257,7 +1273,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         *(["The ground around the trunk of the oak that stays, out to about 10 feet on every side, has no new plant, bush, rock or "
            "gravel: only fallen leaves and wood chips. That empty ring is clearly visible."]
           if any(IS_OAK.search(str(k)) for k in (plants or {}).get("keep") or []) else []),
-        *([] if may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
+        *([] if prefs.get("highlighted") or may_add_paving(prefs, plan) else [NO_NEW_PAVING]),
         *([NO_STRIP] if front else []),
         *(["Every part of the ground that changes is finished, right up to the edge of the picture: planted, mulched, "
            "graveled, paved or lawn. No bare dirt, clods, weeds or old dry lawn is left."] if all_new_ground(prefs) else []),
@@ -2030,7 +2046,7 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     return image, fit, facts
 
 
-MAX_NOT_HOME_RENDERS = 1    # ADR-0070: a photo that isn't a home's yard often fails the checks, and more drawings rarely help
+MAX_ROUGH_RENDERS = 1    # ADR-0070, 0071: a photo that isn't a home's yard, or with little ground, often fails the checks, and more drawings rarely help
 
 
 def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None, plants=None, edit=None,
@@ -2060,7 +2076,7 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
     open_walk = front_walks(prefs, yard) if mask is None and not edit else ()
     walk_map = [area.overlay(base, area.from_polygons(open_walk, *base.size), area.OVERLAY_RED)] if open_walk else []
     extra = area_map + walk_map + ([reference["image"]] if reference else [])
-    most = MAX_NOT_HOME_RENDERS if prefs.get("not_home") else MAX_EDIT_RENDERS if edit else MAX_RENDERS
+    most = MAX_ROUGH_RENDERS if rough_reason(prefs) else MAX_EDIT_RENDERS if edit else MAX_RENDERS
     for left in reversed(range(most)):
         try:
             if edit:
@@ -2104,6 +2120,8 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
                 else judge(photo, image, prefs, plan, plants, yard, facts)
         except (ValueError, KeyError):
             result = None  # couldn't read the review: keep the image, mark it unchecked
+        if result and prefs.get("highlighted"):
+            result["paving_preserved"] = True       # inside the area it is meant to go, and outside it the photo's own pixels are put back
         if result and touch_up and not facts.get("moved"):
             gone, green = compose.emptied(base, best["image"], image, (yard or {}).get("areas"), (yard or {}).get("next_door") or ())
             log("touch_up_kept", emptied=gone, green_lost=green)

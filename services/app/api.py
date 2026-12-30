@@ -642,6 +642,8 @@ def check_photo(event):
         funnel.count("photo_two_areas")
     if result.get("not_home"):
         funnel.count("photo_not_home")
+    if result.get("needs_area"):
+        funnel.count("photo_needs_area")
     return json_response(200, {**result, "photoId": photo_id, "photoUrl": _presign_get(clean_key),
                                "view_guess": _view_guess(user, look)})
 
@@ -713,6 +715,8 @@ def _design_area(photo, form):
     saved = photo.get("area") if photo.get("area") is not None else (photo.get("check") or {}).get("area_suggestion")
     _, plants = area.split(saved)
     walks = area.walks(saved)
+    if (photo.get("check") or {}).get("needs_area"):
+        plants, walks = [], []          # ADR-0071: what they highlighted changes, all of it, also where it is paved
     replace_ids = {str(i) for i in (form.get("replace") or []) if isinstance(i, str)}
     replaced = [p for p in plants if p["id"] in replace_ids]
     kept = [p for p in plants if p["id"] not in replace_ids]
@@ -899,6 +903,11 @@ def create_design(event):
     photo = table().get_item(Key={"pk": f"PHOTO#{photo_id}"}).get("Item")
     if not photo or photo.get("owner") != user["pk"]:
         raise BadRequest("Please upload your photo again.")
+    highlight = bool(photo["check"].get("needs_area"))      # ADR-0071
+    if highlight:
+        if form.get("anyway") is not True or form.get("route") != "mark" or not form.get("mask"):
+            raise BadRequest("Please highlight the area you want designed.")
+        form["lawn"] = "no_lawn"       # everything they highlighted is new: no share of a lawn to keep, price or claim a rebate for
     try:
         prefs = validate_prefs(form, photo["check"].get("prefill", {}).get("keep_candidates", []))
     except InvalidPrefs as err:
@@ -907,6 +916,8 @@ def create_design(event):
         if form.get("anyway") is not True:
             raise BadRequest("This photo doesn't look like a home yard. Please choose it again, then choose Continue anyway.")
         prefs["not_home"] = True
+    if highlight:
+        prefs["highlighted"] = True
     if form.get("plants"):
         if not _has_pass(user):
             raise BadRequest("Choosing your own plants comes with the Project Pass.")
@@ -925,13 +936,15 @@ def create_design(event):
         funnel.count("first_design", user["pk"])
     if prefs.get("not_home"):
         funnel.count("not_home_design")
+    if highlight:
+        funnel.count("highlighted_design")
     marked = _design_area(photo, form)
     prefs["keep"] = _really_kept(photo, form, prefs["keep"])
     extra = _home_fields(user, prefs, form)
     design_id = _queue_design(user, photo, prefs, mask=marked, extra=extra)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
     last = {k: v for k, v in prefs.items()
-            if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun", "plants", "photo_area", "not_home")}
+            if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun", "plants", "photo_area", "not_home", "highlighted")}
     last["from_area"] = prefs["area"]  # a back yard doesn't inherit the front yard's turf or path (v19.1)
     table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET last_prefs = :p",
                         ExpressionAttributeValues={":p": last})
