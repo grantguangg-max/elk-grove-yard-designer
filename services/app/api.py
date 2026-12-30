@@ -640,6 +640,8 @@ def check_photo(event):
     funnel.count("photo_checked", user["pk"])
     if (result.get("prefill") or {}).get("shows_side_yard"):
         funnel.count("photo_two_areas")
+    if result.get("not_home"):
+        funnel.count("photo_not_home")
     return json_response(200, {**result, "photoId": photo_id, "photoUrl": _presign_get(clean_key),
                                "view_guess": _view_guess(user, look)})
 
@@ -901,6 +903,10 @@ def create_design(event):
         prefs = validate_prefs(form, photo["check"].get("prefill", {}).get("keep_candidates", []))
     except InvalidPrefs as err:
         raise BadRequest(PREF_ERRORS.get(str(err), "Please check your choices."))
+    if photo["check"].get("not_home"):      # ADR-0070: only after they were told that it may not look right
+        if form.get("anyway") is not True:
+            raise BadRequest("This photo doesn't look like a home yard. Please choose it again, then choose Continue anyway.")
+        prefs["not_home"] = True
     if form.get("plants"):
         if not _has_pass(user):
             raise BadRequest("Choosing your own plants comes with the Project Pass.")
@@ -917,13 +923,15 @@ def create_design(event):
         funnel.count("guest_design", user["pk"])
     elif not user.get("design_ids"):
         funnel.count("first_design", user["pk"])
+    if prefs.get("not_home"):
+        funnel.count("not_home_design")
     marked = _design_area(photo, form)
     prefs["keep"] = _really_kept(photo, form, prefs["keep"])
     extra = _home_fields(user, prefs, form)
     design_id = _queue_design(user, photo, prefs, mask=marked, extra=extra)
     # Remember choices (except photo-specific ones) to pre-fill the next design.
     last = {k: v for k, v in prefs.items()
-            if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun", "plants", "photo_area")}
+            if k not in ("keep", "labels", "sqft", "sqft_source", "area", "lawn", "sun", "plants", "photo_area", "not_home")}
     last["from_area"] = prefs["area"]  # a back yard doesn't inherit the front yard's turf or path (v19.1)
     table().update_item(Key={"pk": user["pk"]}, UpdateExpression="SET last_prefs = :p",
                         ExpressionAttributeValues={":p": last})
@@ -1679,6 +1687,8 @@ def _home_fields(user, prefs, form):
         if match:
             raise BadRequest("Save your trial design first to match another area.")
         return None
+    if prefs.get("not_home"):
+        return None                 # ADR-0070: a workplace isn't part of My home
     home_id = homes.ensure(user)
     aid = homes.area_id(prefs)
     home = homes.get(home_id) or {}

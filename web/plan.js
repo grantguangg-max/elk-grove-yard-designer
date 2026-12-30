@@ -79,6 +79,7 @@
     $("#pl-dl-before").href = p.download_before;
     $("#pl-dl-after").href = p.download_after;
     $("#pl-dl-before").hidden = $("#pl-dl-after").hidden = sample;
+    $("#pl-not-home").hidden = !p.prefs.not_home;
     $("#pl-summary").textContent = a.design_summary || "";
     var zones = $("#pl-zones");
     (a.zones || []).forEach(function (z) {
@@ -220,6 +221,8 @@
       box.appendChild(ol);
       box.appendChild(el("p", ELIGIBLE_COSTS, "pl-fine"));
       box.appendChild(el("p", "Questions: City of Sacramento rebate team, 916-808-1337, riverfriendly@cityofsacramento.org.", "pl-fine"));
+    } else if (p.prefs.not_home) {
+      box.appendChild(el("p", "We left out the rebate figures, because the photo doesn't look like a home yard. The City decides which properties can apply."));
     } else {
       box.appendChild(el("p", "This design keeps your lawn (or the yard has none), so it doesn't replace grass for the City's rebate. Choose “Replace all of the lawn” or “Replace part of the lawn” for a rebate-ready version."));
     }

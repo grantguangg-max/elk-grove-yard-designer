@@ -112,6 +112,14 @@
               <p class="check-status"></p>
               <p class="check-summary muted"></p>
               <ul class="check-warnings"></ul>
+              <!-- ADR-0070: outdoor ground that isn't a home's yard. The visitor decides. -->
+              <div class="ask-box" id="ask-box" role="group" aria-label="Continue with this photo?" hidden>
+                <p>The design may not look right, and it will use <span id="ask-cost">one of your designs</span>. Do you want to continue?</p>
+                <div class="button-row">
+                  <button type="button" class="secondary" id="ask-go">Continue anyway</button>
+                  <button type="button" class="link" id="ask-other">Choose another photo</button>
+                </div>
+              </div>
               <div class="privacy-box" hidden>
                 <p><strong>Before you share this photo:</strong> <span class="privacy-text"></span> You can cover them so landscapers won't see them.</p>
                 <div class="button-row">
@@ -526,6 +534,7 @@
         </div>
         <p class="hint">Drag the line to compare. Plants are shown about three years after planting. This is a YardViz design concept to help you picture options, not a construction plan.</p>
         <label class="mask-toggle" id="mask-toggle" hidden><input type="checkbox" id="mask-show"> Show the areas I marked</label>
+        <p class="notice" id="not-home-note" hidden>This photo doesn't look like a home yard, so this design and its plan may not be accurate. Treat the cost as a rough guess. We left out the lawn rebate figures.</p>
         <p class="notice" id="quality-note" hidden></p>
         <!-- v22: one main action; the rest under More -->
         <div class="button-row result-actions">

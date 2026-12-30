@@ -51,6 +51,7 @@ TRANSIENT = {
 }
 MAX_RENDERS = 3         # v27: the first good one ends it, so most designs still take one or two
 MAX_EDIT_RENDERS = 2    # changing the plants in a finished design
+MAX_NOT_HOME_RENDERS = 1    # ADR-0070: a photo that isn't a home's yard often fails the checks, and more drawings rarely help
 LAST_START = 120        # seconds: no new drawing after this, so the worker's 5 minutes are never cut short
 
 
@@ -834,6 +835,13 @@ NO_TREE_AGAIN = ("\nYour last plan had a new tree, and there is no room for one:
                  "tree. Do not mention one, not even to say that it was left out.")
 
 
+# ADR-0070: they were told that the design may not look right, and chose to go on.
+NOT_HOME_PLAN = ("This photo is not of a home, and the person knows that: plan the outdoor ground it shows as well as you can. Where these "
+                 "questions say house, home or yard, answer for the building and the ground in the photo.\n")
+NOT_HOME_RULE = ("The building in the photo is not a house. It stays exactly the building it is, with its own doors, windows, signs and "
+                 "size, and no house, garage, porch or driveway is added.")
+
+
 def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""):
     avoid_pets = "pet_toxic" in prefs["avoid"] or "pets" in prefs["uses"]
     budget_line = (
@@ -862,12 +870,14 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
         + (NEIGHBOR_RULE + " No zone and no tree goes there.\n" if path_kind(prefs) == "front" else "")
         + (f'Homeowner\'s note (a preference only): "{prefs["notes"]}"\n' if prefs.get("notes") else "")
         + (f"Photo summary: {photo_summary}\n" if photo_summary else "")
+        + (NOT_HOME_PLAN if prefs.get("not_home") else "")
         + budget_line + "\n\n"
         "Return one JSON object with exactly these keys:\n"
         # v28: asked "from the house or toward it", it answered wrong for both test yards, and the seating went by the house.
         + ('"house_seen": this home\'s own back wall in the photo, with its doors and windows, in under 15 words; "" if the photo '
-           'shows the yard, fences or neighbors but no wall of this home.\n' if path_kind(prefs) == "back" else "") +
-        '"is_yard": false only if the photo clearly is not a home\'s yard; else true.\n'
+           'shows the yard, fences or neighbors but no wall of this home.\n' if path_kind(prefs) == "back" else "")
+        + ('"is_yard": true.\n' if prefs.get("not_home") else
+           '"is_yard": false only if the photo clearly is not a home\'s yard; else true.\n') +
         '"design_summary": 2 or 3 sentences describing the redesign for this yard.\n'
         '"plants": up to 8 objects {"name": common name, "why": short reason it suits this yard and '
         'these preferences, "water": "very low", "low" or "moderate"}: only new plants to buy and plant, never an '
@@ -916,12 +926,15 @@ def make_plan(photo, prefs, cost, photo_summary, match=None, yard=None, again=""
     )
     question += again + "\n\nAnswer with compact JSON on one line, with no indentation."
     try:
-        return ai.ask_json([photo], PLAN_SYSTEM, question, max_tokens=PLAN_TOKENS, temperature=0.4, label="plan")
+        plan = ai.ask_json([photo], PLAN_SYSTEM, question, max_tokens=PLAN_TOKENS, temperature=0.4, label="plan")
     except ValueError as err:
         # Cut off or unreadable (v20.1): once more, asking for shorter fields, before failing the design.
         log("plan_retry", reason=type(err).__name__, detail=str(err)[:120])
-        return ai.ask_json([photo], PLAN_SYSTEM, question + PLAN_SHORTER, max_tokens=PLAN_TOKENS, temperature=0.2,
+        plan = ai.ask_json([photo], PLAN_SYSTEM, question + PLAN_SHORTER, max_tokens=PLAN_TOKENS, temperature=0.2,
                            label="plan_retry")
+    if prefs.get("not_home"):
+        plan["is_yard"] = True      # already asked and answered: the planner doesn't refuse it a second time
+    return plan
 
 
 def chosen_block(chosen):
@@ -1217,6 +1230,7 @@ def gemini_instruction(prefs, plan, emphasis="", marked=False, plants=None, refe
         design.append(rule.format(which="THIRD" if marked or walk_map else "SECOND", label=label))
 
     rules = [
+        *([NOT_HOME_RULE] if prefs.get("not_home") else []),
         "Show the garden about three years after planting: healthy and filled in, little bare ground, crisp edges. Real "
         "plants at their true size, in groups of the same plant.",
         "Nothing grows, sits or spills onto the driveway, walks, patio, steps or sidewalk. Boulders and shrubs sit fully "
@@ -2031,7 +2045,8 @@ def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None,
     open_walk = front_walks(prefs, yard) if mask is None and not edit else ()
     walk_map = [area.overlay(base, area.from_polygons(open_walk, *base.size), area.OVERLAY_RED)] if open_walk else []
     extra = area_map + walk_map + ([reference["image"]] if reference else [])
-    for left in reversed(range(MAX_EDIT_RENDERS if edit else MAX_RENDERS)):
+    most = MAX_NOT_HOME_RENDERS if prefs.get("not_home") else MAX_EDIT_RENDERS if edit else MAX_RENDERS
+    for left in reversed(range(most)):
         try:
             if edit:
                 raw, _mime = gemini.edit_image(edit["source"], edit["instruction"](emphasis))

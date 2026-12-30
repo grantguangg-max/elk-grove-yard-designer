@@ -89,6 +89,9 @@ def _factor(prefs, measured):
     return (1 if measured else CHANGE[prefs["change"]]["cost_factor"]) * AREA_FACTOR.get(prefs.get("area"), 1)
 
 
+NOT_HOME_NOTE = "A rough guess: our prices are for home yards, and this photo doesn't look like one. "
+
+
 def compute(prefs, beds=None, short_wall=None):
     """beds: the ground to plant as measured with a tape (ADR-0066). short_wall: what the design was priced with, whatever the tape says."""
     sqft = int(prefs["sqft"])
@@ -126,7 +129,7 @@ def compute(prefs, beds=None, short_wall=None):
                  + (", lower for a side yard or strip" if prefs.get("area") in AREA_FACTOR else "")
                  + (", lawn removal" if share else "")
                  + (", plus your features" if prefs["features"] else ""),
-        "note": "Planning estimate only, not a bid. Real quotes depend on site conditions, "
+        "note": (NOT_HOME_NOTE if prefs.get("not_home") else "") + "Planning estimate only, not a bid. Real quotes depend on site conditions, "
                 "demolition, irrigation, materials and labor.",
     }
 
@@ -218,6 +221,8 @@ def fit_budget(prefs):
 
 def grass_sqft(prefs):
     """Grass this design replaces, by the same share the estimate assumes."""
+    if prefs.get("not_home"):      # ADR-0070: no rebate figures from a photo that isn't a home's yard
+        return 0
     return int(int(prefs["sqft"]) * LAWN_SHARE.get(prefs.get("lawn"), 0))
 
 

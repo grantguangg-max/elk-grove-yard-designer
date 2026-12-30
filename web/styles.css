@@ -303,7 +303,7 @@ body > main.page, body > main.notfound { flex: 1 0 auto; }
   border-radius: 50%; border: 2px solid var(--green-soft); border-top-color: var(--green); animation: spin 0.9s linear infinite;
 }
 .check-warnings { margin: 0 0 10px; padding-left: 20px; color: var(--ink); }
-.privacy-box { background: var(--sun-soft); border: 1px solid #F1DFA6; border-radius: var(--radius); padding: 12px 14px; margin: 8px 0; }
+.privacy-box, .ask-box { background: var(--sun-soft); border: 1px solid #F1DFA6; border-radius: var(--radius); padding: 12px 14px; margin: 8px 0; }
 .cover-tool { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 12px; }
 .cover-canvas-wrap { max-width: 900px; }
 #cover-canvas { width: 100%; height: auto; border-radius: var(--radius); cursor: crosshair; touch-action: none; display: block; }
