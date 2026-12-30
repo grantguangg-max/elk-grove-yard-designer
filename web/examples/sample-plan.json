@@ -333,14 +333,14 @@
  "rebate": {
   "grass_sqft": 282,
   "estimate": 705,
-  "coverage_sqft": 279,
-  "coverage_pct": 99,
+  "coverage_sqft": 281,
+  "coverage_pct": 100,
   "coverage_target": 60,
   "checks": [
    {
     "label": "At least 60% plant coverage at maturity",
     "ok": true,
-    "detail": "About 99% of the 282 sq ft converted, counting only very low and low water plants."
+    "detail": "About 100% of the 282 sq ft converted, counting only very low and low water plants and only if they all stand where the grass is now."
    },
    {
     "label": "At least 5 plants",
@@ -363,34 +363,34 @@
     "name": "John Dourley manzanita",
     "botanical_name": "Arctostaphylos 'John Dourley'",
     "water": "low",
-    "each_sqft": 28.3,
+    "each_sqft": 28,
     "quantity": 2,
-    "total_sqft": 57,
+    "total_sqft": 56,
     "eligible": true
    },
    {
     "name": "Cleveland sage",
     "botanical_name": "Salvia clevelandii",
     "water": "low",
-    "each_sqft": 19.6,
+    "each_sqft": 20,
     "quantity": 2,
-    "total_sqft": 39,
+    "total_sqft": 40,
     "eligible": true
    },
    {
     "name": "Deer grass",
     "botanical_name": "Muhlenbergia rigens",
     "water": "low",
-    "each_sqft": 12.6,
+    "each_sqft": 13,
     "quantity": 4,
-    "total_sqft": 50,
+    "total_sqft": 52,
     "eligible": true
    },
    {
     "name": "Western redbud",
     "botanical_name": "Cercis occidentalis",
     "water": "low",
-    "each_sqft": 113.1,
+    "each_sqft": 113,
     "quantity": 1,
     "total_sqft": 113,
     "eligible": true
@@ -399,7 +399,7 @@
     "name": "California fuchsia",
     "botanical_name": "Epilobium canum",
     "water": "low",
-    "each_sqft": 7.1,
+    "each_sqft": 7,
     "quantity": 2,
     "total_sqft": 14,
     "eligible": true
@@ -408,19 +408,19 @@
     "name": "Blue-eyed grass",
     "botanical_name": "Sisyrinchium bellum",
     "water": "low",
-    "each_sqft": 0.8,
+    "each_sqft": 1,
     "quantity": 6,
-    "total_sqft": 5,
+    "total_sqft": 6,
     "eligible": true
    },
    {
     "name": "California poppy",
     "botanical_name": "Eschscholzia californica",
     "water": "very low",
-    "each_sqft": 0.8,
+    "each_sqft": 1,
     "quantity": 1,
     "total_sqft": 1,
-    "eligible": true,
+    "eligible": false,
     "seed": true
    }
   ],

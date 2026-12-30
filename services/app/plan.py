@@ -356,31 +356,36 @@ def rebate(design, shop):
     rows, coverage, count, thirsty, unchecked = [], 0.0, 0, [], []
     for p in shop.get("plants") or []:
         qty = int(_num(p.get("quantity")))
-        each = round(math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2, 1)     # v29.1: shown like this, so the table adds up
+        each = int(math.pi * (_num(p.get("mature_width_ft")) / 2) ** 2 + 0.5)     # whole square feet, like the City's own chart (ADR-0073)
         total = int(round(qty * each))
         w = listed.get(p.get("name"), {}).get("water", "")
         # Designs since v21.1 say whether the water use was checked (WUCOLS); a rating only the
         # AI gave isn't counted. Older designs don't say, and keep counting as before.
         maybe = listed.get(p.get("name"), {}).get("water_checked") is False and w in ("very low", "low", "")
-        seed = p.get("container") == "seed"          # a packet, not a plant: the shopping list and the map leave it out of their totals too
-        eligible = w not in ("moderate", "high", "not rated") and not maybe  # "" = an older design without a rating
+        seed = p.get("container") == "seed"          # a packet, not a plant: nobody knows how many come up, so it isn't counted (ADR-0073)
+        dry = w not in ("moderate", "high", "not rated") and not maybe  # "" = an older design without a rating
+        eligible = dry and not seed
         if eligible:
             coverage += total
-            count += 0 if seed else qty
+            count += qty
         elif maybe:
             unchecked.append(p.get("name"))
-        else:
+        elif not dry:
             thirsty.append(p.get("name"))
         rows.append({"name": p.get("name"), "botanical_name": p.get("botanical_name", ""), "water": w,
                      "each_sqft": each, "quantity": qty, "total_sqft": total,
-                     "eligible": eligible, **({"unchecked": True} if maybe else {}), **({"seed": True} if seed else {})})
+                     "eligible": eligible, **({"unchecked": True} if maybe else {}), **({"thirsty": True} if not dry and not maybe else {}), **({"seed": True} if seed else {})})
     pct = int(round(100 * coverage / grass)) if grass else None
+    # Only plants where the grass is now count, and we don't know which those are. Spread evenly over all the beds, this is what would.
+    beds = int(_num(shop.get("bed_sqft")))
+    even = int(round(100 * coverage / max(grass, beds))) if grass else None
     checks = []
     if grass:
         checks = [
-            {"label": f"At least {COVERAGE_TARGET}% plant coverage at maturity", "ok": pct >= COVERAGE_TARGET,
-             "detail": f"About {pct}% of the {grass:,} sq ft converted, counting only very low and low water plants."
-                       + ("" if pct >= COVERAGE_TARGET else " Add plants or choose wider-growing ones before you apply.")},
+            {"label": f"At least {COVERAGE_TARGET}% plant coverage at maturity", "ok": even >= COVERAGE_TARGET,
+             "detail": f"About {pct}% of the {grass:,} sq ft converted, counting only very low and low water plants and only if they all stand where the grass is now."
+                       + (f" Spread evenly over all {beds:,} sq ft of beds, it would be about {even}%." if even < pct else "")
+                       + ("" if even >= COVERAGE_TARGET else " Add plants or choose wider-growing ones before you apply.")},
             {"label": "At least 5 plants", "ok": count >= 5, "detail": f"{count} eligible plants on the list."},
             {"label": "Only very low or low water plants", "ok": not thirsty and not unchecked,
              "detail": water_detail(thirsty, unchecked)},

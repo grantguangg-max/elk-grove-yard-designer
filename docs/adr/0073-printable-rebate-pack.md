@@ -19,3 +19,17 @@ figures, spread over ten pages. Applications are due February 28, 2027.
 ## Limits
 
 - Nobody has sent one to the City yet. Whether it takes these pages instead of its own form is unknown, and the pack says to ask.
+
+## Follow-up, December 30, 2026: ChatGPT's test of the test copy
+
+- Coverage values are whole square feet, as in the City's chart. A seed packet isn't counted at all (this replaces "its small coverage still counts" in
+  [0064](0064-one-set-of-numbers.md)).
+- Only plants that stand where the grass is now count, and we don't know where that is. The pack says so and calls the percentage preliminary. The 60%
+  check now passes only if it would also pass with the plants spread evenly over all the beds. Plants in the strip by the street are named, because that is
+  an area of its own.
+- New blank lines for what the form asks about today's watering, and what a receipt needs.
+- Asking the homeowner to mark the grass on the map would settle it. That waits until someone uses the pack.
+- Also from that test: the plan says why its cost counts more ground than its beds, "Plant my yard" shows before measuring, a measured design says
+  "Planting map ready" in the list, and the guide keeps the screen on.
+- Left alone: with a patio in the design, measuring the beds lowers the grass estimate, because its share of the yard then leaves out the patio's ground (0066). The lower
+  number is the careful one, and the pack asks for the homeowner's own measurement of the grass.

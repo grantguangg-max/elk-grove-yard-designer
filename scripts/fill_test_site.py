@@ -29,6 +29,16 @@ DESIGNS = [
     {"case": "Front yard with plants the City doesn't accept", "style": "pollinator_cottage", "measured": True},
     {"case": "Back yard that keeps its lawn: no map and no rebate", "style": "california_native", "area": "back"},
 ]
+# The sample home has no back yard picture, so the pictures still show its front. The words are for a back yard that keeps its lawn.
+BACK_WORDS = {
+    "design_summary": "The lawn stays. California native beds go in around it, with a small patio by the back door and a western redbud for shade.",
+    "zones": [
+        {"where": "around the lawn", "design": "John Dourley manzanita, Cleveland sage and deer grass along the fence, with California fuchsia and blue-eyed grass in front"},
+        {"where": "by the patio", "design": "one western redbud, with poppies seeded around it"},
+        {"where": "by the back door", "design": "a small stone patio with room for two chairs, and a flagstone walk to it"},
+    ],
+    "phasing": "Do the beds, the mulch and the drip irrigation first. The patio and the path lights can wait. The lawn stays as it is.",
+}
 LABELS = {"california_native": "California native", "pollinator_cottage": "Pollinator cottage"}
 
 
@@ -59,7 +69,9 @@ def design(case, owner, now):
     labels = {**prefs["labels"], "style": LABELS[style], "area": "Front yard" if area == "front" else "Back yard"}
     prefs = {**prefs, "style": style, "area": area, "labels": labels}
     if area != "front":
-        prefs.update(lawn="keep", labels={**labels, "lawn": "Keep my lawn"})
+        prefs.update(lawn="keep", labels={**labels, "lawn": "Keep the lawn"})
+        analysis = {**analysis, **BACK_WORDS}
+        rows = [{**p, "where": "in the beds around the lawn"} for p in rows]
     item = {
         "pk": f"DESIGN#{did}", "owner": owner, "status": "done", "photo_id": uuid.uuid4().hex, "clean_key": f"clean/{did}.jpg", "prefs": prefs,
         "photo_summary": case["case"], "created_at": now, "expires_at": now + 90 * 86400, "style_label": labels["style"], "area_label": labels["area"],

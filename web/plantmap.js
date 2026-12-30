@@ -611,7 +611,7 @@
       row(featurePic(k, '<g transform="translate(45 26)">' + (k === "seat_wall" ? P.wall(70, 14) : k === "fountain" ? P.fountain(40) : '<ellipse rx="34" ry="14" fill="#D8D2C4" stroke="#8B8B85" stroke-width="1.5"/>') + "</g>", "0 0 90 44"), BUILT[k].name + (n > 1 ? " × " + n : ""), n ? "Close to where the picture has it" : "In your plan, but we couldn't tell where it is in the picture. Leave room for it before you plant.");
     });
     b.appendChild(kinds); side.appendChild(a); side.appendChild(b); var left = el("div"), notes = panel("Good to know"), checks = el("ul", null, "pm-checks"), lab = (p.prefs && p.prefs.labels) || {};
-    [out.placed.length + " plants for about " + Number(p.shopping.bed_sqft || y.sqft).toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are drawn full grown. Gaps between young plants are normal for the first years.",
+    [out.placed.length + " plants for about " + Number(p.shopping.bed_sqft || y.sqft).toLocaleString("en-US") + " sq ft of beds." + (Object.keys(out.short).some(function (k) { return out.short[k] > 0; }) ? "" : " The numbers match your shopping list."), "Plants are spaced for their full-grown size. Gaps between young plants are normal for the first years.",
       "Set the pots out and look from the street before you dig."].forEach(function (t2) { checks.appendChild(el("li", t2)); });
     notes.appendChild(checks);
     left.appendChild(el("p", (lab.area || "Front yard") + " planting map" + (lab.style ? " (" + lab.style + ")" : ""), "pm-title"));
@@ -629,7 +629,7 @@
       var tr = el("tr"); [(q.key + 1) + ". " + plants[q.key].name, ft(q.x) + " ft", q.y > y.D ? ft(q.y - y.D - SIDEWALK) + " ft past the sidewalk" : ft(q.y) + " ft"].forEach(function (t) { tr.appendChild(el("td", t)); }); body.appendChild(tr);
     });
     dig.appendChild(table); box.appendChild(dig);
-    box.appendChild(el("p", "The ground is drawn to scale from your measurements. Plants are shown at full-grown width, except large trees, and the house is only a stand-in. Left and right are as you see them from the sidewalk. In the dig plan, each spot is a plant's center. " +
+    box.appendChild(el("p", "The ground is drawn to scale from your measurements. Full grown shows plants at their full width, except large trees, and the house is only a stand-in. Left and right are as you see them from the sidewalk. In the dig plan, each spot is a plant's center. " +
       "It is a suggested layout for a straight yard, not a survey or a construction plan. Where beds are full, plants sit a little closer or lean over an edge. " + (shown && shown.found ? "Plants stand as close to their place in the design picture as their full-grown size allows, and there can be more of them here, because the list fills the beds. " : "The groups can sit differently than in the picture. ") +
       "Set the pots out and adjust before you dig, and call 811 first." + (y.strip ? " By the street, trim plants back from the sidewalk and the curb, and ask your city first: it can have its own rules for that strip." : ""), "pl-fine"));
   }

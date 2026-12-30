@@ -989,6 +989,7 @@
       more.textContent = made.toLocaleDateString() + ", " + made.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
         (d.cost ? " · " + money(d.cost[0]) + "–" + money(d.cost[1]) : "");
       text.appendChild(more);
+      if (d.mapped) { var tag = document.createElement("small"); tag.className = "has-map"; tag.textContent = "Planting map ready"; text.appendChild(tag); }
       a.appendChild(text);
       li.appendChild(a);
       var s = document.createElement("span");

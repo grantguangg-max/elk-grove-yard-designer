@@ -151,3 +151,26 @@ def test_the_filled_accounts_open_their_plans_without_a_model(aws, monkeypatch):
     assert [bool(p["yard"]) for p in plans] == [False, True, True, False]
     assert [p["rebate"]["grass_sqft"] > 0 for p in plans] == [True, True, True, False]
     assert all(c["ok"] for c in plans[1]["rebate"]["checks"]) and not all(c["ok"] for c in plans[2]["rebate"]["checks"])
+
+
+def test_the_worksheet_uses_the_citys_chart_and_says_what_an_even_spread_would_give():
+    chart = {1: 1, 1.5: 2, 2: 3, 2.5: 5, 3: 7, 3.5: 10, 4: 13, 5: 20, 6: 28, 8: 50, 10: 79, 12: 113, 15: 177}
+    design = {"prefs": {"sqft": 100, "lawn": "replace_all", "features": []}, "analysis": {"plants": []}}
+    for width, value in chart.items():
+        got = plan.rebate(design, {"plants": [{"name": "x", "quantity": 1, "mature_width_ft": width}]})
+        assert got["worksheet"][0]["each_sqft"] == value, width
+    shop = {"bed_sqft": 300, "plants": [{"name": "Deer grass", "quantity": 12, "mature_width_ft": 4, "container": "1 gallon"}]}
+    first = plan.rebate(design, shop)["checks"][0]           # 156 sq ft of plants: 260% of 60 sq ft of grass, but 52% of all the beds
+    assert not first["ok"] and "260%" in first["detail"] and "52%" in first["detail"]
+
+
+def test_the_back_yard_sample_keeps_its_lawn_in_words_too():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import fill_test_site as site
+    item, _ = site.design(site.DESIGNS[3], "u", 1)
+    words = str({k: item["analysis"][k] for k in ("design_summary", "zones", "phasing")}).lower() + str(item["shopping"]["plants"]).lower()
+    assert "remove the lawn" not in words and "driveway" not in words and "front door" not in words and "lawn stays" in words
+
+
+def test_the_map_doesnt_say_full_grown_at_every_age():
+    assert "drawn full grown" not in (WEB / "plantmap.js").read_text()

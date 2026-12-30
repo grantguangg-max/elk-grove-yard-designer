@@ -99,7 +99,7 @@ def build(home, picks, presign):
             a_cover += _int(reb.get("coverage_sqft"))
             a_count += sum(_int(w.get("quantity")) for w in reb.get("worksheet") or [] if w.get("eligible") and not w.get("seed"))
             for w in reb.get("worksheet") or []:
-                if not w.get("eligible") and w.get("name"):
+                if (w.get("unchecked") or w.get("thirsty")) and w.get("name"):
                     (unchecked if w.get("unchecked") else thirsty).append(w["name"])
             if "synthetic_turf" in (prefs.get("features") or []):
                 turf.append(view_name(area, view, len(views)))
@@ -154,7 +154,7 @@ def build(home, picks, presign):
             {"label": f"At least {plan.COVERAGE_TARGET}% plant coverage at maturity in each area, and 5 plants",
              "ok": all(a["ok"] for a in rebate_areas),
              "detail": "; ".join(f"{a['label']}: about {a['coverage_pct']}% of {a['grass_sqft']:,} sq ft, "
-                                 f"{a['plants']} eligible plants" for a in rebate_areas) + "."},
+                                 f"{a['plants']} eligible plants" for a in rebate_areas) + ". Only plants that stand where the grass is now count."},
             {"label": "Only very low or low water plants", "ok": not thirsty and not unchecked,
              "detail": plan.water_detail(list(dict.fromkeys(thirsty)), list(dict.fromkeys(unchecked)))},
             {"label": "No artificial turf", "ok": not turf,

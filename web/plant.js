@@ -122,6 +122,9 @@
       }
       return svg;
     }
+    // Hands are full outside, so the screen stays on where the phone allows it. The phone drops this when you look at something else.
+    function awake() { if (navigator.wakeLock && document.visibilityState === "visible") { navigator.wakeLock.request("screen").catch(function () { /* low battery, or not allowed */ }); } }
+    awake(); document.addEventListener("visibilitychange", awake);
     $("#gd-loading").hidden = true; box.hidden = false; at = next(0);
     if (at < 0) { at = 0; finish(); } else { draw(); }
   }

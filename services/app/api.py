@@ -512,8 +512,8 @@ def _recent_designs(user):
         found = client("dynamodb").batch_get_item(RequestItems={
             os.environ["TABLE_NAME"]: {
                 "Keys": [{"pk": {"S": k["pk"]}} for k in keys],
-                "ProjectionExpression": "pk, #s, created_at, style_label, area_label, design_key, estimate",
-                "ExpressionAttributeNames": {"#s": "status"},
+                "ProjectionExpression": "pk, #s, created_at, style_label, area_label, design_key, estimate, yard.#w",
+                "ExpressionAttributeNames": {"#s": "status", "#w": "width"},
             }
         })["Responses"].get(os.environ["TABLE_NAME"], [])
         by_id = {f["pk"]["S"][7:]: f for f in found}
@@ -531,6 +531,7 @@ def _recent_designs(user):
                     "created_at": int(f.get("created_at", {}).get("N", "0")),
                     "style": f.get("style_label", {}).get("S"),
                     "area": f.get("area_label", {}).get("S"),
+                    "mapped": "yard" in f,       # measured for the planting map (ADR-0072)
                 })
     return designs
 

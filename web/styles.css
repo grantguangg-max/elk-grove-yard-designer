@@ -1474,7 +1474,7 @@ button.danger:hover { background: #963A21; border-color: #963A21; }
 .gd-kicker { font-size: 0.85rem; font-weight: 700; color: var(--green); }
 .gd-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .gd-steps > div { background: var(--soft); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; align-content: start; }
-.gd-steps strong { font-size: 1.4rem; line-height: 1.1; color: #A8380A; }
+.gd-steps strong { font-size: 1.75rem; line-height: 1.1; color: #A8380A; }
 .gd-steps > div > span:last-child { grid-column: 1 / -1; font-size: 0.88rem; }
 .gd-n { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.8rem; }
 .gd-check, .gd-side { font-size: 0.9rem; }
@@ -1494,3 +1494,6 @@ button.danger:hover { background: #963A21; border-color: #963A21; }
 .three li { counter-increment: three; position: relative; padding-left: 44px; }
 .three li::before { content: counter(three); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-weight: 800; }
 .three span { font-weight: 700; color: var(--green); white-space: nowrap; }
+.pk-line { display: block; min-height: 26px; border-bottom: 1px solid var(--muted); }
+.pk-line small { color: var(--muted); }
+.history-list .has-map { display: block; color: var(--green); font-weight: 700; text-decoration: none; }

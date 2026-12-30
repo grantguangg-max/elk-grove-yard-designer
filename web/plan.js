@@ -53,6 +53,15 @@
     fail(body.error || "Something went wrong. Please try again.", "Back to my design", "/design.html#d=" + id);
   }).then(function (p) { beds = window.YardVizMap.beds(id); render(p); }).catch(function (e) { if (e.message !== "plan") { fail("Something went wrong. Please try again.", "Back to my design", "/design.html#d=" + id); } });
 
+  // Why the ballpark counts more ground than the beds on the shopping list.
+  function under(p, shop) {
+    var e = p.estimate || {}, all = Number(e.planted_sqft) || 0, names = { patio_seating: "patio", path_walkway: "walk", vegetable_beds: "vegetable beds", fire_pit: "fire pit", seat_walls: "seat walls", fountain: "fountain", synthetic_turf: "turf" };
+    var on = (p.prefs.features || []).filter(function (f) { return names[f] && (e.features_out || []).indexOf(f) < 0; }).map(function (f) { return names[f]; });
+    if (e.measured || !(all > shop.bed_sqft)) { return ""; }
+    var why = (on.length ? ["the ground for the " + (on.length > 1 ? on.slice(0, -1).join(", ") + " and " : "") + on[on.length - 1]] : []).concat(p.prefs.change && p.prefs.change !== "makeover" ? ["the planting that stays"] : []);
+    return why.length ? " The cost counts about " + all.toLocaleString("en-US") + " sq ft, because it includes " + why.join(" and ") + "." : "";
+  }
+
   function render(p) {
     if (!sample) { track("plan_opened"); }
     var lab = (p.prefs && p.prefs.labels) || {}, a = p.analysis || {}, e = p.estimate || {}, shop = p.shopping || {}, reb = p.rebate || {};
@@ -122,7 +131,7 @@
       $("#pl-plants").appendChild(li);
     });
     $("#pl-beds").textContent = shop.bed_sqft ? (!sample && beds ? "Quantities follow your own measurements: about " : "Quantities are worked out for about ") + Number(shop.bed_sqft).toLocaleString("en-US") +
-      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost follows them too." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." + ((shop.no_room || []).length ? " Left out, because there is no room at full size: " + shop.no_room.join(", ") + "." : "") : "";
+      " sq ft of beds, so full-grown plants fill most of them. " + (!sample && beds ? "The ballpark cost follows them too." : "The ballpark cost comes from the size of the yard too, and leaves room for this many plants.") + under(p, shop) + (!sample && beds ? "" : " Measure your beds before you buy: a bed half that size needs half the plants.") + " Spacing is from the center of one plant to the center of the next." + ((shop.no_room || []).length ? " Left out, because there is no room at full size: " + shop.no_room.join(", ") + "." : "") : "";
     $("#pl-beds").hidden = !shop.bed_sqft;
     (shop.materials || []).forEach(function (mt) {
       var li = el("li"); li.appendChild(art.material(mt.item));
@@ -147,8 +156,8 @@
     if (!sample) { toMap.textContent = beds ? "See my planting map" : "Draw my planting map"; }
     toMap.addEventListener("click", function (e) { e.preventDefault(); $("#pl-map").scrollIntoView({ behavior: "smooth" }); });      // the address keeps the design's id
 
-    var guide = $("#pl-to-guide"), ready = !why && (sample || beds);
-    guide.hidden = !ready; guide.href = "/plant.html#" + (sample ? "sample" : "d=" + id);
+    var guide = $("#pl-to-guide");
+    guide.hidden = !!why; guide.href = "/plant.html#" + (sample ? "sample" : "d=" + id);
 
     window.YardVizHowTo.render($("#pl-howto"), p, tick);
 
@@ -191,17 +200,17 @@
           nm.appendChild(document.createTextNode(w.botanical_name || w.name));
           if (w.botanical_name) { nm.appendChild(el("span", w.name, "pl-bot")); }
           if (!w.eligible) {
-            nm.appendChild(el("span", w.unchecked ? "water use to be confirmed in WUCOLS, Region 2: not counted yet"
+            nm.appendChild(el("span", w.seed && !w.unchecked && !w.thirsty ? "seed: not counted, ask the City" : w.unchecked ? "water use to be confirmed in WUCOLS, Region 2: not counted yet"
               : (w.water || "not rated") + " water: not eligible", "pl-warn"));
           }
           wb.appendChild(row([nm, w.each_sqft + " sq ft", w.seed ? w.quantity + (w.quantity === 1 ? " packet" : " packets") : String(w.quantity), w.eligible ? w.total_sqft + " sq ft" : "(not counted)"]));
         });
         wb.appendChild(row(["Total plant coverage", "", "", Number(reb.coverage_sqft).toLocaleString() + " sq ft"]));
         wb.appendChild(row(["Grass (lawn) conversion area", "", "", Number(reb.grass_sqft).toLocaleString() + " sq ft"]));
-        wb.appendChild(row(["Coverage of the converted area", "", "", (reb.coverage_pct === null ? "—" : reb.coverage_pct + "%") + " (City minimum " + (reb.coverage_target || 60) + "%)"]));
+        wb.appendChild(row(["Coverage of the converted area (preliminary)", "", "", (reb.coverage_pct === null ? "—" : reb.coverage_pct + "%") + " (City minimum " + (reb.coverage_target || 60) + "%)"]));
         ws.appendChild(wb);
         box.appendChild(ws);
-        box.appendChild(el("p", "Coverage each = the area a plant covers at its mature width. The City's worksheet asks for a source for each plant's water use and spread, such as the City's River Friendly plant list; check our widths against it. It can pass 100% because mature plants overlap. Separate areas are judged separately.", "pl-fine"));
+        box.appendChild(el("p", "Coverage each = the area a plant covers at its mature width. The City's worksheet asks for a source for each plant's water use and spread, such as the City's River Friendly plant list; check our widths against it. It can pass 100% because mature plants overlap. Only plants where the grass is now count: leave out the ones in beds you already have. Separate areas are judged separately.", "pl-fine"));
       }
       box.appendChild(el("h3", "Steps, in order"));
       var ol = el("ol", null, "pl-steps");
