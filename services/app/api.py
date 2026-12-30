@@ -24,6 +24,7 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/chat                   help chat: answer one question (signed in or not; see chat.py)
   POST /api/chat/handoff           help chat: email Grant the conversation and the visitor's note
   GET  /api/designs/{id}/plan      Project Pass: printable plan, shopping list, rebate pack, downloads
+  POST /api/designs/{id}/yard      Project Pass: keep the tape measurements of the planting map with the design (ADR-0072)
   POST /api/event                  funnel step seen in the browser (counts only; see funnel.py)
   POST /api/sample                 start from the sample yard photo (no upload needed)
   POST /api/photos/{id}/area       suggest the area to redesign (Gemini segmentation; ADR-0018)
@@ -144,6 +145,7 @@ def handler(event, context):
         "POST /api/chat": chat_message,
         "POST /api/chat/handoff": chat_handoff,
         "GET /api/designs/{id}/plan": design_plan,
+        "POST /api/designs/{id}/yard": save_yard,
         "POST /api/event": browser_event,
         "POST /api/sample": start_sample,
         "POST /api/photos/{id}/area": suggest_area,
@@ -1214,6 +1216,21 @@ def design_plan(event):
     except Exception as err:  # noqa: BLE001 - model or data trouble: say so, don't 500
         log("plan_error", design=design["pk"][7:], error=type(err).__name__)
         raise BadRequest("We couldn't build the shopping list just now. Please try again in a minute.")
+
+
+def save_yard(event):
+    """The planting map's measurements, kept with the design so a phone in the yard has the same map (ADR-0072)."""
+    user = _require_pass(event, "The planting map")
+    design = _owned(event, user, "DESIGN", "Design")
+    if design.get("status") != "done" or not plan.is_front(design.get("prefs") or {}):
+        raise BadRequest("The planting map works for finished front yard designs.")
+    try:
+        yard = plan.clean_yard(_body(event))
+    except (ValueError, TypeError):
+        raise BadRequest("Check the measurements and try again.")
+    if int((design.get("yard") or {}).get("at", 0)) <= yard["at"]:      # an older copy from another browser never wins
+        table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET yard = :y", ExpressionAttributeValues={":y": _to_dynamo(yard)})
+    return json_response(200, {"ok": True})
 
 
 def browser_event(event):

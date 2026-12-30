@@ -14,7 +14,7 @@ from test_v297 import WEB, needs_node, node
 def test_the_design_page_and_the_plan_link_to_the_map():
     design, page, script = ((WEB / f).read_text() for f in ("design.js", "design.html", "plan.js"))
     assert '"/plan.html#d=" + d.id + "&map"' in design and 'id="rp-map"' in page
-    assert "(&map)?" in script and 'id="pl-to-map"' in (WEB / "plan.html").read_text()
+    assert "(&map|&pack)?" in script and 'id="pl-to-map"' in (WEB / "plan.html").read_text()
     assert 'id="pl-map" hidden' not in (WEB / "plan.html").read_text()
 
 

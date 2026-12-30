@@ -5,8 +5,8 @@
   // From the City's terms, checked December 26, 2026 (ADR-0033).
   var ELIGIBLE_COSTS = "The City pays back planting, weed barrier, mulch and irrigation materials, plus at most $800 of labor by a licensed C-27 landscaper. Boulders, border materials, soil amendments, seeds and tools aren't covered. Funds are limited, first come, first served.";
   var $ = function (sel) { return document.querySelector(sel); };
-  var m = /^#d=([0-9a-f]{32})(&map)?$/.exec(window.location.hash);      // &map: straight to the planting map
-  var sample = window.location.hash === "#sample";
+  var m = /^#d=([0-9a-f]{32})(&map|&pack)?$/.exec(window.location.hash);      // &map: straight to the planting map. &pack: only the rebate pack (ADR-0073)
+  var sample = /^#sample(&pack)?$/.test(window.location.hash);
 
   function el(tag, text, cls) {
     var n = document.createElement(tag);
@@ -46,26 +46,12 @@
   var id = m[1];
   $("#pl-back").href = "/design.html#d=" + id;
 
-  var beds = window.YardVizMap.beds(id);      // measured with a tape for the planting map (ADR-0062)
-  var address = "/api/designs/" + id + "/plan" + (beds ? "?beds=" + beds : "");
-  // The map knows how many full-grown plants fit the real shape of the beds. When it's fewer, the list, its totals and the rebate worksheet are asked for once more with
-  // those numbers, so the page has one number to buy. If that fails, the map's legend still says it.
-  function fitting(p) {
-    var fit = beds ? window.YardVizMap.fit(p) : "";
-    if (!fit) { return p; }
-    return fetch(address + "&fit=" + fit, { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (q) {
-      if (!q || !q.shopping) { return p; }
-      q.seen = p.seen; return q;
-    }).catch(function () { return p; });
-  }
-  fetch(address, { credentials: "same-origin" }).then(function (r) {
-    return r.json().catch(function () { return {}; }).then(function (body) {
-      if (r.status === 401) { window.location.href = "/design.html"; throw new Error("signin"); }
-      if (r.status === 402) { fail(body.error, "Get the Project Pass", "/design.html#d=" + id); throw new Error("pass"); }
-      if (!r.ok) { fail(body.error || "Something went wrong. Please try again.", "Back to my design", "/design.html#d=" + id); throw new Error("other"); }
-      return body;
-    });
-  }).then(fitting).then(render).catch(function () { /* shown above */ });
+  var beds = 0;      // measured with a tape for the planting map (ADR-0062)
+  window.YardVizMap.load(id, function (status, body) {
+    if (status === 401) { window.location.href = "/design.html"; return; }
+    if (status === 402) { fail(body.error, "Get the Project Pass", "/design.html#d=" + id); return; }
+    fail(body.error || "Something went wrong. Please try again.", "Back to my design", "/design.html#d=" + id);
+  }).then(function (p) { beds = window.YardVizMap.beds(id); render(p); }).catch(function (e) { if (e.message !== "plan") { fail("Something went wrong. Please try again.", "Back to my design", "/design.html#d=" + id); } });
 
   function render(p) {
     if (!sample) { track("plan_opened"); }
@@ -161,6 +147,9 @@
     if (!sample) { toMap.textContent = beds ? "See my planting map" : "Draw my planting map"; }
     toMap.addEventListener("click", function (e) { e.preventDefault(); $("#pl-map").scrollIntoView({ behavior: "smooth" }); });      // the address keeps the design's id
 
+    var guide = $("#pl-to-guide"), ready = !why && (sample || beds);
+    guide.hidden = !ready; guide.href = "/plant.html#" + (sample ? "sample" : "d=" + id);
+
     window.YardVizHowTo.render($("#pl-howto"), p, tick);
 
     var box = $("#pl-rebate");
@@ -169,6 +158,8 @@
       box.appendChild(el("p", "The City's application deadline of February 28, 2027 has passed. Check the City's grass conversion page for a new round before you count on a rebate.", "pl-warn-note"));
     }
     if (reb.grass_sqft > 0) {
+      var open = el("a", "Open the printable rebate pack", "button"), about = el("p", "Three parts to attach or copy from: a planting sketch with its legend, the plant coverage worksheet, and notes for the application form.");
+      open.href = "#" + (sample ? "sample" : "d=" + id) + "&pack"; open.id = "pl-open-pack"; about.className = "pk-lead"; box.appendChild(about); box.appendChild(open);
       var t = el("table", null, "pl-table pl-rebate-table"), body = el("tbody");
       body.appendChild(row(["Grass this design replaces (estimate)", "about " + Number(reb.grass_sqft).toLocaleString() + " sq ft"]));
       body.appendChild(row(["Possible City of Sacramento rebate", "up to " + money(reb.estimate) + " of eligible costs ($2.50 per sq ft, $5,000 cap)"]));
@@ -215,7 +206,7 @@
       box.appendChild(el("h3", "Steps, in order"));
       var ol = el("ol", null, "pl-steps");
       ["Check your water bill: only City of Sacramento water customers qualify.",
-       "Apply by February 28, 2027 with lawn photos, the plant coverage worksheet and the City's landscape plan sketch. The sketch needs measurements, the place of every plant and a legend: draw it with this plan as a guide.",
+       "Apply by February 28, 2027 with lawn photos, the plant coverage worksheet and the City's landscape plan sketch. The sketch needs measurements, the place of every plant and a legend. For a front yard you've measured, the rebate pack has a draft.",
        "Wait for approval and the pre-inspection before removing any grass. Keep the lawn in place and maintained until then.",
        "Do the work within 120 days of approval: water-wise plants and mulch (no artificial turf), and a smart irrigation controller unless you hand-water.",
        "Send itemized receipts and a photo, then book the final inspection. The rebate check usually comes within about 12 weeks of it."
@@ -231,8 +222,17 @@
     $("#pl-loading").hidden = true;
     $("#pl-actions").hidden = false;
     $("#pl-doc").hidden = false;
-    cardify();
-    if (!why && m && m[2]) {
+    window.YardVizPack.render($("#pl-pack"), p, { layout: !why && (sample ? p.yard : window.YardVizMap.saved(p.id)), why: why, rough: rough, home: "#" + (sample ? "sample" : "d=" + id) });
+    var pack = $("#pl-to-pack"); pack.hidden = !(reb.grass_sqft > 0) || !!rough;
+    function which() {
+      var on = /&pack$/.test(window.location.hash); document.body.classList.toggle("pk-on", on); $("#pl-pack").hidden = !on;
+      $("#pl-print").textContent = on ? "Print or save the rebate pack" : "Print or save as PDF";
+      pack.textContent = on ? "Back to the full plan" : "Rebate pack"; pack.href = "#" + (sample ? "sample" : "d=" + id) + (on ? "" : "&pack");
+      return on;
+    }
+    window.addEventListener("hashchange", function () { which(); window.scrollTo(0, 0); });
+    which(); cardify();
+    if (!why && m && m[2] === "&map") {
       // The pictures above push the map down while they load, so go there again once they have their size, unless the reader has moved.
       var moved = false, there = function () { if (!moved) { $("#pl-map").scrollIntoView(); } };
       ["wheel", "touchmove", "keydown", "mousedown"].forEach(function (n) { window.addEventListener(n, function () { moved = true; }, { once: true, passive: true }); });

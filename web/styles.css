@@ -1424,3 +1424,73 @@ button.danger:hover { background: #963A21; border-color: #963A21; }
 #pl-map { scroll-margin-top: 92px; }      /* clear of the plan's top bar */
 @media (max-width: 700px) { #pl-map { scroll-margin-top: 12px; } }      /* the bar scrolls away on a phone */
 .pg-plants .pg-fit { background: var(--sun-soft); color: var(--sun-ink); border-radius: 10px; padding: 6px 10px; margin-top: 8px; }
+
+/* 2.0: the plants as they grow (ADR-0072) */
+.pm-years { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.pm-years button { min-height: 44px; }
+.pm-years button[aria-pressed="true"] { background: #3C5A34; border-color: #3C5A34; color: #fff; }
+.pm-time + .pm-panel { margin-top: 14px; }
+@media (max-width: 700px) { .pm-years { display: grid; grid-template-columns: 1fr 1fr; } }
+@media print { .pm-years { display: none !important; } }
+
+/* 2.0: the printable rebate pack (ADR-0073) */
+#pl-pack[hidden] { display: none; }
+.pk-on #pl-doc, .pk-on #pl-sample, .pk-on #pl-to-map, .pk-on #pl-to-guide, .pk-on #pl-dl-before, .pk-on #pl-dl-after { display: none; }
+.pk-page h3 { font-size: 1rem; margin: 16px 0 6px; }
+.pk-fix { background: var(--sun-soft); border-radius: 12px; padding: 4px 16px 12px; margin: 10px 0; font-size: 0.92rem; }
+.pk-fix ul { margin: 0 0 8px; padding-left: 18px; }
+.pk-blanks td:first-child { width: 210px; font-weight: 700; }
+.pk-blanks td { padding-top: 12px; }
+.pk-boxes { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
+.pk-boxes li { position: relative; padding: 3px 0 3px 26px; }
+.pk-boxes li::before { content: ""; position: absolute; left: 0; top: 6px; width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 3px; }
+.pk-form td:first-child { font-weight: 700; width: 210px; }
+.pk-stop { border-left: 4px solid var(--clay); padding: 4px 12px; font-size: 0.92rem; }
+.pk-about { font-size: 0.9rem; margin: 6px 0 10px; }
+.pk-sketch { overflow-x: auto; }
+.pk-sketch svg { display: block; width: 100%; font-family: inherit; }
+.pk-empty { height: 320px; border: 1.5px dashed var(--field); border-radius: 8px; }
+.pk-common { font-size: 0.78rem; color: var(--muted); }
+.pk-common::before { content: " · "; }
+.pk-source { white-space: nowrap; }
+.pk-totals td:first-child { font-weight: 700; }
+@media print {
+  .pk-page { break-after: page; border: 0; }
+  .pk-page:last-child { break-after: auto; }
+  .pk-page .button, .pk-lead, #pl-open-pack { display: none; }
+  .pk-sketch { overflow: visible; }
+  .pk-sketch svg { max-height: 4.6in; }
+}
+
+/* 2.0: plant my yard, one plant at a time (ADR-0074) */
+.gd-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); font-weight: 700; }
+.gd-main { max-width: 560px; margin: 0 auto; padding: 14px 18px 120px; }
+.gd-main h1 { font-size: 1.45rem; line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
+.gd-main p { margin: 0; }
+.gd-bar { height: 6px; border-radius: 6px; background: var(--green-soft); overflow: hidden; }
+.gd-bar span { display: block; height: 100%; background: var(--green); }
+.gd-head { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; margin: 14px 0; }
+.gd-head img, .gd-head svg { width: 104px; height: 84px; object-fit: cover; border-radius: 12px; }
+.gd-kicker { font-size: 0.85rem; font-weight: 700; color: var(--green); }
+.gd-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gd-steps > div { background: var(--soft); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; align-content: start; }
+.gd-steps strong { font-size: 1.4rem; line-height: 1.1; color: #A8380A; }
+.gd-steps > div > span:last-child { grid-column: 1 / -1; font-size: 0.88rem; }
+.gd-n { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 0.8rem; }
+.gd-check, .gd-side { font-size: 0.9rem; }
+.gd-main .gd-check { margin: 10px 0; }
+.gd-map { display: block; width: 100%; max-height: 46vh; margin: 10px 0; font-family: inherit; }
+.gd-acts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: #fff; border-top: 1px solid var(--line); padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 72px 1fr 72px; gap: 10px; max-width: 596px; margin: 0 auto; }
+.gd-acts button { min-height: 52px; padding: 8px; }
+.gd-main-btn { font-size: 1.05rem; }
+.gd-all { margin-top: 16px; }
+.gd-all ol { padding-left: 24px; }
+.gd-all li { padding: 6px 0; }
+.gd-all li span { display: block; font-size: 0.85rem; color: var(--muted); }
+.gd-end { padding-left: 20px; line-height: 1.6; }
+
+/* 2.0: design it, price it, plant it (ADR-0072) */
+.three { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 14px; counter-reset: three; }
+.three li { counter-increment: three; position: relative; padding-left: 44px; }
+.three li::before { content: counter(three); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-weight: 800; }
+.three span { font-weight: 700; color: var(--green); white-space: nowrap; }

@@ -70,13 +70,18 @@ account = os.environ.get("CDK_DEFAULT_ACCOUNT")
 cdk.Tags.of(app).add("Project", "elk-grove-yard-designer")
 cdk.Tags.of(app).add("ManagedBy", "cdk")
 
-SiteStack(
-    app,
-    "YardSiteStack",
-    domain_name=domain_name,
-    certificate_arn=certificate_arn,
-    config=config,
-    env=cdk.Environment(account=account, region=app_region),
-)
+if app.node.try_get_context("testSite") == "true":
+    # Only the test copy, with its own data and address (ADR-0075). A normal deploy never sees it, and this one never touches the live stack.
+    from stacks.preview_stack import PreviewStack
+    PreviewStack(app, "YardTestStack", config=config, env=cdk.Environment(account=account, region=app_region))
+else:
+    SiteStack(
+        app,
+        "YardSiteStack",
+        domain_name=domain_name,
+        certificate_arn=certificate_arn,
+        config=config,
+        env=cdk.Environment(account=account, region=app_region),
+    )
 
 app.synth()

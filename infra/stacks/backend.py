@@ -58,6 +58,54 @@ STRIPE_KEY_PARAM = "/yardviz/stripe-secret-key"
 EMAILS_MODE_PARAM = "/yardviz/design-emails"
 MAILING_ADDRESS_PARAM = "/yardviz/mailing-address"
 
+# Every route of the public API. The test copy (preview_stack.py) has the same ones.
+ROUTES = [
+    ("/api/auth/start", apigwv2.HttpMethod.POST),
+    ("/api/auth/verify", apigwv2.HttpMethod.GET),
+    ("/api/verify", apigwv2.HttpMethod.GET),
+    ("/api/auth/logout", apigwv2.HttpMethod.POST),
+    ("/api/me", apigwv2.HttpMethod.GET),
+    ("/api/partners", apigwv2.HttpMethod.GET),
+    ("/api/uploads", apigwv2.HttpMethod.POST),
+    ("/api/photos/check", apigwv2.HttpMethod.POST),
+    ("/api/photos/{id}", apigwv2.HttpMethod.GET),
+    ("/api/designs", apigwv2.HttpMethod.POST),
+    ("/api/designs/{id}", apigwv2.HttpMethod.GET),
+    ("/api/designs/{id}/variant", apigwv2.HttpMethod.POST),
+    ("/api/designs/{id}/quote", apigwv2.HttpMethod.POST),
+    ("/api/pass/checkout", apigwv2.HttpMethod.POST),
+    ("/api/pass/confirm", apigwv2.HttpMethod.POST),
+    ("/api/designs/{id}/share", apigwv2.HttpMethod.POST),
+    ("/api/designs/{id}/unshare", apigwv2.HttpMethod.POST),
+    # Public share pages (ADR-0013); CloudFront sends /s/* here and caches.
+    ("/s/{id}", apigwv2.HttpMethod.GET),
+    ("/s/{id}/{file}", apigwv2.HttpMethod.GET),
+    # Help chat (ADR-0015): Claude Haiku answers from a fixed fact sheet.
+    ("/api/chat", apigwv2.HttpMethod.POST),
+    ("/api/chat/handoff", apigwv2.HttpMethod.POST),
+    # Project Pass extras and funnel counts (ADR-0016).
+    ("/api/designs/{id}/plan", apigwv2.HttpMethod.GET),
+    ("/api/designs/{id}/yard", apigwv2.HttpMethod.POST),  # the map's measurements (ADR-0072)
+    ("/api/event", apigwv2.HttpMethod.POST),
+    # Guests, sample yard and design emails (ADR-0017).
+    ("/api/sample", apigwv2.HttpMethod.POST),
+    ("/api/photos/{id}/area", apigwv2.HttpMethod.POST),
+    ("/api/unsubscribe", apigwv2.HttpMethod.GET),
+    # Choosing plants (ADR-0019).
+    ("/api/plants/check", apigwv2.HttpMethod.POST),
+    ("/api/plants/extra", apigwv2.HttpMethod.GET),
+    ("/api/designs/{id}/plants", apigwv2.HttpMethod.POST),
+    # My home (ADR-0020).
+    ("/api/home", apigwv2.HttpMethod.GET),
+    ("/api/home/pick", apigwv2.HttpMethod.POST),
+    ("/api/home/later", apigwv2.HttpMethod.POST),
+    # Whole-home plan and quote (ADR-0021).
+    ("/api/home/plan", apigwv2.HttpMethod.GET),
+    ("/api/home/quote", apigwv2.HttpMethod.POST),
+    ("/api/home/view", apigwv2.HttpMethod.POST),  # rename a view (v21.1)
+    ("/api/designs/{id}", apigwv2.HttpMethod.DELETE),  # delete a design (v21.2)
+]
+
 
 class Backend(Construct):
     def __init__(self, scope: Construct, construct_id: str, *, zone: route53.IHostedZone,
@@ -318,52 +366,7 @@ class Backend(Construct):
             throttle=apigwv2.ThrottleSettings(rate_limit=10, burst_limit=20),
         )
         integration = integrations.HttpLambdaIntegration("ApiIntegration", api_fn)
-        routes = [
-            ("/api/auth/start", apigwv2.HttpMethod.POST),
-            ("/api/auth/verify", apigwv2.HttpMethod.GET),
-            ("/api/verify", apigwv2.HttpMethod.GET),
-            ("/api/auth/logout", apigwv2.HttpMethod.POST),
-            ("/api/me", apigwv2.HttpMethod.GET),
-            ("/api/partners", apigwv2.HttpMethod.GET),
-            ("/api/uploads", apigwv2.HttpMethod.POST),
-            ("/api/photos/check", apigwv2.HttpMethod.POST),
-            ("/api/photos/{id}", apigwv2.HttpMethod.GET),
-            ("/api/designs", apigwv2.HttpMethod.POST),
-            ("/api/designs/{id}", apigwv2.HttpMethod.GET),
-            ("/api/designs/{id}/variant", apigwv2.HttpMethod.POST),
-            ("/api/designs/{id}/quote", apigwv2.HttpMethod.POST),
-            ("/api/pass/checkout", apigwv2.HttpMethod.POST),
-            ("/api/pass/confirm", apigwv2.HttpMethod.POST),
-            ("/api/designs/{id}/share", apigwv2.HttpMethod.POST),
-            ("/api/designs/{id}/unshare", apigwv2.HttpMethod.POST),
-            # Public share pages (ADR-0013); CloudFront sends /s/* here and caches.
-            ("/s/{id}", apigwv2.HttpMethod.GET),
-            ("/s/{id}/{file}", apigwv2.HttpMethod.GET),
-            # Help chat (ADR-0015): Claude Haiku answers from a fixed fact sheet.
-            ("/api/chat", apigwv2.HttpMethod.POST),
-            ("/api/chat/handoff", apigwv2.HttpMethod.POST),
-            # Project Pass extras and funnel counts (ADR-0016).
-            ("/api/designs/{id}/plan", apigwv2.HttpMethod.GET),
-            ("/api/event", apigwv2.HttpMethod.POST),
-            # Guests, sample yard and design emails (ADR-0017).
-            ("/api/sample", apigwv2.HttpMethod.POST),
-            ("/api/photos/{id}/area", apigwv2.HttpMethod.POST),
-            ("/api/unsubscribe", apigwv2.HttpMethod.GET),
-            # Choosing plants (ADR-0019).
-            ("/api/plants/check", apigwv2.HttpMethod.POST),
-            ("/api/plants/extra", apigwv2.HttpMethod.GET),
-            ("/api/designs/{id}/plants", apigwv2.HttpMethod.POST),
-            # My home (ADR-0020).
-            ("/api/home", apigwv2.HttpMethod.GET),
-            ("/api/home/pick", apigwv2.HttpMethod.POST),
-            ("/api/home/later", apigwv2.HttpMethod.POST),
-            # Whole-home plan and quote (ADR-0021).
-            ("/api/home/plan", apigwv2.HttpMethod.GET),
-            ("/api/home/quote", apigwv2.HttpMethod.POST),
-            ("/api/home/view", apigwv2.HttpMethod.POST),  # rename a view (v21.1)
-            ("/api/designs/{id}", apigwv2.HttpMethod.DELETE),  # delete a design (v21.2)
-        ]
-        for path, method in routes:
+        for path, method in ROUTES:
             api.add_routes(path=path, methods=[method], integration=integration)
 
         # ---------- sample yard and follow-up mailer (ADR-0017) ----------

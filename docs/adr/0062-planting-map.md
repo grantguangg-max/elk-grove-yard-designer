@@ -30,7 +30,7 @@ photo's outlines into a map with two tape measurements put things about 2 ft fro
 - Front yards only, with straight edges and a straight walk. Back and side yards, curves and slopes aren't drawn.
 - It is a suggested layout. Groups can sit differently than in the picture, and the page says so.
 - The price and the rebate's lawn area still come from the photo.
-- A map isn't kept when the visitor changes to another browser or device.
+- A map isn't kept when the visitor changes to another browser or device. (Changed by [0072](0072-plants-as-they-grow.md): the measurements are saved with the design.)
 - Checked on made-up yards only, never against a real yard. Whether homeowners find the five measurements easy is unknown.
 
 ## Follow-up: the map follows the picture (v29.9)

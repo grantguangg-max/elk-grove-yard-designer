@@ -53,7 +53,7 @@ def test_pages_are_well_formed(name):
 def test_the_first_screen_has_both_ways_in():
     html = page("index.html")
     hero = html[html.index('<section class="hero">'):html.index('<section class="trust"')]
-    assert "See your dream yard before you spend a dollar." in hero
+    assert "See your new yard. Get the plan to plant it." in hero
     assert hero.index('id="hero-actions"') < hero.index('class="showcase"')       # buttons before the slider
     assert 'href="/design.html" data-cta>Design my yard free' in hero
     assert 'href="/demo.html" data-cta="sample">Try a sample yard' in hero

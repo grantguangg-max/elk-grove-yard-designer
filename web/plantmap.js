@@ -293,7 +293,8 @@
   function lift(pl, a) { var h = pl.look && pl.look.height, w = Number(pl.mature_width_ft) || 2; return h ? clamp(h / w * 100 / a.height, 0.62, 1.3) : 1; }
 
   // The illustrated map: the ground seen from above and to scale, the house and the plants standing on it as you see them from the street.
-  function picture(y, plants, placed, p, more, shown) {
+  // size: how wide a plant is drawn, when that isn't its full-grown width (ADR-0072).
+  function picture(y, plants, placed, p, more, shown, size) {
     var Pics = window.YardVizPics, id = "pm" + (serial += 1), t = says(p), S = 760 / y.W, X = 74, Y = 158, H = Y + y.D * S, walkway = y.strip ? SIDEWALK * S : 34, B = H + (y.strip ? walkway + y.strip * S - 22 : 0), w = X + 760 + 26, h = B + 134;      // B: where the lines below the map are counted from
     var svg = sv("svg", { viewBox: "0 0 " + ft(w) + " " + ft(h), role: "img", "aria-label": "Illustrated planting map to scale: the house at the top, the sidewalk at the bottom, and every plant at its spot" }); svg.at = { x: X, s: S };
     var bed = bedGround(t), walk = walkGround(t, has(p, "path_walkway")), defs = '<clipPath id="' + id + 'yard"><rect x="' + X + '" y="' + Y + '" width="760" height="' + ft(y.D * S) + '"/></clipPath>', rings = "", under = "", over = "", drawn = plants.map(art), tags = [];
@@ -335,7 +336,7 @@
       if (best) { sown.push({ x: best.x, y: best.y, key: i, w: 2 }); }
     }); } }); }
     // From the back to the front, so what stands nearer the street covers what is behind it.
-    var things = placed.map(function (q) { return { y: q.y, q: q }; }).concat(sown.map(function (o) { return { y: o.y, sown: o }; }), y.spots.map(function (o) { return { y: o.y, spot: o }; }), more.boulders.map(function (o) { return { y: o.y, rock: o }; }), more.lights.map(function (o) { return { y: o.y, light: o }; }))
+    var things = placed.map(function (q) { return { y: q.y, q: size ? Object.assign({}, q, { w: size(q) }) : q }; }).concat((size && size.day ? [] : sown).map(function (o) { return { y: o.y, sown: o }; }), y.spots.map(function (o) { return { y: o.y, spot: o }; }), more.boulders.map(function (o) { return { y: o.y, rock: o }; }), more.lights.map(function (o) { return { y: o.y, light: o }; }))
       .sort(function (a, b) { return a.y - b.y; });
     things.forEach(function (o, n) {
       var q = o.q || o.spot || o.rock || o.light || o.sown, cx = X + q.x * S, tree = !!(o.q && q.tree), k = (tree ? Math.min(q.w, TREE_FT) : q.w || 0) * S / 100, foot = Y + q.y * S, up;
@@ -357,7 +358,8 @@
       }
       up = lift(plants[q.key], drawn[q.key]);
       over += '<use href="#' + id + "p" + q.key + '" transform="translate(' + ft(cx) + " " + ft(foot) + ") scale(" + (Math.round(k * (n % 2 ? -1000 : 1000)) / 1000) + " " + (Math.round(k * up * 1000) / 1000) + ')"/>';
-      tags.push([cx, foot - k * up * drawn[q.key].height * (q.tree ? 0.72 : 0.42), String(q.key + 1), q.w * S]);
+      // A young plant is smaller than its number, which then stands above it.
+      tags.push([cx, size && q.w * S < 44 ? foot - k * up * drawn[q.key].height - 13 : foot - k * up * drawn[q.key].height * (q.tree ? 0.72 : 0.42), String(q.key + 1), q.w * S]);
     });
     Pics.put(svg, "<defs>" + defs + "</defs>" + under + rings + over);
 
@@ -535,6 +537,29 @@
     svg.appendChild(g);
   }
 
+  // How wide a plant is some years after planting (ADR-0072). A rough guide: perennials, grasses and groundcovers are about full size by year 3, shrubs and
+  // trees take longer. Nothing starts wider than its pot allows or ends wider than its full-grown width.
+  var TIMES = [["day", "Planting day"], ["1", "Year 1"], ["3", "Year 3"], ["full", "Full grown"]];
+  var POTS = { "4-inch": 0.4, flat: 0.4, "1 gallon": 0.8, "5 gallon": 1.3, "15 gallon": 2.5, "24-inch box": 3.5 }, SLOW = { shrub: [0.35, 0.7], tree: [0.2, 0.4], succulent: [0.4, 0.75] };
+  function grown(pl, when) {
+    var full = Number(pl.mature_width_ft) || 2, start = Math.min(full, POTS[pl.container] || 0.8), pace = SLOW[pl.look && pl.look.kind] || [0.5, 1];
+    return when === "day" ? start : when === "1" ? Math.max(start, full * pace[0]) : when === "3" ? Math.max(start, full * pace[1]) : full;
+  }
+  // The picture with a button for each time. It opens, and prints, full grown.
+  function years(holder, make) {
+    var bar = el("div", null, "pm-years"), note = el("p", null, "pg-progress pm-swipe"), body = el("div"), now = "full";
+    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "How grown the plants are");
+    var buttons = TIMES.map(function (t) { var b = el("button", t[1], "sh-btn"); b.type = "button"; b.addEventListener("click", function () { look(t[0]); }); bar.appendChild(b); return b; });
+    function look(when) {
+      now = when; body.textContent = "";
+      buttons.forEach(function (b, i) { b.setAttribute("aria-pressed", String(TIMES[i][0] === when)); });
+      note.textContent = when === "full" ? "Tap a time to see how small the plants start." : when === "day" ? "Plants in their pots' size. The gaps are normal: they leave room to grow." : "A rough guide to plant size, not a promise. Water, soil, sun and pruning change the pace.";
+      var scroll = el("div", null, "pm-scroll"), pic = make(when); scroll.appendChild(pic.svg); body.appendChild(scroll); views(scroll, pic.svg, pic.tags);
+    }
+    holder.appendChild(bar); holder.appendChild(note); holder.appendChild(body); look("full");
+    if (window.addEventListener) { window.addEventListener("beforeprint", function () { if (now !== "full") { look("full"); } }); }
+  }
+
   function panel(title) { var b = el("section", null, "pm-panel"); b.appendChild(el("h3", title)); return b; }
   // The map with its legends, then the dig plan: the same spots as plain circles with their distances.
   function layout(m, p) {
@@ -550,11 +575,10 @@
     return Object.keys(short).filter(function (k) { return short[k] > 0; }).map(function (k) { return k + "-" + (list[k].quantity - short[k]); }).join(".");
   }
   function show(box, m, p) {
-    var plants = p.shopping.plants, all = layout(m, p), y = all.y, shown = all.shown, built = all.built, out = all.out, color = colors(plants), count = {}, sheet = el("div", null, "pm-sheet"), scroll = el("div", null, "pm-scroll"), side = el("div", null, "pm-side");
+    var plants = p.shopping.plants, all = layout(m, p), y = all.y, shown = all.shown, built = all.built, out = all.out, color = colors(plants), count = {}, sheet = el("div", null, "pm-sheet"), holder = el("div", null, "pm-time"), side = el("div", null, "pm-side");
     var list = el("ul", null, "pm-legend"), a = panel("Plants"), b = panel("Ground and features"), kinds = el("ul", null, "pm-legend"), dig = el("details", null, "pg-more pm-dig"), table = el("table", null, "pl-table"), body = el("tbody");
     var more = extras(y, out.placed, p, shown), pic = picture(y, plants, out.placed, p, more, shown);
     out.placed.forEach(function (q) { count[q.key] = (count[q.key] || 0) + 1; });
-    scroll.appendChild(pic.svg);
     plants.forEach(function (pl, i) {
       var li = el("li"), txt = el("div"), n = count[i] || 0, tree = pl.look && pl.look.kind === "tree", d = art(pl, i), look = mapped(pl) || pl.container === "seed";
       li.appendChild(el("span", String(i + 1), "pm-key"));
@@ -591,7 +615,11 @@
       "Set the pots out and look from the street before you dig."].forEach(function (t2) { checks.appendChild(el("li", t2)); });
     notes.appendChild(checks);
     left.appendChild(el("p", (lab.area || "Front yard") + " planting map" + (lab.style ? " (" + lab.style + ")" : ""), "pm-title"));
-    left.appendChild(scroll); left.appendChild(notes); views(scroll, pic.svg, pic.tags); sheet.appendChild(left); sheet.appendChild(side); box.appendChild(sheet);
+    left.appendChild(holder); left.appendChild(notes); years(holder, function (when) {
+      if (when === "full") { return pic; }
+      var size = function (q) { return grown(plants[q.key], when); }; size.day = when === "day";      // seed shows nothing yet on planting day
+      return picture(y, plants, out.placed, p, more, shown, size);
+    }); sheet.appendChild(left); sheet.appendChild(side); box.appendChild(sheet);
     dig.appendChild(el("summary", "Dig plan: exact spot for every plant")); table.appendChild(body);
     var circles = el("div", null, "pm-scroll"); var plain = draw(y, plants, out.placed, color); circles.appendChild(plain); dig.appendChild(circles); views(circles, plain, plain.tags);
     var head = el("tr"), th = el("thead");
@@ -610,6 +638,35 @@
   function key(id) { return "yv_yard_" + id; }
   function saved(id) {
     try { var m = JSON.parse(localStorage.getItem(key(id))); return m && m.drive && m.walk && m.lawn && !problem(m) ? m : null; } catch (e) { return null; }
+  }
+  // The measurements stay with the design on the account too, so the phone in the yard has the same map (ADR-0072). `at` tells which copy is newer.
+  function store(id, m) { try { localStorage.setItem(key(id), JSON.stringify(m)); return true; } catch (e) { return false; } }
+  function send(id, m) {
+    var stop = window.AbortController ? new AbortController() : null; if (stop) { setTimeout(function () { stop.abort(); }, 6000); }
+    return fetch("/api/designs/" + id + "/yard", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(m), signal: stop ? stop.signal : undefined })
+      .then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+  // True when the account's copy is newer than this browser's, which then follows it.
+  function adopt(id, theirs) {
+    var mine = saved(id);
+    if (theirs && theirs.drive && theirs.walk && theirs.lawn && !problem(theirs) && (!mine || (Number(theirs.at) || 0) > (Number(mine.at) || 0))) { return store(id, theirs); }
+    if (mine && (!theirs || (Number(mine.at) || 0) > (Number(theirs.at) || 0))) { send(id, mine); }
+    return false;
+  }
+  // The plan with the quantities that fit the measured beds: used by the plan and by the planting guide, so both have one number. fail(status, body): why there is none.
+  function load(id, fail) {
+    function ask(more) {
+      var size = beds(id), query = (size ? "?beds=" + size : "") + (size && more ? "&fit=" + more : "");
+      return fetch("/api/designs/" + id + "/plan" + query, { credentials: "same-origin" });
+    }
+    function read(r) { return r.json().catch(function () { return {}; }).then(function (body) { if (!r.ok) { fail(r.status, body); throw new Error("plan"); } return body; }); }
+    return ask().then(read).then(function (p) { return adopt(id, p.yard) ? ask().then(read) : p; }).then(function (p) {
+      // The map knows how many full-grown plants fit the real shape of the beds. When it's fewer, the list, its totals and the rebate worksheet are asked for once
+      // more with those numbers, so the page has one number to buy. If that fails, the map's legend still says it.
+      var room = beds(id) ? fit(p) : "";
+      if (!room) { return p; }
+      return ask(room).then(function (r) { return r.ok ? r.json() : null; }).then(function (q) { if (!q || !q.shopping) { return p; } q.seen = p.seen; return q; }).catch(function () { return p; });
+    });
   }
   var STAYS = ["shrub", "tree", "flat"];
   // A small drawing beside each question: the yard from above, with the line to measure in orange. It follows the driveway's side and the walk.
@@ -705,12 +762,15 @@
     if (m) { show(box, m, p); }
     if (sample) { return; }
     var f = form(m, function (got) {
-      try { localStorage.setItem(key(p.id), JSON.stringify(got)); sessionStorage.setItem("yv_to_map", "1"); } catch (e) { f.querySelector(".form-status").textContent = "This browser doesn't let us keep your measurements. Try a normal window, not a private one."; return; }
-      window.location.reload();
+      got.at = Date.now();
+      if (!store(p.id, got)) { f.querySelector(".form-status").textContent = "This browser doesn't let us keep your measurements. Try a normal window, not a private one."; return; }
+      try { sessionStorage.setItem("yv_to_map", "1"); } catch (e) { /* the page opens at the top */ }
+      f.querySelector("button.primary").disabled = true;
+      send(p.id, got).then(function () { window.location.reload(); });
     });
     if (m) { var d = el("details", null, "pg-more pm-change"); d.appendChild(el("summary", "Change measurements and redraw")); d.appendChild(f); box.appendChild(d); } else { box.appendChild(f); }
     try { if (sessionStorage.getItem("yv_to_map")) { sessionStorage.removeItem("yv_to_map"); setTimeout(function () { box.parentNode.scrollIntoView(); }, 0); } } catch (e) { /* stay at the top */ }
   }
 
-  window.YardVizMap = { yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, fit: fit, beds: beds, start: start, fewer: fewer, sketch: sketch };
+  window.YardVizMap = { grown: grown, layout: layout, draw: draw, colors: colors, saved: saved, adopt: adopt, load: load, SIDEWALK: SIDEWALK, yard: yard, problem: problem, place: place, mapped: mapped, fromPicture: fromPicture, extras: extras, show: show, mount: mount, missing: missing, fit: fit, beds: beds, start: start, fewer: fewer, sketch: sketch };
 })();

@@ -224,7 +224,7 @@ def pass_active(to, until_label, designs_per_day, designs_total=60):
     text = (
         "Hi,\n\nThanks for buying the YardViz Project Pass. It's active now, until "
         f"{until_label}: you can create up to {designs_total} designs (up to {designs_per_day} a day), and every design now has a printable plan, "
-        "a DIY shopping list with quantities and a lawn rebate pack. Front yard plans also have a planting map from your own measurements. Open any design and choose \"Open my project plan\".\n\n"
+        "a DIY shopping list with quantities and a lawn rebate pack. Front yard plans also have a planting map from your own measurements and a phone guide to place every plant. Open any design and choose \"Open my project plan\".\n\n"
         f"Start a design: {start}\n\n"
         "If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.\n\n"
         f"Grant, YardViz\n{site()}\n"
@@ -232,7 +232,7 @@ def pass_active(to, until_label, designs_per_day, designs_total=60):
     html = (
         "<p>Hi,</p><p>Thanks for buying the YardViz Project Pass. It's active now, until "
         f"<strong>{esc(until_label)}</strong>: you can create up to {int(designs_total)} designs (up to {int(designs_per_day)} a day), and every design "
-        "now has a printable plan, a DIY shopping list with quantities and a lawn rebate pack. Front yard plans also have a planting map from your own measurements. Open any design and choose "
+        "now has a printable plan, a DIY shopping list with quantities and a lawn rebate pack. Front yard plans also have a planting map from your own measurements and a phone guide to place every plant. Open any design and choose "
         "<em>Open my project plan</em>.</p>"
         f'<p><a href="{esc(start)}">Start a design</a></p>'
         "<p>If the Pass isn't right for you, reply within 7 days of your purchase for a full refund.</p>"

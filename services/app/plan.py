@@ -456,6 +456,33 @@ def measured_beds(text):
     return int(text) if text.isascii() and text.isdigit() and len(text) <= 5 and 20 <= int(text) <= 20000 else None
 
 
+def _feet(value, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+        raise ValueError("measurement")
+    return round(float(value), 2)
+
+
+def clean_yard(form):
+    """The homeowner's tape measurements for the planting map (ADR-0072), only the fields web/plantmap.js knows. ValueError when they aren't sensible."""
+    def part(name):
+        value = form.get(name) or {}
+        if not isinstance(value, dict):
+            raise ValueError(name)
+        return value
+    drive, walk, spots = part("drive"), part("walk"), form.get("spots") or []
+    if drive.get("side") not in ("left", "right", "none") or not isinstance(spots, list) or len(spots) > 8:
+        raise ValueError("yard")
+    return {
+        "width": _feet(form.get("width"), 10, 200), "depth": _feet(form.get("depth"), 5, 200),
+        "drive": {"side": drive["side"], "width": _feet(drive.get("width", 0), 0, 200)},
+        "walk": {"on": walk.get("on") is True, "left": _feet(walk.get("left", 0), 0, 200), "width": _feet(walk.get("width", 0), 0, 20)},
+        "lawn": {"width": _feet(part("lawn").get("width", 0), 0, 200)}, "strip": {"depth": _feet(part("strip").get("depth", 0), 0, 60)},
+        "spots": [{"x": _feet(s.get("x"), 0, 200), "y": _feet(s.get("y"), 0, 270), "w": _feet(s.get("w"), 0.5, 60),
+                   "kind": s["kind"] if s.get("kind") in ("shrub", "tree", "flat") else "shrub"} for s in spots if isinstance(s, dict)],
+        "at": int(_feet(form.get("at", 0), 0, 10 ** 14)),
+    }
+
+
 def fitted(text):
     """{place on the list: how many have room} from "4-6.2-0": what the planting map could place in the measured beds (ADR-0062). Anything else is {}."""
     text = str(text or "")
@@ -494,4 +521,5 @@ def full_plan(design, beds=None, fit=None):
         "shopping": {**shop, "plants": [{**p, "look": plant_facts.drawing(p.get("name"))} for p in shop.get("plants") or []]},
         "rebate": rebate({**design, "prefs": sized}, shop),
         "seen": map_spots.saved(design),
+        "yard": design.get("yard"),
     }
