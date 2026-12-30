@@ -17,6 +17,8 @@
   }
   function money(n) { return "$" + Number(n).toLocaleString("en-US"); }
   function range(lo, hi) { return money(lo) + " – " + money(hi); }
+  // "1 cubic yard", not "1 cubic yards".
+  function unit(m) { var u = String(m.unit || ""); return Number(m.quantity) !== 1 ? u : u.replace(/\b(yard|ton|roll|bag|kit|piece|pallet)s\b/i, "$1").replace(/\bfeet\b/i, "foot"); }
   function num(n) { var v = Number(n); return Math.round(v) === v ? String(v) : v.toFixed(1); }
   function row(cells, cls) {
     var tr = el("tr", null, cls);
@@ -190,7 +192,7 @@
     if (!(p.shopping || []).length) { body.appendChild(row(["The shopping list is still being written.", "", "", "", ""])); }
     var mats = $("#hp-mats");
     mats.textContent = "";
-    (p.materials || []).forEach(function (m) { mats.appendChild(row([m.item, num(m.quantity) + " " + (m.unit || ""), (m.where || []).join(", ")])); });
+    (p.materials || []).forEach(function (m) { mats.appendChild(row([m.item, num(m.quantity) + " " + unit(m), (m.where || []).join(", ")])); });
     $("#hp-mats-table").hidden = !(p.materials || []).length;
   }
 

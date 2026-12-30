@@ -84,10 +84,13 @@
     $("#flash").textContent = state.flash || "";
     state.flash = null;
     var hash = window.location.hash;
-    var d = /^#d=([0-9a-f]{32})$/.exec(hash);
+    var d = /^#d=([0-9a-f]{32})(&plants)?$/.exec(hash);
     var p = /^#p=([0-9a-f]{32})$/.exec(hash);
     var buy = /^#pass=([0-9a-f]{32})$/.exec(hash);
     state.buyFor = null;
+    // &plants: from the rebate pack, straight to changing the plants. The address goes back to the design's own.
+    state.toPlants = d && d[2] ? d[1] : null;
+    if (state.toPlants) { history.replaceState(null, "", window.location.pathname + "#d=" + d[1]); }
     if (d) { loadDesign(d[1], Date.now()); }
     else if (p) { reopenPhoto(p[1]); }
     else if (hash === "#signin") { showSignin(state.signinNote || ""); state.signinNote = null; }
@@ -989,6 +992,7 @@
       more.textContent = made.toLocaleDateString() + ", " + made.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
         (d.cost ? " · " + money(d.cost[0]) + "–" + money(d.cost[1]) : "");
       text.appendChild(more);
+      if (d.mapped) { var tag = document.createElement("small"); tag.className = "has-map"; tag.textContent = "Planting map ready"; text.appendChild(tag); }
       a.appendChild(text);
       li.appendChild(a);
       var s = document.createElement("span");
@@ -2396,7 +2400,9 @@
       if (d.status === "done") {
         state.progressStarted = null;
         if (!inView) { seenWhenShown(id); }
-        return renderResult(d);
+        renderResult(d);
+        if (state.toPlants === id) { state.toPlants = null; openPlants(); }
+        return;
       }
       if (d.status === "rejected" || d.status === "failed") {
         $("#problem-text").textContent = d.message || "Something went wrong. Please try another photo.";
@@ -2751,6 +2757,16 @@
     $("#pp-add-open").hidden = state.adds.length >= 4;
   }
 
+  function openPlants() {
+    var open = $("#pp-change-open");
+    if ($("#pp-change").hidden || open.hidden) { return; }
+    if ($("#pp-change-panel").hidden) { open.click(); }
+    // Pictures and cards above load later and push it down, so go there again, unless the reader has moved.
+    var moved = false, there = function () { if (!moved) { open.scrollIntoView({ block: "start" }); } };
+    ["wheel", "touchmove", "keydown", "mousedown"].forEach(function (n) { window.addEventListener(n, function () { moved = true; }, { once: true, passive: true }); });
+    there(); [300, 900, 2000].forEach(function (ms) { setTimeout(there, ms); });
+  }
+
   function wireChangePlants() {
     $("#pp-change-open").addEventListener("click", function () {
       var panel = $("#pp-change-panel");
@@ -3026,7 +3042,7 @@
     btn.hidden = !offer;
     link.hidden = !pass.active_until;
     if (offer) { btn.textContent = "Get my rebate worksheet — " + offer.price; btn.disabled = false; }
-    if (pass.active_until) { link.href = "/plan.html#d=" + d.id; link.textContent = "Open my rebate pack"; }
+    if (pass.active_until) { link.href = "/plan.html#d=" + d.id + "&pack"; link.textContent = "Open my rebate pack"; }
     if (offer && "IntersectionObserver" in window) {
       if (rebateSeen) { rebateSeen.disconnect(); }
       rebateSeen = new IntersectionObserver(function (entries) {

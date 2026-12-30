@@ -17,7 +17,7 @@ def test_a_seed_packet_is_not_counted_as_a_plant():
     check = next(c for c in got["checks"] if c["label"] == "At least 5 plants")
     assert not check["ok"] and check["detail"].startswith("4 ")           # packets don't make up the City's five plants
     assert [w.get("seed", False) for w in got["worksheet"]] == [False, True] and got["worksheet"][1]["quantity"] == 2
-    assert got["coverage_sqft"] == sum(w["total_sqft"] for w in got["worksheet"])
+    assert got["coverage_sqft"] == 28 == got["worksheet"][0]["total_sqft"]      # nor for its coverage (ADR-0073)
 
 
 def test_the_first_printed_page_uses_both_columns():
