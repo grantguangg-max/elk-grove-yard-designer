@@ -1,6 +1,6 @@
 # YardViz — AI Yard Design for Greater Sacramento Homeowners
 
-Upload a photo of your yard, pick a style and your must-haves (drought-tolerant, low maintenance, pet-friendly), and get an AI design concept plus a ballpark cost range. If you like it, request quotes from licensed (CSLB C-27) local landscapers you choose.
+Upload a photo of your yard, pick a style and your must-haves (drought-tolerant, low maintenance, pet-friendly), and get an AI design concept plus a ballpark cost range. The optional $29 Project Pass turns it into a plan to plant: a shopping list, a planting map for front yards, a rebate pack and a phone guide. YardViz is a homeowner's planning tool first; finding a licensed (CSLB C-27) local landscaper is an optional last step.
 
 > **Status:** 🚧 Early access — sign-in, photo upload, AI design, estimate and quote requests are built; Milestone A (public demo) January 2027.
 > **Live site:** [yardviz.com](https://yardviz.com)

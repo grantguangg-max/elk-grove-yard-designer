@@ -66,7 +66,7 @@ def test_nav_leads_with_designing_and_quiets_sign_in():
     nav = page("index.html").split('<nav class="nav"')[1].split("</nav>")[0]
     assert '<a class="pill" href="/design.html" data-cta>Design my yard free</a>' in nav
     assert '<a href="/design.html#signin">Sign in</a>' in nav
-    assert 'href="/landscapers.html"' in nav
+    assert 'href="/landscapers.html"' not in nav
 
 
 def test_the_home_page_hands_its_style_to_the_design_form():
@@ -87,7 +87,7 @@ def test_the_help_button_keeps_its_name_when_compact():
 def test_the_two_choices_sit_right_under_the_estimate():
     result = page("design.html").split('id="view-result"')[1]
     choices = result[result.index('id="next-step"'):result.index('id="quote-card"')]
-    assert "I'll do it myself" in choices and "I want professional help" in choices
+    assert "I'll do it myself" in choices and "I'd like a landscaper to do it" in choices
     assert 'id="rp-btn"' in choices and 'id="pro-btn"' in choices and 'href="/plan.html#sample"' in choices
     assert 'id="result-pass"' not in result and 'id="result-plan"' not in result
     assert '<div class="card quote-card" id="quote-card" hidden>' in result

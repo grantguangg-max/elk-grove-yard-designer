@@ -188,6 +188,17 @@
       barChart($("#chart-designs"), "Designs per day", s.chart, "designs");
       barChart($("#chart-signups"), "Sign-ups per day", s.chart, "signups");
 
+      var said = $("#adm-answers");
+      said.textContent = "";
+      (s.answers || []).forEach(function (a) {
+        var li = el("li");
+        li.appendChild(el("strong", {}, { yes: "Yes", maybe: "Maybe", no: "No" }[a.use] || "—"));
+        li.appendChild(document.createTextNode(" · " + (a.missing || "nothing written") + " "));
+        li.appendChild(el("span", { className: "hint" }, when(a.at, true) + " · " + (a.area || "") + (a.style ? ": " + a.style : "")));
+        said.appendChild(li);
+      });
+      if (!said.children.length) { said.appendChild(el("li", { className: "hint" }, "No answers yet.")); }
+
       var body = $("#adm-recent");
       body.textContent = "";
       if (!s.recent.length) {

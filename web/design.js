@@ -2643,11 +2643,12 @@
     state.shareOpen = false;
     renderShare(d);
     renderPassOffer(d);
+    renderUse(d);
     var buying = state.buyFor === d.id && !!passOffer();
     state.buyFor = null;
     track("result_viewed");
 
-    // v24: quotes open from "I want professional help"; the card stays closed until then.
+    // v24: quotes open from "I'd like a landscaper to do it"; the card stays closed until then.
     $("#quote-card").hidden = true;
     var done = !!d.quote_requested;
     $("#pro-btn").hidden = done;
@@ -2661,6 +2662,52 @@
     $("#quote-form").dataset.designId = d.id;
     showView("result");
     if (buying) { startCheckout($("#rp-btn"), $("#rp-status"), $("#ns-diy")); }
+  }
+
+  // ---------- one question about the design (ADR-0077) ----------
+  function renderUse(d) {
+    var said = d.answer || {};
+    showUse(said.use);
+    $("#ask-form").hidden = true;
+    $("#ask-missing").value = said.missing || "";
+    setStatus($("#ask-status"), said.use ? "Thanks, we have your answer. You can change it any time." : "");
+  }
+
+  function showUse(use) {
+    $$("#ask-card [data-use]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.use === use)); });
+  }
+
+  function wireUse() {
+    // The tap is saved by itself, so an answer counts even when nothing is typed.
+    function send(d, use, missing, thanks) {
+      setStatus($("#ask-status"), "");
+      return api("/api/designs/" + d.id + "/answer", { method: "POST", body: { use: use, missing: missing } }).then(function () {
+        d.answer = { use: use, missing: missing };
+        if (state.design === d) { setStatus($("#ask-status"), thanks, "ok"); }
+        return true;
+      }).catch(function (err) {
+        if (state.design === d) { showUse((d.answer || {}).use); setStatus($("#ask-status"), err.message, "error"); }
+        return false;
+      });
+    }
+    $$("#ask-card [data-use]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var d = state.design;
+        showUse(b.dataset.use);
+        $("#ask-form").hidden = false;
+        send(d, b.dataset.use, (d.answer || {}).missing || "", "Thanks, that's saved.");
+      });
+    });
+    $("#ask-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var d = state.design, on = $("#ask-card [aria-pressed=true]");
+      if (!on) { return setStatus($("#ask-status"), "Pick Yes, Maybe or No first.", "error"); }
+      $("#ask-send").disabled = true;
+      send(d, on.dataset.use, $("#ask-missing").value.trim(), "Thanks! This helps us improve YardViz.").then(function (ok) {
+        $("#ask-send").disabled = false;
+        if (ok && state.design === d) { $("#ask-form").hidden = true; }
+      });
+    });
   }
 
   // ---------- change the plants in a finished design (ADR-0019) ----------
@@ -3260,6 +3307,7 @@
   wireResultActions();
   wireShare();
   wireQuoteForm();
+  wireUse();
   wirePass();
   wireSave();
   wireArea();

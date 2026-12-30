@@ -86,6 +86,7 @@ ROUTES = [
     # Project Pass extras and funnel counts (ADR-0016).
     ("/api/designs/{id}/plan", apigwv2.HttpMethod.GET),
     ("/api/designs/{id}/yard", apigwv2.HttpMethod.POST),  # the map's measurements (ADR-0072)
+    ("/api/designs/{id}/answer", apigwv2.HttpMethod.POST),  # one question about the design (ADR-0077)
     ("/api/event", apigwv2.HttpMethod.POST),
     # Guests, sample yard and design emails (ADR-0017).
     ("/api/sample", apigwv2.HttpMethod.POST),

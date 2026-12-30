@@ -26,7 +26,7 @@ def test_the_footer_reaches_every_part_of_the_site(name):
 def test_the_menu_is_the_homepages(name):
     html = page(name)
     nav = html[html.index('<nav class="nav"'):html.index("</nav>")]
-    assert re.findall(r">([^<>]+)</a>", nav) == ["Lawn rebate", "How it works", "What you get", "For landscapers", "Sign in", "Design my yard free"]
+    assert re.findall(r">([^<>]+)</a>", nav) == ["Lawn rebate", "How it works", "What you get", "Sign in", "Design my yard free"]
 
 
 def test_the_homepage_example_is_the_sample_plan():

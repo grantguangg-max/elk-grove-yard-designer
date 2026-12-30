@@ -643,15 +643,16 @@
               <p class="ns-fine" id="rp-fine">Up to <span class="rp-total">60</span> designs over <span class="rp-days">30</span> days (<span class="rp-per-day">10</span> a day) · One-time payment, no subscription · Full refund within 7 days</p>
             </div>
             <div class="ns-card ns-pro" id="ns-pro">
-              <p class="ns-kicker"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> Free · no obligation</p>
-              <h3>I want professional help</h3>
+              <p class="ns-kicker"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg> Optional · free</p>
+              <h3>I'd like a landscaper to do it</h3>
               <ul class="ns-list">
                 <li id="pro-who">Licensed local landscapers: we're signing them up now</li>
                 <li>Your design, plants and budget go with your request</li>
+                <li>Or show this design to any landscaper you already know</li>
                 <li>No obligation, and you hire anyone directly</li>
               </ul>
               <div class="ns-cta">
-                <button type="button" class="primary" id="pro-btn">Join the landscaper waitlist</button>
+                <button type="button" class="secondary" id="pro-btn">Join the landscaper waitlist</button>
               </div>
               <p class="ns-fine" id="pro-first" hidden>You'll save this design with your email first.</p>
               <p class="ok-text" id="pro-done" hidden>You're on the waitlist. Check your email for a confirmation.</p>
@@ -697,6 +698,23 @@
             <p class="form-status" role="status" aria-live="polite"></p>
           </form>
         </div>
+
+        <!-- One question about the finished design (ADR-0077) -->
+        <section class="card ask-card" id="ask-card" aria-labelledby="ask-title">
+          <h2 id="ask-title">Would you use this plan?</h2>
+          <div class="ask-choices" role="group" aria-labelledby="ask-title">
+            <button type="button" class="secondary" data-use="yes" aria-pressed="false">Yes</button>
+            <button type="button" class="secondary" data-use="maybe" aria-pressed="false">Maybe</button>
+            <button type="button" class="secondary" data-use="no" aria-pressed="false">No</button>
+          </div>
+          <form class="ask-form" id="ask-form" novalidate hidden>
+            <label for="ask-missing">What's missing? <span class="optional">(optional)</span></label>
+            <textarea id="ask-missing" name="missing" rows="2" maxlength="300" aria-describedby="ask-hint"></textarea>
+            <p class="hint" id="ask-hint">Only YardViz sees this. Please leave out names, addresses and phone numbers.</p>
+            <button type="submit" class="primary" id="ask-send">Send</button>
+          </form>
+          <p class="form-status" id="ask-status" role="status" aria-live="polite"></p>
+        </section>
 
         <!-- v22: the plan at a glance, with the rebate and the locked quantities where they matter -->
         <section class="card plan-card" id="plan-card" aria-labelledby="plan-title">
@@ -799,7 +817,7 @@
 
   <footer>
     <div class="wrap">
-      <p>YardViz is a referral service, not a contractor. Check any contractor's license at <a href="https://www.cslb.ca.gov/" rel="noopener">cslb.ca.gov</a>.</p>
+      <p>YardViz is a yard planning tool and an optional referral service, not a contractor. Check any contractor's license at <a href="https://www.cslb.ca.gov/" rel="noopener">cslb.ca.gov</a>.</p>
       <p class="small"><a href="/">Home</a> · <a href="/demo.html">Sample yard</a> · <a href="/rebate.html">Sacramento lawn rebate</a> · <a href="/landscapers.html">For landscapers</a> · <a href="/design.html#signin">Sign in</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="mailto:grant@yardviz.com">grant@yardviz.com</a> · © 2026 YardViz</p>
     </div>
   </footer>

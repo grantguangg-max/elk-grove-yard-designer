@@ -9,6 +9,7 @@ sample designs and sign-in links come from scripts/fill_test_site.py.
 """
 import re
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -29,8 +30,18 @@ from stacks.backend import APP_CODE, PILLOW_LAYER, ROUTES
 
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 SWITCH_PARAM = "/yardviz-test/designs-enabled"
+
+
+def version():
+    """The commit these pages come from, so a tester can tell which version they are looking at."""
+    try:
+        return subprocess.run(["git", "log", "-1", "--format=%h, %cd", "--date=format:%b %d"], cwd=Path(__file__).parent, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 BANNER = ('<div style="background:#F2C14E;color:#15231B;text-align:center;font:700 14px/1.4 sans-serif;padding:6px 12px" class="no-print" data-test-copy>'
-          "Test copy of YardViz. Nothing here is real, and new designs are off.</div><style>@media print { [data-test-copy] { display: none } }</style>")
+          f"Test copy of YardViz, version {version()}. Nothing here is real, and new designs are off.</div><style>@media print { [data-test-copy] { display: none } }</style>")
 BEACON = re.compile(r"[ \t]*<script[^>]*cloudflareinsights[^>]*></script>\n?")
 
 
