@@ -41,7 +41,7 @@ def version():
 
 
 BANNER = ('<div style="background:#F2C14E;color:#15231B;text-align:center;font:700 14px/1.4 sans-serif;padding:6px 12px" class="no-print" data-test-copy>'
-          f"Test copy of YardViz, version {version()}. Nothing here is real, and new designs are off.</div><style>@media print { [data-test-copy] { display: none } }</style>")
+          f"Test copy of YardViz, version {version()}. Nothing here is real, and new designs are off.</div><style>@media print {{ [data-test-copy] {{ display: none }} }}</style>")
 BEACON = re.compile(r"[ \t]*<script[^>]*cloudflareinsights[^>]*></script>\n?")
 
 

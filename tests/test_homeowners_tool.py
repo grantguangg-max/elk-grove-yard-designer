@@ -103,5 +103,8 @@ def test_the_consent_to_share_keeps_its_words():
 
 
 def test_the_test_copy_shows_its_version():
+    """Runs the bar's own code, without CDK: only a deploy would notice a mistake in it."""
     code = (WEB.parent / "infra/stacks/preview_stack.py").read_text()
-    assert "version {version()}" in code and '"git", "log", "-1"' in code
+    space = {"__file__": str(WEB.parent / "infra/stacks/preview_stack.py")}
+    exec("import subprocess\nfrom pathlib import Path\n" + code[code.index("def version()"):code.index("BEACON =")], space)
+    assert f"version {space['version']()}." in space["BANNER"] and "@media print { [data-test-copy] { display: none } }" in space["BANNER"]
