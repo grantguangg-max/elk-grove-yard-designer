@@ -109,8 +109,8 @@ class PreviewStack(Stack):
                 response_headers_policy=headers)},
             error_responses=[cloudfront.ErrorResponse(http_status=code, response_http_status=404, response_page_path="/404.html", ttl=Duration.minutes(5)) for code in (403, 404)],
         )
+        # No distribution here: refreshing the cache needs a permission that covers every site in the account. max-age=0 makes CloudFront check instead.
         s3deploy.BucketDeployment(self, "DeployTestSite", sources=[s3deploy.Source.asset(str(pages()))], destination_bucket=site,
-                                  distribution=distribution, distribution_paths=["/*"],
                                   cache_control=[s3deploy.CacheControl.from_string("public, max-age=0, must-revalidate")])
 
         CfnOutput(self, "SiteUrl", value=f"https://{distribution.distribution_domain_name}")

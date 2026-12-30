@@ -12,6 +12,9 @@ Until now a change was tried on the live site after it was deployed. Grant wante
 - It exists only when asked for: `cdk deploy YardTestStack -c testSite=true`. A normal deploy doesn't know about it.
 - Everything is on demand, so it costs next to nothing while nobody uses it. `cdk destroy YardTestStack -c testSite=true` removes all of it.
 
+- CDK's helper that copies the pages gets no permission to refresh CloudFront's cache, because that one can't be limited to one site. It can still read
+  (not change) the account's shared CDK deployment files.
+
 ## Limits
 
 - It can't test drawing a design, emails or payment. Those are still tried on the live site.

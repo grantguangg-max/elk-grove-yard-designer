@@ -127,6 +127,7 @@ def test_every_list_of_the_pass_names_the_phone_guide():
 
 def test_the_test_copy_shares_nothing_with_the_live_site():
     code = (ROOT / "infra/stacks/preview_stack.py").read_text()
+    assert "distribution_paths" not in code, "refreshing the cache needs a permission over every site in the account"
     for word in ("ses", "sqs", "bedrock", "rekognition", "gemini", "stripe", "route53", "cognito"):
         assert not re.search(rf"\b{word}\b", code.split('"""', 2)[2].lower()), word
     assert '"/yardviz/' not in code and "RemovalPolicy.RETAIN" not in code
