@@ -36,7 +36,8 @@
       { key: "path", title: "Set the path and edging", say: "Do this before the plants go in, so nobody steps on them." },
       { key: "drip", title: "Put in the drip lines", say: "Run them once and look for leaks before you cover them." }] },
     { phase: "Plant and finish", tip: "Low-water plants still need regular water for their first one to two summers.", steps: [
-      { key: "layout", title: "Set the pots out first", say: "Use the spacing on your shopping list. Look from the street and from the window, and move pots until you like it.", more: ["Measure from the center of one plant to the center of the next.", "Buy the plants last, when the beds are ready. Pots dry out fast in the driveway."] },
+      { key: "layout", title: "Set the pots out first", say: "Use the spacing on your shopping list. Look from the street and from the window, and move pots until you like it.",
+        inside: "Use the spacing on your shopping list. Look from the house, the windows and the places you sit or walk, and move pots until you like it.", more: ["Measure from the center of one plant to the center of the next.", "Buy the plants last, when the beds are ready. Pots dry out fast in the driveway."] },
       { key: "plant", title: "Plant", say: "Dig wide, not deep, and water right away.", art: "hole", more: ["Dig each hole at least twice as wide as the pot and about 2 in less deep than its soil, so the plant sits slightly high. Put the same soil back, with nothing added."] },
       { key: "mulch", title: "Mulch", say: "Spread it 2 to 4 in deep. Keep it 6 in or more away from trunks and stems." }] }
   ];
@@ -132,7 +133,7 @@
   window.YardVizHowTo = {
     hasPath: hasPath, amounts: amounts, PATHS: PATHS, ticks: ticks,
     render: function (box, p, tick) {
-      var a = p.analysis || {}, grass = p.rebate && p.rebate.grass_sqft > 0, number = 0, progress = el("p", null, "pg-progress"), boxes = [];
+      var a = p.analysis || {}, grass = p.rebate && p.rebate.grass_sqft > 0, pr = p.prefs || {}, front = pr.area === "front" || pr.photo_area === "front" && pr.area === "other", number = 0, progress = el("p", null, "pg-progress"), boxes = [];
       var said = (a.materials || []).concat((a.zones || []).map(function (z) { return z.design; })).join(". ").replace(/(?:decomposed )?(?:granite|gravel) mulch/gi, "mulch");      // that covers the beds, not the path
       function count() {
         var n = boxes.filter(function (b) { return b.checked; }).length;
@@ -144,7 +145,7 @@
         ph.steps.filter(function (s) { return grass || !s.lawn; }).forEach(function (s) {
           var li = el("li"), body = el("div"), b = tick("step-" + s.key, "Done: " + s.title, count);
           number += 1; boxes.push(b);
-          put(body, el("h4", number + ". " + s.title), el("p", s.say));
+          put(body, el("h4", number + ". " + s.title), el("p", !front && s.inside ? s.inside : s.say));
           var pic = art.step(s.key); pic.setAttribute("class", "pg-icon");
           if (s.more) {
             put(body, details("How to do it", [s.art === "hole" ? art.hole() : s.art === "cover" ? put(el("div", null, "pg-cover"), art.section([["wood chips", 5, "chips"], ["cardboard", 0.4, "cardboard"], ["compost", 1.5, "compost"]], "Covering a lawn, top to bottom: wood chips, cardboard, compost, old lawn"), put(el("ul"), el("li", "4 to 6 in of wood chips"), el("li", "Cardboard, overlapping by 6 in"), el("li", "1 to 2 in of compost"), el("li", "Your old lawn"))) : null]

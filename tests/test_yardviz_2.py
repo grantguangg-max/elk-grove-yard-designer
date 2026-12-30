@@ -178,3 +178,16 @@ def test_the_map_doesnt_say_full_grown_at_every_age():
 
 def test_a_removed_price_leaves_one_comma():
     assert plan.strip_amounts("Phase 2, about $4,000\u2013$12,000, when the budget allows: the patio.") == "Phase 2, when the budget allows: the patio."
+
+
+def test_the_pack_leads_to_the_plant_editor_and_ends_with_the_inspection():
+    pack, design = (WEB / "pack.js").read_text(), (WEB / "design.js").read_text()
+    assert '"&plants"' in pack and "(&plants)?" in design and "Change the plants" in pack and "Change the plants" in (WEB / "design.html").read_text()
+    for words in ("final inspection", "five years", "two weeks", "C-27", "Landscape Design Assistance"):
+        assert words in pack, words
+
+
+def test_one_cubic_yard_is_not_yards_and_a_back_yard_is_not_seen_from_the_street():
+    for name in ("plan.js", "home-plan.js"):
+        assert "unit(m" in (WEB / name).read_text(), name
+    assert "!front && s.inside" in (WEB / "howto.js").read_text()

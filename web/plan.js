@@ -15,6 +15,8 @@
     return n;
   }
   function money(n) { return "$" + Number(n).toLocaleString("en-US"); }
+  // "1 cubic yard", not "1 cubic yards".
+  function unit(m) { var u = String(m.unit || ""); return Number(m.quantity) !== 1 ? u : u.replace(/\b(yard|ton|roll|bag|kit|piece|pallet)s\b/i, "$1").replace(/\bfeet\b/i, "foot"); }
   function num(n) { var v = Number(n); return Math.round(v) === v ? String(v) : v.toFixed(1); }
   function row(cells) {
     var tr = el("tr");
@@ -135,7 +137,7 @@
     $("#pl-beds").hidden = !shop.bed_sqft;
     (shop.materials || []).forEach(function (mt) {
       var li = el("li"); li.appendChild(art.material(mt.item));
-      var what = el("span", mt.item); if (mt.note) { what.appendChild(el("small", mt.note)); } li.appendChild(what); li.appendChild(el("strong", num(mt.quantity) + " " + (mt.unit || ""))); li.appendChild(pick(mt.item));
+      var what = el("span", mt.item); if (mt.note) { what.appendChild(el("small", mt.note)); } li.appendChild(what); li.appendChild(el("strong", num(mt.quantity) + " " + unit(mt))); li.appendChild(pick(mt.item));
       $("#pl-mats").appendChild(li);
     });
     $("#pl-mats-box").hidden = !(shop.materials || []).length;

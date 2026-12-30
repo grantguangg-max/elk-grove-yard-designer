@@ -33,3 +33,5 @@ figures, spread over ten pages. Applications are due February 28, 2027.
   "Planting map ready" in the list, and the guide keeps the screen on.
 - Left alone: with a patio in the design, measuring the beds lowers the grass estimate, because its share of the yard then leaves out the patio's ground (0066). The lower
   number is the careful one, and the pack asks for the homeowner's own measurement of the grass.
+- Second test, the same day ("approve with minor changes"): "Choose other plants" opens the plant editor itself, and part 1 ends with the final inspection and a short list of
+  the other things the City's form asks.

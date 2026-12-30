@@ -50,7 +50,7 @@
     if (fixes.length) {
       var f = el("div", null, "pk-fix"), fl = el("ul"); f.appendChild(el("h3", "Before you apply")); fixes.forEach(function (t) { fl.appendChild(el("li", t)); }); f.appendChild(fl);
       if (!o.layout && !o.why) { var go = el("a", "Type my measurements", "button"); go.href = o.home + "&map"; go.addEventListener("click", function (e) { e.preventDefault(); window.location.href = "/plan.html" + o.home + "&map"; window.location.reload(); }); f.appendChild(go); }
-      if ((reb.worksheet || []).some(function (w) { return w.thirsty; }) && o.home !== "#sample") { var swap = el("a", "Choose other plants", "button"); swap.href = "/design.html" + o.home; f.appendChild(swap); f.appendChild(el("p", "On your design's page, use “Swap or add plants”. It makes a new version of the design.", "pl-fine")); }
+      if ((reb.worksheet || []).some(function (w) { return w.thirsty; }) && o.home !== "#sample") { var swap = el("a", "Choose other plants", "button"); swap.href = "/design.html" + o.home + "&plants"; f.appendChild(swap); f.appendChild(el("p", "It opens your design at “Change the plants”. Swapping them makes a new version of the design, and uses one of today's designs.", "pl-fine")); }
       one.appendChild(f);
     }
     one.appendChild(blanks());
@@ -67,7 +67,13 @@
       ["New watering", "You choose: drip irrigation with a WaterSense smart controller, or watering by hand."],
       ["Finished by", "Your own date, within 120 days of the City's approval."]], "pk-form"));
     var rule = el("p", null, "pk-stop"); put(rule, el("strong", "Keep the grass until the City approves. "), document.createTextNode("Removing or killing it before the approval and the pre-inspection can cost you the rebate. Apply by February 28, 2027. Funds are limited, first come, first served.")); one.appendChild(rule);
-    one.appendChild(el("p", "After the work: send itemized receipts and a photo within 120 days of the approval. Each receipt needs the store's name, the date, what you bought, the amount and how you paid. A contractor lists labor on its own line.", "pk-about"));
+    one.appendChild(el("p", "After the work: send itemized receipts and a photo within 120 days of the approval. Each receipt needs the store's name, the date, what you bought, the amount and how you paid. A contractor lists labor on its own line. Then book the City's final inspection: it pays only after the work has passed.", "pk-about"));
+    one.appendChild(el("h3", "Other things the City asks"));
+    var asks = el("ul", null, "pk-boxes");
+    ["Your phone, email and mailing address, and whether you are the owner, the manager or someone else", "Whether you want its Landscape Design Assistance Program. A yes means one more form",
+     "To answer within two weeks if it needs more papers", "To ask for more time early if 120 days won't be enough", "To keep the new landscape for at least five years",
+     "A licensed C-27 landscaper, if you want any labor paid back"].forEach(function (t) { asks.appendChild(el("li", t)); });
+    one.appendChild(asks);
     var where = el("p", null, "pl-fine"), link = el("a", "the City's grass conversion page"); link.href = FORM; link.rel = "noopener";
     put(where, document.createTextNode("The form and the current rules are on "), link, document.createTextNode(". Questions: 916-808-1337, riverfriendly@cityofsacramento.org.")); one.appendChild(where);
     box.appendChild(one);
