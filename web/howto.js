@@ -133,7 +133,7 @@
     hasPath: hasPath, amounts: amounts, PATHS: PATHS, ticks: ticks,
     render: function (box, p, tick) {
       var a = p.analysis || {}, grass = p.rebate && p.rebate.grass_sqft > 0, number = 0, progress = el("p", null, "pg-progress"), boxes = [];
-      var said = (a.materials || []).concat((a.zones || []).map(function (z) { return z.design; })).join(". ");
+      var said = (a.materials || []).concat((a.zones || []).map(function (z) { return z.design; })).join(". ").replace(/(?:decomposed )?(?:granite|gravel) mulch/gi, "mulch");      // that covers the beds, not the path
       function count() {
         var n = boxes.filter(function (b) { return b.checked; }).length;
         progress.textContent = !n ? boxes.length + " steps. Tick them off as you go." : n === boxes.length ? "All " + n + " steps done. Enjoy your yard!" : n + " of " + boxes.length + " steps done.";

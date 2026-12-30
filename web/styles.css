@@ -769,7 +769,7 @@ button.adm-danger:hover { background: #FBE7E1; }
 .fit-budget .hint { margin: 6px 0 0; }
 @media print {
   html:has(body.pl) { font-size: 13.5px; }
-  .pl-images img { max-height: 2.9in; object-fit: cover; }
+  .pl-images img { max-height: 2.5in; object-fit: cover; }
   .pl-checks { gap: 3px; margin: 4px 0 6px; }
 }
 /* The first page's text runs in two even columns and the rebate pack is a little tighter, so neither leaves a few lines on a page of their own. */
@@ -1349,6 +1349,8 @@ body.pros .nav .pill { background: var(--green); }
   .pg-chips, .pg-sizes select, .pg-sizes input, .pg-more summary { display: none; }
   details::details-content { content-visibility: visible; block-size: auto; }
   .pg-plants { gap: 8px; }
+  .pg-plants:has(> li:nth-child(7)) { grid-template-columns: repeat(4, 1fr); }      /* seven or more plants still leave room for the materials */
+  #pl-doc h3 { break-after: avoid; }
   .pg-plants > li { font-size: 0.72rem; padding-bottom: 6px; line-height: 1.35; }
   .pg-pic svg { height: 74px; }
   .pg-plants h4 { margin: 6px 10px 2px; font-size: 0.85rem; }
