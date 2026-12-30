@@ -51,7 +51,6 @@ TRANSIENT = {
 }
 MAX_RENDERS = 3         # v27: the first good one ends it, so most designs still take one or two
 MAX_EDIT_RENDERS = 2    # changing the plants in a finished design
-MAX_NOT_HOME_RENDERS = 1    # ADR-0070: a photo that isn't a home's yard often fails the checks, and more drawings rarely help
 LAST_START = 120        # seconds: no new drawing after this, so the worker's 5 minutes are never cut short
 
 
@@ -2016,6 +2015,9 @@ def _faithful(base, raw, image, fit, prefs, plants, yard, plan=None):
     if not facts["lawn_stays"]:
         facts["lawn"] = None                  # nothing of a lawn was meant to stay, or there wasn't one
     return image, fit, facts
+
+
+MAX_NOT_HOME_RENDERS = 1    # ADR-0070: a photo that isn't a home's yard often fails the checks, and more drawings rarely help
 
 
 def render_with_review(photo, prefs, plan=None, base=None, mask=None, keep=None, plants=None, edit=None,
