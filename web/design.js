@@ -2401,7 +2401,7 @@
         state.progressStarted = null;
         if (!inView) { seenWhenShown(id); }
         renderResult(d);
-        if (state.toPlants === id) { state.toPlants = null; openPlants(); }
+        if (state.toPlants === id) { state.toPlants = null; openSwaps(); }
         return;
       }
       if (d.status === "rejected" || d.status === "failed") {
@@ -2760,7 +2760,7 @@
     $("#pp-add-open").hidden = state.adds.length >= 4;
   }
 
-  function openPlants() {
+  function openSwaps() {
     var open = $("#pp-change-open");
     if ($("#pp-change").hidden || open.hidden) { return; }
     if ($("#pp-change-panel").hidden) { open.click(); }

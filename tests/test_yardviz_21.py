@@ -164,3 +164,10 @@ def test_the_design_page_keeps_the_photos_estimate_for_reference():
 def test_the_privacy_page_says_what_of_the_measurements_is_shared():
     html = (WEB / "privacy.html").read_text()
     assert "those distances aren't shared" in html and "total square feet of planting beds" in html
+
+
+@pytest.mark.parametrize("name", ["design", "plan", "home-plan", "plant", "admin", "demo", "chat"])
+def test_no_function_is_named_twice(name):
+    """A second function with the same name silently replaces the first: in 2.0 that switched off "Replace some plants" (openPlants)."""
+    names = re.findall(r"^  function (\w+)\(", (WEB / f"{name}.js").read_text(), re.M)
+    assert len(names) == len(set(names)), sorted({n for n in names if names.count(n) > 1})
