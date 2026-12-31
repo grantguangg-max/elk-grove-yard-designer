@@ -35,6 +35,9 @@ EXTRAS = [
     ("photo_needs_area", "Photo with little ground, asked to highlight an area"),
     ("highlighted_design", "Highlighted an area in a photo with little ground"),
     ("view_added", "Added a second view of an area"),
+    ("yard_measured", "Measured a front yard for the map"),
+    ("rebate_pack_opened", "Opened their rebate pack"),     # browser
+    ("guide_opened", "Opened the phone planting guide"),   # browser
     ("home_plan", "Opened the whole-home plan"),
     ("home_quote", "Asked for whole-home quotes"),
     ("design_deleted", "Deleted a design"),
@@ -58,7 +61,7 @@ EXTRAS = [
 BROWSER_EVENTS = {"result_viewed", "pass_offer_seen", "pass_offer_clicked", "plan_opened", "next_area_shown",
                   "next_area_clicked", "rebate_offer_seen", "rebate_offer_clicked",
                   "more_choices_opened", "plants_step_opened", "mark_step_opened", "pro_choice_clicked",
-                  "demo_started", "demo_result_viewed", "demo_to_design", "home_cta_clicked"}
+                  "demo_started", "demo_result_viewed", "demo_to_design", "home_cta_clicked", "rebate_pack_opened", "guide_opened"}
 KEEP_DAYS = 400
 
 

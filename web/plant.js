@@ -56,6 +56,7 @@
   function start(p, m) {
     var plants = p.shopping.plants, all = M.layout(m, p), y = all.y, list = order(all.out.placed), box = $("#gd-guide"), slot = "yv_placed_" + (design || "sample"), done = read(), at = 0;
     if (!list.length) { return message("No spots on this map", "None of this design's plants has a spot of its own. Your plan says where they go.", "Back to my plan", $("#gd-back").href); }
+    if (!sample) { try { fetch("/api/event", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "guide_opened" }), keepalive: true }).catch(function () {}); } catch (e) { /* ignore */ } }
     // Spots that moved, because the yard was measured again, start over.
     function read() { var out = {}; try { (JSON.parse(localStorage.getItem(slot)) || []).forEach(function (k) { out[k] = true; }); } catch (e) { /* a new start */ } return out; }
     function save() { try { localStorage.setItem(slot, JSON.stringify(Object.keys(done))); } catch (e) { /* it still works, without a memory */ } }

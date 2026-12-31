@@ -322,11 +322,12 @@ def preview(design):
     """One plant of the shopping list for the free page (ADR-0059): from the list when there is one, else worked out. None when no plant fits."""
     if _current(design):
         saved = design["shopping"]
-        rows = shopping(design)["plants"]
+        shop = saved_shopping(design)
+        rows = shop["plants"]
         shown = (saved.get("preview") or {}).get("name")
         row = next((r for r in rows if r.get("name") == shown), None) or next((r for r in rows if r.get("spacing_ft")), None)
         return {**{k: row[k] for k in ("name", "quantity", "container", "spacing_ft")},
-                "bed_sqft": quantities.bed_sqft(design.get("prefs") or {}, _features_out(design))} if row and row.get("spacing_ft") else None
+                "bed_sqft": shop.get("bed_sqft") or 0} if row and row.get("spacing_ft") else None
     buy = set(_names(design))
     plants = [p for p in (design.get("analysis") or {}).get("plants") or [] if p.get("name") in buy]
     return quantities.preview(plants, design.get("prefs") or {}, _features_out(design))
@@ -408,7 +409,7 @@ def rebate(design, shop):
 def saved_shopping(design):
     """The saved shopping list (kept plants left off), or None. Never asks the model."""
     if _current(design):
-        return shopping(design)
+        return shopping(design, *tape(design))
     return None
 
 
@@ -416,14 +417,14 @@ def rebate_status(design):
     """v24.3: one honest line about the City rebate for the result page. "met" only when the full
     checks ran (a shopping list exists); "changes" when a check fails, even without a list (thirsty
     plants, turf); otherwise "unchecked". None when the design replaces no grass."""
-    prefs = design.get("prefs") or {}
+    prefs = costed(design)[0]
     grass = estimate.grass_sqft(prefs) if prefs.get("sqft") else 0
     if not grass:
         return None
     a = public_analysis(design)
     shop = saved_shopping(design)
     if shop is not None:
-        checks = rebate({**design, "analysis": a}, shop)["checks"]
+        checks = rebate({**design, "analysis": a, "prefs": prefs}, shop)["checks"]
         failing = [c["label"] for c in checks if not c["ok"]]
     else:
         buy = [p for p in a.get("plants") or [] if not p.get("existing") and not p.get("optional")]
@@ -501,13 +502,53 @@ def is_front(prefs):
     return prefs.get("area") == "front" or (prefs.get("area") == "other" and prefs.get("photo_area") == "front")
 
 
+def yard_beds(yard):
+    """Square feet of beds in saved tape measurements: the same sum as yard() in web/plantmap.js, which a test compares. None without sensible ones."""
+    try:
+        width, depth, drive, walk = float(yard["width"]), float(yard["depth"]), yard["drive"], yard["walk"]
+        paved = float(drive["width"]) if drive["side"] != "none" else 0.0
+        left, right = (paved, width) if drive["side"] == "left" else (0.0, width - paved)
+        lawn = min(float(yard["lawn"]["width"]), right - left)
+        if lawn > 0:                             # lawn that stays lies at the side away from the driveway
+            left, right = (left + lawn, right) if paved and drive["side"] == "right" else (left, right - lawn)
+        widths, at = [], left
+        if walk["on"]:
+            start = float(walk["left"])
+            if start > at:
+                widths.append(min(start, right) - at)
+            at = max(at, start + float(walk["width"]))
+        if right > at:
+            widths.append(right - at)
+        ground = sum(w * depth for w in widths if w >= 1) + float(yard["strip"]["depth"]) * (width - paved)
+        stays = sum(math.pi * float(s["w"]) ** 2 / 4 for s in yard.get("spots") or [])
+        return measured_beds(int(math.floor(max(ground * 0.3, ground - stays) + 0.5)))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def tape(design):
+    """(beds, fit) from the measurements saved with a design (ADR-0072), or (None, None)."""
+    yard = design.get("yard")
+    beds = yard_beds(yard) if yard and is_front(design.get("prefs") or {}) else None
+    return (beds, fitted(yard.get("fit"))) if beds else (None, None)
+
+
+def costed(design, beds=None):
+    """(choices, estimate) with the size, the lawn and the price the tape gives, or the photo's own when nothing was measured. Every page that shows a
+    design's cost or rebate asks here, so they all have one number (ADR-0066, ADR-0076). beds: from the plan page, before they are saved."""
+    prefs, cost = design.get("prefs") or {}, design.get("estimate") or {}
+    beds = beds or tape(design)[0]
+    if not (beds and cost and prefs.get("sqft") and prefs.get("style") in estimate.STYLE_RATES):
+        return prefs, cost
+    ground = quantities.planted_beds(beds, prefs, _features_out(design))
+    return estimate.measured_prefs(prefs, ground), estimate.measured(prefs, ground, cost)
+
+
 def full_plan(design, beds=None, fit=None):
     shop = shopping(design, beds, fit if beds else None)
-    prefs, cost = design.get("prefs") or {}, design.get("estimate") or {}
+    prefs = design.get("prefs") or {}
     priced = bool(prefs.get("sqft")) and prefs.get("style") in estimate.STYLE_RATES
-    sized = prefs
-    if beds and priced and cost and shop.get("bed_sqft"):       # the price, the lawn and the rebate figures follow the tape too (ADR-0066)
-        sized, cost = estimate.measured_prefs(prefs, shop["bed_sqft"]), estimate.measured(prefs, shop["bed_sqft"], cost)
+    sized, cost = costed(design, beds) if beds else (prefs, design.get("estimate") or {})
     before = design.get("before_key") or design.get("clean_key")
     stamp = design["pk"][7:15]
     return {

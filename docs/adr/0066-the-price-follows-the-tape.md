@@ -16,3 +16,8 @@ a price that ignores the measurements is hard to trust: on one real yard the pho
 ## Limits
 
 It is still a ballpark planning estimate with placeholder rates, not a bid. The share of grass is a guess from the lawn choice, also with a tape.
+
+## Follow-up, December 30, 2026
+
+The measurements are saved since 0072, and the other pages follow them since [0076](0076-one-cost-after-measuring.md). That replaces "The design page, the whole-home plan and
+quote requests keep the photo's price" above.
