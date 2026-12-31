@@ -14,6 +14,7 @@ Until now a change was tried on the live site after it was deployed. Grant wante
 
 - CDK's helper that copies the pages gets no permission to refresh CloudFront's cache, because that one can't be limited to one site. It can still read
   (not change) the account's shared CDK deployment files.
+- The bar shows the commit and its date. ChatGPT's third report (December 30) was about an older copy than the live site, and nothing on the page said so.
 
 ## Limits
 

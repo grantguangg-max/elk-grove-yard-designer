@@ -1501,3 +1501,16 @@ button.danger:hover { background: #963A21; border-color: #963A21; }
 .pk-line small { color: var(--muted); }
 .history-list .has-map { display: block; color: var(--green); font-weight: 700; text-decoration: none; }
 .measured-note { margin: 4px 0 8px; font-size: 0.9rem; font-weight: 600; color: var(--green); }
+
+/* One question under a design (ADR-0077) */
+.ask-card { display: grid; gap: 12px; margin-top: 20px; }
+.ask-card h2 { font-size: 1.15rem; margin: 0; }
+.ask-choices { display: flex; gap: 10px; }
+.ask-choices button { flex: 1 1 0; max-width: 140px; min-height: 44px; }
+.ask-choices button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.ask-form { display: grid; gap: 8px; justify-items: start; }
+.ask-form label .optional { display: inline; }
+.ask-form[hidden] { display: none; }
+.ask-form textarea { width: 100%; }
+.ask-form .hint, .ask-card .form-status { margin: 0; }
+.ask-card .form-status:empty { display: none; }

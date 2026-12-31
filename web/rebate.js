@@ -73,7 +73,7 @@
   var note = document.getElementById("rb-note");
   var materials = document.getElementById("rb-materials");
   var labor = document.getElementById("rb-labor");
-  function money(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
+  function money(n) { return "$" + Math.floor(n).toLocaleString("en-US"); }
   function dollars(el) { return Math.max(0, Number(el && el.value) || 0); }
   // The smallest of: $2.50 per square foot, $5,000, and the costs the City counts.
   function update() {

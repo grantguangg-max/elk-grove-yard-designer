@@ -107,7 +107,7 @@ def _day(ts):
 def summary(event, admin):
     t = now()
     items = _scan("pk", "status", "email", "created_at", "verified_at", "paid_at", "quote_at", "share_id",
-                  "pass_until", "owner", "style_label", "area_label", "message", "count", "expires_at")
+                  "pass_until", "owner", "style_label", "area_label", "message", "count", "expires_at", "answer")
     funnel_rows = {label: funnel.totals(items, days) for label, days in (("7d", 7), ("30d", 30))}
     users = {i["pk"]: i for i in items if _kind(i["pk"]) == "USER"}
     designs = [i for i in items if _kind(i["pk"]) == "DESIGN"]
@@ -137,6 +137,8 @@ def summary(event, admin):
         })
     used_today = next((int(i.get("count", 0)) for i in items if i["pk"] == f"QUOTA#{today()}#ALL"), 0)
     recent = sorted(designs, key=lambda d: int(d.get("created_at", 0)), reverse=True)[:15]
+    answered = sorted((d for d in designs if d.get("answer") and d.get("owner") not in funnel.internal_pks()),
+                      key=lambda d: int(d["answer"].get("at", 0)), reverse=True)[:30]
     log("admin_summary", admin=admin)
     return json_response(200, {
         "windows": windows,
@@ -149,6 +151,8 @@ def summary(event, admin):
         "today": {"designs_used": used_today, "designs_cap": int(os.environ.get("DAILY_DESIGNS_TOTAL", "20"))},
         "funnel": {"steps": [{"name": n, "label": l} for n, l in funnel.STEPS],
                    "extras": [{"name": n, "label": l} for n, l in funnel.EXTRAS], **funnel_rows},
+        "answers": [{"at": d["answer"].get("at"), "use": d["answer"].get("use"), "missing": d["answer"].get("missing"),
+                     "style": d.get("style_label"), "area": d.get("area_label")} for d in answered],
         "recent": [{
             "id": d["pk"][7:], "created_at": d.get("created_at"), "status": d.get("status"),
             "style": d.get("style_label"), "area": d.get("area_label"), "message": d.get("message"),

@@ -2597,8 +2597,7 @@
     var yours = "your budget (" + String(e.budget || "").replace(/^Under /, "under ") + ")";
     budgetLine.textContent = !status ? ""
       : status === "within" ? "Fits " + yours + "."
-      : status === "partial" ? "Only " + money(e.low) + " – " + money(e.budget_max) + " of this range fits " + yours +
-        ". The high end is about " + money(e.budget_gap_max) + " over."
+      : status === "partial" ? "Near " + yours + ". The high end is about " + money(e.budget_gap_max) + " over it."
       : status === "edge" ? "Only the lowest estimate fits " + yours + "."
       : "Over " + yours + (e.budget_gap_min ? " by at least " + money(e.budget_gap_min) : "") + ".";
     budgetLine.className = "budget-line" + (status === "over" || status === "edge" ? " over" : status === "partial" ? " near" : "");
@@ -2643,11 +2642,12 @@
     state.shareOpen = false;
     renderShare(d);
     renderPassOffer(d);
+    renderUse(d);
     var buying = state.buyFor === d.id && !!passOffer();
     state.buyFor = null;
     track("result_viewed");
 
-    // v24: quotes open from "I want professional help"; the card stays closed until then.
+    // v24: quotes open from "I'd like a landscaper to do it"; the card stays closed until then.
     $("#quote-card").hidden = true;
     var done = !!d.quote_requested;
     $("#pro-btn").hidden = done;
@@ -2661,6 +2661,57 @@
     $("#quote-form").dataset.designId = d.id;
     showView("result");
     if (buying) { startCheckout($("#rp-btn"), $("#rp-status"), $("#ns-diy")); }
+  }
+
+  // ---------- one question about the design (ADR-0077) ----------
+  function renderUse(d) {
+    var said = d.answer || {};
+    showUse(said.use);
+    $("#ask-form").hidden = true;
+    $("#ask-missing").value = said.missing || "";
+    setStatus($("#ask-status"), said.use ? "✓ Your answer is saved. You can change it any time." : "");
+  }
+
+  function showUse(use) {
+    $$("#ask-card [data-use]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.use === use)); });
+  }
+
+  function wireUse() {
+    // The tap is saved by itself, so an answer counts even when nothing is typed.
+    function send(d, use, missing, thanks) {
+      setStatus($("#ask-status"), "Saving…");
+      return api("/api/designs/" + d.id + "/answer", { method: "POST", body: { use: use, missing: missing } }).then(function () {
+        d.answer = { use: use, missing: missing };
+        if (state.design === d) { setStatus($("#ask-status"), thanks, "ok"); }
+        return true;
+      }).catch(function (err) {
+        if (state.design === d) { showUse((d.answer || {}).use); setStatus($("#ask-status"), err.message, "error"); }
+        return false;
+      });
+    }
+    $$("#ask-card [data-use]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var d = state.design;
+        showUse(b.dataset.use);
+        $("#ask-form").hidden = false;
+        $("#ask-send").disabled = $("#ask-missing").value.trim() === ((d.answer || {}).missing || "");
+        send(d, b.dataset.use, (d.answer || {}).missing || "", "✓ Your answer is saved.");
+      });
+    });
+    // Nothing is left to do after the tap, so the button waits until something new is typed.
+    $("#ask-missing").addEventListener("input", function () {
+      $("#ask-send").disabled = this.value.trim() === (((state.design || {}).answer || {}).missing || "");
+    });
+    $("#ask-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var d = state.design, on = $("#ask-card [aria-pressed=true]");
+      if (!on) { return setStatus($("#ask-status"), "Pick Yes, Maybe or No first.", "error"); }
+      $("#ask-send").disabled = true;
+      send(d, on.dataset.use, $("#ask-missing").value.trim(), "✓ Your comment is saved. Thank you!").then(function (ok) {
+        $("#ask-send").disabled = ok;
+        if (ok && state.design === d) { $("#ask-form").hidden = true; }
+      });
+    });
   }
 
   // ---------- change the plants in a finished design (ADR-0019) ----------
@@ -3027,7 +3078,7 @@
     box.hidden = !(d.grass_sqft > 0) || Date.now() >= REBATE_DEADLINE;
     setStatus($("#rebate-status"), "");
     if (box.hidden) { return; }
-    var amount = money(Math.min(5000, Math.round(d.grass_sqft * 2.5)));
+    var amount = money(Math.min(5000, Math.floor(d.grass_sqft * 2.5)));
     // v24.3: one of three statuses, from the same checks as the rebate pack. The City's rebate is only
     // for City of Sacramento water customers, so every status says so.
     var rs = d.rebate_status || { status: "unchecked", changes: [] };
@@ -3260,6 +3311,7 @@
   wireResultActions();
   wireShare();
   wireQuoteForm();
+  wireUse();
   wirePass();
   wireSave();
   wireArea();

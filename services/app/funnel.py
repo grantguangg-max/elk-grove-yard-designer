@@ -38,6 +38,9 @@ EXTRAS = [
     ("yard_measured", "Measured a front yard for the map"),
     ("rebate_pack_opened", "Opened their rebate pack"),     # browser
     ("guide_opened", "Opened the phone planting guide"),   # browser
+    ("answer_yes", "Would use their plan: yes"),              # ADR-0077, first answer for a design
+    ("answer_maybe", "Would use their plan: maybe"),
+    ("answer_no", "Would use their plan: no"),
     ("home_plan", "Opened the whole-home plan"),
     ("home_quote", "Asked for whole-home quotes"),
     ("design_deleted", "Deleted a design"),
@@ -46,7 +49,7 @@ EXTRAS = [
     ("more_choices_opened", "Opened More choices"),         # browser (v23)
     ("plants_step_opened", "Chose plants to replace"),      # browser (v23)
     ("mark_step_opened", "Marked the area themselves"),     # browser (v23)
-    ("pro_choice_clicked", "Chose professional help (quotes)"),  # browser (v24)
+    ("pro_choice_clicked", "Chose a landscaper (waitlist or quotes)"),  # browser (v24)
     ("home_cta_clicked", "Clicked a home page design button"),  # browser (v24.3)
     ("photo_checked", "Checked a photo of their own yard"),   # v24.3
     ("design_done", "Designs finished"),                      # v24.3, every design

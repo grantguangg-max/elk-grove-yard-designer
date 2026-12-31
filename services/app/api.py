@@ -25,6 +25,7 @@ Routes (all under /api, reached through CloudFront on yardviz.com):
   POST /api/chat/handoff           help chat: email Grant the conversation and the visitor's note
   GET  /api/designs/{id}/plan      Project Pass: printable plan, shopping list, rebate pack, downloads
   POST /api/designs/{id}/yard      Project Pass: keep the tape measurements of the planting map with the design (ADR-0072)
+  POST /api/designs/{id}/answer    "Would you use this plan? What's missing?" (ADR-0077)
   POST /api/event                  funnel step seen in the browser (counts only; see funnel.py)
   POST /api/sample                 start from the sample yard photo (no upload needed)
   POST /api/photos/{id}/area       suggest the area to redesign (Gemini segmentation; ADR-0018)
@@ -147,6 +148,7 @@ def handler(event, context):
         "POST /api/chat/handoff": chat_handoff,
         "GET /api/designs/{id}/plan": design_plan,
         "POST /api/designs/{id}/yard": save_yard,
+        "POST /api/designs/{id}/answer": save_answer,
         "POST /api/event": browser_event,
         "POST /api/sample": start_sample,
         "POST /api/photos/{id}/area": suggest_area,
@@ -1045,6 +1047,7 @@ def get_design(event):
         "photo_id": design.get("photo_id"),
         "created_at": design["created_at"],
         "quote_requested": "quote_at" in design,
+        "answer": {k: (design.get("answer") or {}).get(k) for k in ("use", "missing")} if design.get("answer") else None,
         "share": sharing.summary(design),
         "estimate_parts": _estimate_parts(design),
         "grass_sqft": _grass(design),
@@ -1257,6 +1260,30 @@ def save_yard(event):
         table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET yard = :y", ExpressionAttributeValues={":y": _to_dynamo(yard)})
     if funnel_first:
         funnel.count("yard_measured", user["pk"])
+    return json_response(200, {"ok": True})
+
+
+def save_answer(event):
+    """"Would you use this plan? What's missing?", kept with the design and deleted with it (ADR-0077)."""
+    user = _require_actor(event)
+    design = _owned(event, user, "DESIGN", "Design")
+    form = _body(event)
+    use, missing = form.get("use"), form.get("missing") or ""
+    if design["status"] != "done":
+        raise BadRequest("Please wait until this design is finished.")
+    if use not in ANSWERS or not isinstance(missing, str):
+        raise BadRequest("Pick Yes, Maybe or No first.")
+    missing = " ".join(missing.split())[:ANSWER_CHARS]
+    try:
+        table().update_item(Key={"pk": design["pk"]}, UpdateExpression="SET #a = :a", ConditionExpression="attribute_exists(pk)",
+                            ExpressionAttributeNames={"#a": "answer"}, ExpressionAttributeValues={":a": {"use": use, "missing": missing, "at": now()}})
+    except ClientError as err:
+        if _code(err) == "ConditionalCheckFailedException":      # deleted in another tab
+            raise BadRequest("Design not found.")
+        raise
+    if not design.get("answer") and not funnel.is_internal(user["pk"]):
+        funnel.count(f"answer_{use}")       # once a design: a changed answer isn't a second one
+    log("answer_saved", design=design["pk"][7:], use=use, wrote=bool(missing))      # never the words
     return json_response(200, {"ok": True})
 
 
@@ -1544,6 +1571,7 @@ def _decrement(pk):
 
 PLANT_TEXT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9 '’.,×()&-]{1,59}$")
 MAX_SWAPS = 4
+ANSWERS, ANSWER_CHARS = ("yes", "maybe", "no"), 300
 
 
 def _has_pass(user):
